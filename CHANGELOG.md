@@ -168,6 +168,11 @@ All notable changes to this project are documented here. The format follows
   changes at a time. The phone does not use them yet.
 - The `.primum` file: `primum-core` writes a whole project as one file, the same bytes every
   time, and reads one back, refusing files that are too large or carry unsafe paths.
+- A board keeps projects: its API takes a project as a `.primum` file (or a zip of its
+  folder), lists them, gives one back with its problems, and edits it with operations. Of
+  two devices that change the same project, the second is told to read it again instead of
+  undoing the first. Storing or editing a project changes nothing that is running. No
+  screen uses it yet.
 
 ### Changed
 

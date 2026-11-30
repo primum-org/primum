@@ -18,6 +18,10 @@ The service that runs on Linux boards. It executes deployment packages from `pri
   them on disk, `api.deploy.Deployment` has what runs and swaps it (close everything, open a
   new HAL, a new `Controller`). Nothing keeps a controller across requests: ask
   `app.state.deployment.controller`. The trace and the broadcaster are the service's.
+- Projects are kept apart from packages (decision 0038, `docs/specs/projects-on-the-board.md`):
+  `projects.Projects` keeps each as one `.primum` file and changes it only through
+  `primum_core.operations`; a change states the revision it saw. `api.projects.ProjectStore`
+  calls it off the event loop, one change at a time. Nothing there touches what runs.
 - Every route of the API asks for a paired device (decision 0034, `docs/specs/pairing.md`):
   `routes.router` has the dependency, so a new route there is behind it; a route anywhere
   else must ask for it too, and `test_pairing.py` lists them all. `pairing` keeps the code
@@ -45,7 +49,7 @@ The service that runs on Linux boards. It executes deployment packages from `pri
   element type, made from the element, its manifest (`drivers/`) and the limits of its board.
   The HAL's specs have no defaults: a driver gives every option. A new driver comes with its
   manifest and its tests against the simulated HAL.
-- Layers: `cli` and `safe` → `api` → `config` → `package` → `board` → `control` → `engine` → `drivers` →
+- Layers: `cli` and `safe` → `api` → `config` → `projects` → `deployed` → `package` → `board` → `control` → `engine` → `drivers` →
   `declared` → `hal` → `systemd` → `errors`; each imports only
   the ones below it, and FastAPI, uvicorn and pydantic stay in `api` and `cli` (`just arch`,
   decision 0011).

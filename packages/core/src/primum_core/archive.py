@@ -25,6 +25,9 @@ from primum_core.formats import Parsed
 
 type Files = Mapping[PurePosixPath, bytes]
 
+MANIFEST_NAME = "project.json"
+# What macOS adds to a zip made from the Finder, and to every folder it shows.
+MAC_FOLDER, MAC_FOLDER_SETTINGS = "__MACOSX", ".DS_Store"
 MAX_FILES = 2000
 MAX_BYTES = 64 * 1024 * 1024  # of every file together, unpacked; audio will ask for more
 BYTES_PER_MB = 1024 * 1024
@@ -100,9 +103,28 @@ def _entry(path: PurePosixPath) -> zipfile.ZipInfo:
 def read_archive(content: bytes) -> Parsed[Files]:
     """The files of a ``.primum`` file, by path, or the issue that refuses it."""
     try:
-        return Parsed(dict(_files(content)))
+        return Parsed(_as_packed_by_hand(dict(_files(content))))
     except _RefusedError as refused:
         return Parsed(None, (refused.issue,))
+
+
+def _as_packed_by_hand(files: dict[PurePosixPath, bytes]) -> Files:
+    """The project inside an archive a person made by compressing its folder, which is not
+    how Primum writes one: what the system added is left out (``__MACOSX/``, ``.DS_Store``),
+    and when every file hangs from one folder that holds the ``project.json``, that folder
+    is the project. Anything less clear is left as it is, for the loader to say."""
+    kept = {path: content for path, content in files.items() if not _is_of_the_system(path)}
+    tops = {path.parts[0] for path in kept}
+    if MANIFEST_NAME in tops or len(tops) != 1:
+        return kept
+    (top,) = tops
+    if PurePosixPath(top, MANIFEST_NAME) not in kept:
+        return kept
+    return {path.relative_to(top): content for path, content in kept.items()}
+
+
+def _is_of_the_system(path: PurePosixPath) -> bool:
+    return path.parts[0] == MAC_FOLDER or path.name == MAC_FOLDER_SETTINGS
 
 
 @contextmanager

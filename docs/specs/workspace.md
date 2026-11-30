@@ -229,5 +229,9 @@ A whole project is saved or shared as one `.primum` file: a zip of the folder, w
   would refuse (`Lights.vars` beside `lights.vars`, which a Linux folder holds; `CON.vars`;
   more than the limits) is not written, and every issue comes back at once, each path that
   needs renaming among them.
+- **A zip made by hand is read as the project it holds**, when that is clear: `__MACOSX/`
+  and `.DS_Store`, which macOS adds, are left out, and if everything else is under one
+  folder that has a `project.json`, that folder is the project. Otherwise it is read as it
+  is, and whoever loads it reports the manifest that is missing.
 - Folders listed in the zip are skipped: a project is its files. What the files say, and
   whether `project.json` is there, is for the project's loader.

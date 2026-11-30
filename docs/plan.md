@@ -1391,6 +1391,25 @@ control on the API there is · 5.4 the project on the board and the first edit o
     variable against every change and compares the verdict with flat, independent checks
     (1620 states, 6 changes); it fails on the code of each of the three earlier rounds. The
     same walk over a larger domain, by hand: 437,760 cases, 78,112 wrong before, none now.
+  - **b-1, the runtime keeps projects: code done** (decision 0038,
+    `docs/specs/projects-on-the-board.md`). `primum_runtime.projects` keeps one
+    `<id>.primum` per project in `projects/` of the data directory, written whole and
+    renamed; the hash of the file is the project's revision. The API lists them
+    (`GET /api/projects`), takes one (`PUT /api/projects`, at most 8 MiB, replacing one
+    only with `?replace=<revision>`), reads one with its files and problems, gives its
+    archive back, and applies an operation made on a stated revision
+    (`POST /api/projects/{id}/operations`): a stale one is refused, and a refusal of
+    `core` answers with its issues. `read_archive` takes a zip made by hand (one top
+    folder, `__MACOSX/`, `.DS_Store`). Tried on the simulator with `examples/shop-window`.
+    Not tried on the Pi.
+  - Noted in b-1, not done: projects cannot be deleted; the trace says nothing of projects;
+    the WebSocket of the state does not say that a project changed, so a second phone
+    learns it when its own change is refused (b-2); every read checks the whole project
+    again, nothing is cached; the archive download is named by id, not by the project's
+    name; a file in `projects/` that no longer reads is only logged.
+  - Next, **b-2**: `label` and `step` into the package, the state and the phone's API; the
+    state says which package is active and that the projects changed; a "stored on…" date;
+    the WebSocket of a forgotten device is closed.
   - Noted for later: a variable whose `type` is not one cannot be fixed from the board, as
     no operation changes a type (5.5). A file with a number JSON does not have outside what
     an operation can set (a constant's value of `NaN`) takes no operation at all, since it

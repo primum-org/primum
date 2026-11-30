@@ -1,0 +1,519 @@
+"""Projects on a board: given as ``.primum`` files, read, and changed by operations
+(decision 0038, ``docs/specs/projects-on-the-board.md``)."""
+
+import json
+import threading
+import zipfile
+from collections.abc import Generator
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+from io import BytesIO
+from pathlib import Path, PurePosixPath
+from uuid import UUID
+
+import pytest
+from fastapi.testclient import TestClient
+
+from primum_core.archive import write_archive
+from primum_core.errors import CoreErrorCode
+from primum_runtime import projects
+from primum_runtime.api import create_app
+from primum_runtime.config import parse_config
+from primum_runtime.deployed import TEMPORARY_SUFFIX
+from primum_runtime.errors import ErrorCode, PrimumError
+from primum_runtime.projects import DIRECTORY, MAX_BYTES, SUFFIX, Projects, Refused, open_projects
+from show_service import make_file, make_id, make_sequence
+
+SHOP, VISITS = UUID(make_id(1)), make_id(61)
+
+
+def _files(name: str = "Shop", project: int = 1, pin: int = 17) -> dict[str, bytes]:
+    """A Pi with an LED on ``pin``, the sequence *On* and a counter of visits up to 10."""
+    board = {"id": make_id(3), "name": "Pi", "model": "rpi4b"}
+    led = {"id": make_id(4), "name": "LED", "type": "digital_output", "pin": pin}
+    visits = {"id": VISITS, "name": "visits", "type": "integer", "initial": 0, "min": 0, "max": 10}
+    on: dict[str, object] = {"atMs": 0, "durationMs": 0, "action": "on"}
+    return {
+        "project.json": make_file("project", project, name=name),
+        "hardware.hw": make_file(
+            "hardware", 2, boards=[board], elements=[{**led, "board": make_id(3)}]
+        ),
+        "shop.vars": make_file("variables", 60, constants=[], variables=[visits]),
+        "on.sec": make_sequence(30, "On", 4, on, whenDone="hold"),
+    }
+
+
+def _with_a_problem() -> dict[str, bytes]:
+    """The project, with *On* on an element there is not: no package can be built from it."""
+    on: dict[str, object] = {"atMs": 0, "durationMs": 0, "action": "on"}
+    return _files() | {"on.sec": make_sequence(30, "On", 99, on)}
+
+
+def _primum(files: dict[str, bytes]) -> bytes:
+    written = write_archive({PurePosixPath(path): content for path, content in files.items()})
+    assert written.value is not None
+    return written.value
+
+
+def _zip(entries: dict[str, bytes]) -> bytes:
+    content = BytesIO()
+    with zipfile.ZipFile(content, "w") as packed:
+        for name, data in entries.items():
+            packed.writestr(name, data)
+    return content.getvalue()
+
+
+def _rename(name: str) -> dict[str, object]:
+    return {"op": "set_project", "name": name}
+
+
+def _limit(maximum: int) -> dict[str, object]:
+    return {"op": "set_variable", "variable": VISITS, "max": maximum}
+
+
+def _codes(refusal: pytest.ExceptionInfo[Refused]) -> list[str]:
+    return [issue.code.value for issue in refusal.value.issues]
+
+
+# --- the projects a board keeps --------------------------------------------------------------
+
+
+@pytest.fixture
+def kept(tmp_path: Path) -> Projects:
+    return open_projects(tmp_path)
+
+
+def test_a_board_starts_with_no_projects(kept: Projects) -> None:
+    assert kept.all() == ()
+
+
+def test_a_project_given_is_kept_and_read_back_with_its_files(kept: Projects) -> None:
+    stored = kept.store(_primum(_files()))
+
+    read = kept.get(SHOP)
+    assert stored == read
+    assert (read.kept.id, read.kept.name, read.valid) == (SHOP, "Shop", True)
+    assert read.files[PurePosixPath("project.json")] == _files()["project.json"]
+    assert kept.all() == (read.kept,)
+
+
+def test_the_revision_is_the_hash_of_the_file_kept_and_the_same_for_the_same_project(
+    kept: Projects, tmp_path: Path
+) -> None:
+    stored = kept.store(_primum(_files()))
+
+    again = open_projects(tmp_path / "other").store(_primum(dict(reversed(_files().items()))))
+    assert stored.kept.revision == again.kept.revision
+    assert kept.archive(SHOP) == _primum(_files())
+    assert stored.kept.revision.startswith("sha256:")
+
+
+def test_a_project_with_problems_is_kept_with_them(kept: Projects) -> None:
+    files = _with_a_problem()
+
+    stored = kept.store(_primum(files))
+
+    assert not stored.valid
+    assert CoreErrorCode.REF_UNKNOWN in {problem.code for problem in stored.problems}
+
+
+def test_a_time_zone_this_board_does_not_know_is_a_problem_of_the_project(kept: Projects) -> None:
+    manifest = make_file("project", 1, name="Shop", timeZone="Mars/Olympus")
+
+    stored = kept.store(_primum(_files() | {"project.json": manifest}))
+
+    assert not stored.valid
+    assert CoreErrorCode.PROJECT_TIME_ZONE_UNKNOWN in {problem.code for problem in stored.problems}
+
+
+def test_projects_are_listed_by_name(kept: Projects) -> None:
+    for name, number in (("Window", 1), ("Attic", 7), ("Kitchen", 8)):
+        kept.store(_primum(_files(name, number)))
+
+    assert [project.name for project in kept.all()] == ["Attic", "Kitchen", "Window"]
+
+
+def test_a_zip_made_by_hand_of_the_project_folder_is_taken(kept: Projects) -> None:
+    entries = {f"My shop/{path}": content for path, content in _files().items()}
+    entries |= {"__MACOSX/My shop/._project.json": b"\x00", "My shop/.DS_Store": b"\x00"}
+
+    stored = kept.store(_zip(entries))
+
+    assert sorted(map(str, stored.files)) == sorted(_files())
+    assert stored.kept.revision == kept.store(_primum(_files()), stored.kept.revision).kept.revision
+
+
+@pytest.mark.parametrize(
+    ("content", "code"),
+    [
+        (b"not a zip", CoreErrorCode.ARCHIVE_UNREADABLE),
+        (_zip({"hardware.hw": b"{}"}), CoreErrorCode.PROJECT_MANIFEST_MISSING),
+        (_zip({"project.json": b"{"}), CoreErrorCode.FILE_INVALID_JSON),
+        (_zip({"project.json": b'{"name": "No id"}'}), CoreErrorCode.SCHEMA_MISSING_FIELD),
+        (_zip({"project.json": b"{}", "../up.sec": b"{}"}), CoreErrorCode.ARCHIVE_UNSAFE_PATH),
+    ],
+)
+def test_a_file_that_is_no_project_is_refused_with_the_reason_and_nothing_is_kept(
+    kept: Projects, content: bytes, code: CoreErrorCode
+) -> None:
+    with pytest.raises(Refused) as refusal:
+        kept.store(content)
+
+    assert refusal.value.code is ErrorCode.PROJECT_ARCHIVE_REFUSED
+    assert code.value in _codes(refusal)
+    assert kept.all() == ()
+
+
+def test_a_file_larger_than_a_project_may_be_is_refused_before_it_is_read(kept: Projects) -> None:
+    with pytest.raises(PrimumError) as refusal:
+        kept.store(b"\x00" * (MAX_BYTES + 1))
+
+    assert refusal.value.code is ErrorCode.PROJECT_TOO_LARGE
+    assert refusal.value.params == {"max_bytes": MAX_BYTES}
+
+
+def test_a_project_the_board_keeps_is_not_replaced_unseen(kept: Projects) -> None:
+    first = kept.store(_primum(_files("First")))
+
+    with pytest.raises(PrimumError) as unseen:
+        kept.store(_primum(_files("Second")))
+    with pytest.raises(PrimumError) as stale:
+        kept.store(_primum(_files("Second")), "sha256:" + "0" * 64)
+
+    told = {"id": str(SHOP), "revision": first.kept.revision}
+    assert (unseen.value.code, unseen.value.params) == (ErrorCode.PROJECT_EXISTS, told)
+    assert (stale.value.code, stale.value.params) == (ErrorCode.PROJECT_EXISTS, told)
+    assert kept.get(SHOP) == first
+
+
+def test_a_project_is_replaced_by_whoever_says_which_revision_it_replaces(kept: Projects) -> None:
+    first = kept.store(_primum(_files("First")))
+
+    second = kept.store(_primum(_files("Second")), first.kept.revision)
+
+    assert kept.get(SHOP) == second
+    assert [project.name for project in kept.all()] == ["Second"]
+
+
+def test_a_project_not_kept_is_unknown(kept: Projects) -> None:
+    def change(project: UUID) -> object:
+        return kept.apply(project, "", _rename("x"))
+
+    for ask in (kept.get, kept.archive, change):
+        with pytest.raises(PrimumError) as unknown:
+            ask(SHOP)
+
+        assert unknown.value.code is ErrorCode.PROJECT_UNKNOWN
+        assert unknown.value.params == {"id": str(SHOP)}
+
+
+# --- operations --------------------------------------------------------------------------------
+
+
+def test_an_operation_changes_the_project_kept_and_its_revision(
+    kept: Projects, tmp_path: Path
+) -> None:
+    stored = kept.store(_primum(_files()))
+
+    changed = kept.apply(SHOP, stored.kept.revision, _rename("Window"))
+
+    assert changed.kept.name == "Window"
+    assert changed.kept.revision != stored.kept.revision
+    assert open_projects(tmp_path).get(SHOP) == changed
+
+
+def test_an_operation_on_a_revision_that_is_no_longer_the_one_is_refused(kept: Projects) -> None:
+    seen = kept.store(_primum(_files())).kept.revision
+    now = kept.apply(SHOP, seen, _rename("Window"))
+
+    with pytest.raises(PrimumError) as late:
+        kept.apply(SHOP, seen, _rename("Attic"))
+
+    assert late.value.code is ErrorCode.PROJECT_REVISION_STALE
+    assert late.value.params == {"revision": now.kept.revision}
+    assert kept.get(SHOP) == now
+
+
+def test_an_operation_core_refuses_changes_nothing_and_says_why(kept: Projects) -> None:
+    stored = kept.store(_primum(_files()))
+
+    with pytest.raises(Refused) as refusal:
+        kept.apply(SHOP, stored.kept.revision, _limit(-1))
+
+    assert refusal.value.code is ErrorCode.PROJECT_OPERATION_REFUSED
+    assert _codes(refusal) == [CoreErrorCode.VARIABLE_LIMITS_INVALID]
+    assert kept.get(SHOP) == stored
+
+
+def test_an_operation_that_changes_nothing_writes_nothing(kept: Projects, tmp_path: Path) -> None:
+    stored = kept.store(_primum(_files()))
+    file = tmp_path / DIRECTORY / (str(SHOP) + SUFFIX)
+    written = file.stat().st_mtime_ns
+
+    same = kept.apply(SHOP, stored.kept.revision, _rename("Shop"))
+
+    assert same == stored
+    assert file.stat().st_mtime_ns == written
+
+
+def test_an_operation_may_leave_the_project_with_the_problems_it_had(kept: Projects) -> None:
+    files = _with_a_problem()
+    stored = kept.store(_primum(files))
+
+    changed = kept.apply(SHOP, stored.kept.revision, _limit(20))
+
+    assert not changed.valid
+    assert changed.problems == stored.problems
+
+
+# --- what the card may do to them --------------------------------------------------------------
+
+
+def test_what_a_power_cut_left_half_written_is_dropped_and_the_project_is_the_one_before(
+    kept: Projects, tmp_path: Path
+) -> None:
+    stored = kept.store(_primum(_files()))
+    half = tmp_path / DIRECTORY / (str(SHOP) + TEMPORARY_SUFFIX)
+    half.write_bytes(_primum(_files("Window"))[:100])
+
+    kept.settle()
+
+    assert not half.exists()
+    assert kept.get(SHOP) == stored
+
+
+def test_a_change_that_cannot_be_written_leaves_the_project_as_it_was(
+    kept: Projects, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stored = kept.store(_primum(_files()))
+
+    def full(_path: Path, _content: bytes) -> None:
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(projects, "write_whole", full)
+    with pytest.raises(PrimumError) as unwritable:
+        kept.apply(SHOP, stored.kept.revision, _rename("Window"))
+
+    assert unwritable.value.code is ErrorCode.PROJECT_UNWRITABLE
+    assert unwritable.value.params["detail"] == "No space left on device"
+    assert kept.get(SHOP) == stored
+
+
+def test_a_file_that_no_longer_reads_is_unreadable_left_out_of_the_list_and_replaceable(
+    kept: Projects, tmp_path: Path
+) -> None:
+    kept.store(_primum(_files()))
+    other = kept.store(_primum(_files("Attic", 7)))
+    (tmp_path / DIRECTORY / (str(SHOP) + SUFFIX)).write_bytes(b"worn out")
+
+    with pytest.raises(PrimumError) as unreadable:
+        kept.get(SHOP)
+    with pytest.raises(PrimumError) as exists:
+        kept.store(_primum(_files()))
+    replaced = kept.store(_primum(_files()), str(exists.value.params["revision"]))
+
+    assert unreadable.value.code is ErrorCode.PROJECT_UNREADABLE
+    assert kept.all() == (other.kept, replaced.kept)
+
+
+def test_a_file_that_holds_another_project_than_its_name_says_is_not_read(
+    kept: Projects, tmp_path: Path
+) -> None:
+    kept.store(_primum(_files()))
+    (tmp_path / DIRECTORY / ("someone" + SUFFIX)).write_bytes(_primum(_files()))
+    (tmp_path / DIRECTORY / (make_id(7) + SUFFIX)).write_bytes(_primum(_files()))
+
+    assert [project.id for project in kept.all()] == [SHOP]
+    with pytest.raises(PrimumError) as unreadable:
+        kept.get(UUID(make_id(7)))
+    assert unreadable.value.code is ErrorCode.PROJECT_UNREADABLE
+
+
+# --- over the API ------------------------------------------------------------------------------
+
+
+@contextmanager
+def _service(data_dir: Path, *options: str) -> Generator[TestClient]:
+    config = parse_config(["--simulate", "--no-pairing", "--data-dir", str(data_dir), *options], {})
+    with TestClient(create_app(config)) as client:
+        yield client
+
+
+def test_a_project_is_given_listed_read_and_taken_back(tmp_path: Path) -> None:
+    with _service(tmp_path) as client:
+        empty = client.get("/api/projects").json()
+        stored = client.put("/api/projects", content=_primum(_files()))
+        listed = client.get("/api/projects").json()
+        read = client.get(f"/api/projects/{SHOP}")
+        archive = client.get(f"/api/projects/{SHOP}/archive")
+
+    assert empty == {"projects": []}
+    assert stored.status_code == 200, stored.text
+    body = stored.json()
+    assert listed == {"projects": [{"id": str(SHOP), "name": "Shop", "revision": body["revision"]}]}
+    assert read.json() == body
+    assert body["valid"] is True
+    assert [(item["code"], item["severity"]) for item in body["problems"]] == [
+        ("name.unused", "warning")
+    ]
+    texts = {file["path"]: file["text"] for file in body["files"]}
+    assert texts == {path: content.decode() for path, content in _files().items()}
+    assert archive.content == _primum(_files())
+    assert archive.headers["content-type"] == "application/zip"
+    assert archive.headers["content-disposition"] == f'attachment; filename="{SHOP}.primum"'
+
+
+def test_giving_a_project_changes_nothing_that_runs(tmp_path: Path) -> None:
+    with _service(tmp_path) as client:
+        before = client.get("/api/status").json() | {"revision": None}
+        client.put("/api/projects", content=_primum(_files()))
+        after = client.get("/api/status").json() | {"revision": None}
+        packages = client.get("/api/package").json()
+
+    assert after == before
+    assert (packages["running"], packages["staged"]) == (None, None)
+
+
+def test_the_problems_of_a_project_say_where_they_are(tmp_path: Path) -> None:
+    files = _with_a_problem()
+    with _service(tmp_path) as client:
+        body = client.put("/api/projects", content=_primum(files)).json()
+
+    assert body["valid"] is False
+    problem = next(item for item in body["problems"] if item["code"] == "ref.unknown")
+    assert (problem["severity"], problem["path"]) == ("error", "on.sec")
+    assert (problem["pointer"], problem["fileId"]) == ("/tracks/0/element", make_id(30))
+
+
+def test_a_refusal_answers_with_the_issues_of_core(tmp_path: Path) -> None:
+    with _service(tmp_path) as client:
+        no_project = client.put("/api/projects", content=b"not a zip")
+        revision = client.put("/api/projects", content=_primum(_files())).json()["revision"]
+        asked = {"revision": revision, "operation": {**_limit(-1), "color": "red"}}
+        refused = client.post(f"/api/projects/{SHOP}/operations", json=asked)
+        after = client.get(f"/api/projects/{SHOP}").json()
+
+    assert no_project.status_code == 422
+    assert no_project.json() == {
+        "code": "project.archive_refused",
+        "params": {},
+        "issues": [
+            {
+                "code": "archive.unreadable",
+                "params": {},
+                "severity": "error",
+                "path": None,
+                "pointer": None,
+                "fileId": None,
+            }
+        ],
+    }
+    assert refused.status_code == 422
+    assert refused.json()["code"] == "project.operation_refused"
+    assert [issue["code"] for issue in refused.json()["issues"]] == ["schema.unknown_field"]
+    assert after["revision"] == revision
+
+
+def test_an_operation_answers_with_the_project_after_it(tmp_path: Path) -> None:
+    with _service(tmp_path) as client:
+        revision = client.put("/api/projects", content=_primum(_files())).json()["revision"]
+        asked = {"revision": revision, "operation": _limit(20)}
+        changed = client.post(f"/api/projects/{SHOP}/operations", json=asked)
+        read = client.get(f"/api/projects/{SHOP}").json()
+
+    assert changed.status_code == 200, changed.text
+    assert changed.json() == read
+    assert read["revision"] != revision
+    variables = next(file["text"] for file in read["files"] if file["path"] == "shop.vars")
+    assert json.loads(variables)["variables"][0]["max"] == 20
+
+
+def test_of_two_devices_that_change_what_they_both_saw_the_late_one_is_told(
+    tmp_path: Path,
+) -> None:
+    with _service(tmp_path) as client:
+        seen = client.put("/api/projects", content=_primum(_files())).json()["revision"]
+        url = f"/api/projects/{SHOP}/operations"
+        first = client.post(url, json={"revision": seen, "operation": _limit(20)})
+        late = client.post(url, json={"revision": seen, "operation": _limit(30)})
+        again = client.post(
+            url, json={"revision": late.json()["params"]["revision"], "operation": _limit(30)}
+        )
+
+    assert late.status_code == 409
+    assert late.json() == {
+        "code": "project.revision_stale",
+        "params": {"revision": first.json()["revision"]},
+    }
+    assert again.status_code == 200
+
+
+def test_changes_asked_at_the_same_time_are_made_one_at_a_time(tmp_path: Path) -> None:
+    """Every one was made on the revision they all saw: one is applied, the others are told."""
+    with _service(tmp_path) as client:
+        seen = client.put("/api/projects", content=_primum(_files())).json()["revision"]
+        together = threading.Barrier(4)
+
+        def ask(maximum: int) -> int:
+            together.wait()
+            asked = {"revision": seen, "operation": _limit(maximum)}
+            return client.post(f"/api/projects/{SHOP}/operations", json=asked).status_code
+
+        with ThreadPoolExecutor(4) as pool:
+            answers = sorted(pool.map(ask, (20, 30, 40, 50)))
+        read = client.get(f"/api/projects/{SHOP}").json()
+
+    assert answers == [200, 409, 409, 409]
+    assert read["valid"] is True
+
+
+def test_replacing_a_project_takes_the_revision_it_has(tmp_path: Path) -> None:
+    with _service(tmp_path) as client:
+        first = client.put("/api/projects", content=_primum(_files("First"))).json()
+        unseen = client.put("/api/projects", content=_primum(_files("Second")))
+        replaced = client.put(
+            "/api/projects",
+            content=_primum(_files("Second")),
+            params={"replace": first["revision"]},
+        )
+
+    assert unseen.status_code == 409
+    assert unseen.json() == {
+        "code": "project.exists",
+        "params": {"id": str(SHOP), "revision": first["revision"]},
+    }
+    assert replaced.status_code == 200
+    assert replaced.json()["name"] == "Second"
+
+
+def test_what_is_asked_wrong_has_its_own_code(tmp_path: Path) -> None:
+    with _service(tmp_path) as client:
+        unknown = client.get(f"/api/projects/{SHOP}")
+        no_id = client.get("/api/projects/shop")
+        no_revision = client.post(f"/api/projects/{SHOP}/operations", json={"operation": {}})
+        large = client.put("/api/projects", content=b"\x00" * (MAX_BYTES + 1))
+
+    assert (unknown.status_code, unknown.json()["code"]) == (404, "project.unknown")
+    assert (no_id.status_code, no_id.json()["code"]) == (422, "request.invalid")
+    assert (no_revision.status_code, no_revision.json()["code"]) == (422, "request.invalid")
+    assert (large.status_code, large.json()["code"]) == (413, "project.too_large")
+
+
+def test_an_answer_never_says_where_the_board_keeps_its_files(tmp_path: Path) -> None:
+    with _service(tmp_path) as client:
+        client.put("/api/projects", content=_primum(_files()))
+        (tmp_path / DIRECTORY / (str(SHOP) + SUFFIX)).write_bytes(b"worn out")
+        unreadable = client.get(f"/api/projects/{SHOP}")
+
+    assert unreadable.status_code == 500
+    assert unreadable.json()["code"] == "project.unreadable"
+    assert str(tmp_path) not in unreadable.text
+
+
+def test_the_projects_stay_across_a_restart_and_with_a_fixed_package(tmp_path: Path) -> None:
+    with _service(tmp_path) as client:
+        stored = client.put("/api/projects", content=_primum(_files())).json()
+    with _service(tmp_path, "--pin", "17") as client:
+        read = client.get(f"/api/projects/{SHOP}").json()
+
+    assert read == stored

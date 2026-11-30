@@ -1,0 +1,72 @@
+# Projects on the board
+
+A board keeps **projects**, to be read and edited from a phone or a program, apart from the
+**packages** it runs (`deployment-package.md`). Storing or editing a project changes nothing
+that runs: a package is built from a project, and activated, as steps of their own.
+Decision 0038.
+
+## What is kept
+
+- One file per project, `projects/<id>.primum` under the data directory (`/data`): the
+  archive `primum_core.archive` writes (`workspace.md`), named by the id of the project's
+  manifest. One project per id: given again, under any name, it is the same project.
+- The file is written as `core` writes it, whatever packed the upload, so the same project
+  is the same bytes. The hash of those bytes is the project's **revision**
+  (`sha256:` and 64 hex digits): it changes with every change, and with nothing else.
+- Every change writes the file whole, beside the old one, and renames it into place: a
+  power cut leaves the project before or the project after. What it left half written
+  (`*.tmp`) is dropped when the service starts.
+- A project is kept **with its problems**: a project being built has them, and is fixed on
+  the board (decision 0037). Whoever reads it is told them all, warnings included, as
+  `primum validate` would, checked against every board profile and driver this version
+  ships and the time zones this board knows. `valid` says whether none is an error.
+- A file in `projects/` that no longer reads, or holds another project than its name says,
+  is left out of the list (and logged); asked for by its id it is `project.unreadable`. It
+  is replaced like any other project (below).
+- There is no deleting a project yet.
+
+## What is taken
+
+The body of an upload is a `.primum` file, at most 8 MiB (`project.too_large`, refused
+while it arrives: reading a zip costs by its list of entries, so the size is the bound).
+It is refused (`project.archive_refused`, with the issues) when it is no archive `core`
+reads (`archive.*`), has no `project.json` (`project.manifest_missing`), or its manifest
+does not say which project it is (not JSON, no `id`).
+
+A zip made by hand is taken when it is clear what it holds: `__MACOSX/` and `.DS_Store`
+are left out, and if all the rest is under one folder with a `project.json` in it, that
+folder is the project. `core` does this for every reader of a `.primum`.
+
+## Two devices and one project
+
+Nothing is locked. Every change says the revision it was made on:
+
+- An **operation** carries the `revision` its author saw. If the project is no longer that
+  one it is refused with `project.revision_stale` and the revision there is now; nothing is
+  merged. The device reads the project again and asks again if it still wants to.
+- An **upload** of a project the board already keeps is refused with `project.exists`
+  (`id`, `revision`) unless it says `replace=<revision>`, the one it replaces. So what was
+  edited on the board is never lost to a file from a laptop without someone seeing it.
+- Changes are made one at a time: of several asked at once on the same revision, one is
+  made and the others are told it is stale.
+- An operation that changes nothing writes nothing, and the revision stays.
+
+## API
+
+All behind pairing (`pairing.md`). Errors are `{code, params}`; a refusal of `core` adds
+`issues`, each `{code, params, severity, path, pointer, fileId}` (the last three `null`
+when the issue is of what was asked, not of a file).
+
+| Request | Does | Refused with |
+|---|---|---|
+| `GET /api/projects` | `{projects: [{id, name, revision}]}`, by name. `name` is `null` when the manifest has none that reads | |
+| `PUT /api/projects[?replace=<revision>]`, the body the `.primum` | Keeps the project and answers it, as `GET` of it would | `project.too_large` (413); `project.archive_refused` (422, with `issues`); `project.exists` (409: `id`, `revision`); `project.unwritable` (500) |
+| `GET /api/projects/{id}` | `{id, name, revision, valid, files: [{path, text}], problems: [issue]}`. `text` is `null` for a file that is not UTF-8 | `project.unknown` (404: `id`); `project.unreadable` (500) |
+| `GET /api/projects/{id}/archive` | The `.primum` file, as kept (`application/zip`) | the same |
+| `POST /api/projects/{id}/operations` with `{"revision": "sha256:…", "operation": {…}}` | Applies the operation (`operations.md`) and answers the project after it | `project.revision_stale` (409: `revision`); `project.operation_refused` (422, with `issues`); `project.unknown`; `project.unreadable`; `project.unwritable` |
+
+Reading, checking and writing a project are off the event loop: panic and the state never
+wait behind them. An answer never says where the board keeps its files.
+
+A time zone the board does not know is taken by `set_project` and comes back as a problem
+of the project (`project.time_zone_unknown`): the project is then not `valid`.

@@ -4,9 +4,11 @@ from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from primum_core.errors import Issue
 from primum_runtime.control import State
 from primum_runtime.errors import ErrorParam, PrimumError
 from primum_runtime.pairing import MAX_NAME, Device
+from primum_runtime.projects import Kept, Project
 from primum_runtime.trace import Entry, Trace
 
 if TYPE_CHECKING:  # deploy imports nothing of this module, but it is the API's own
@@ -302,6 +304,97 @@ class ErrorBody(_Body):
         where the board keeps its files is never part of it (the service logs it)."""
         params = {name: value for name, value in error.params.items() if name != "path"}
         return cls(code=error.code.value, params=params)
+
+
+class IssueBody(_Body):
+    """One problem of a project, as ``core`` reports it: a code and its params, never text,
+    and where it is: the file, by its path and by its id once that is known, and a JSON
+    Pointer inside it ("" is the whole file). All three are null for a problem that is of
+    what was asked and not of a file."""
+
+    code: str
+    params: dict[str, ErrorParam]
+    severity: str  # "error" or "warning"
+    path: str | None
+    pointer: str | None
+    fileId: str | None  # noqa: N815 (the name in the JSON body)
+
+    @classmethod
+    def of(cls, issue: Issue) -> "IssueBody":
+        place = issue.location
+        return cls(
+            code=issue.code.value,
+            params=dict(issue.params),
+            severity=issue.severity.value,
+            path=None if place is None else place.path.as_posix(),
+            pointer=None if place is None else place.pointer,
+            fileId=None if place is None or place.file_id is None else str(place.file_id),
+        )
+
+
+class RefusalBody(ErrorBody):
+    """An error that is a refusal of ``core``: besides its code, the issues that say why."""
+
+    issues: list[IssueBody]
+
+
+class ProjectFileBody(_Body):
+    path: str  # inside the project, with "/" between folders
+    text: str | None  # what it holds; null for a file that is not text (UTF-8)
+
+
+class KeptProjectBody(_Body):
+    id: str
+    name: str | None  # null when its manifest has no name that can be read
+    # What the project is now: said with every change asked of it, and another after one.
+    revision: str
+
+    @classmethod
+    def of(cls, kept: Kept) -> "KeptProjectBody":
+        return cls(id=str(kept.id), name=kept.name, revision=kept.revision)
+
+
+class ProjectsBody(_Body):
+    projects: list[KeptProjectBody]
+
+
+class ProjectBody(KeptProjectBody):
+    """A project the board keeps: its files, and the problems it has as a whole, warnings
+    included. ``valid`` is whether a package can be built from it: no problem is an error."""
+
+    valid: bool
+    files: list[ProjectFileBody]
+    problems: list[IssueBody]
+
+    @classmethod
+    def read(cls, project: Project) -> "ProjectBody":
+        return cls(
+            id=str(project.kept.id),
+            name=project.kept.name,
+            revision=project.kept.revision,
+            valid=project.valid,
+            files=[
+                ProjectFileBody(path=path.as_posix(), text=_text(content))
+                for path, content in sorted(project.files.items())
+            ],
+            problems=[IssueBody.of(problem) for problem in project.problems],
+        )
+
+
+def _text(content: bytes) -> str | None:
+    try:
+        return content.decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+
+
+class ProjectOperation(_Body):
+    """A change asked of a project: the operation (``schemas/operation.schema.json``,
+    checked by ``core``, not here) and the revision of the project it was made on:
+    ``{"revision": "sha256:…", "operation": {"type": "set_project", "name": "Shop"}}``."""
+
+    revision: str
+    operation: dict[str, object]
 
 
 # What every route may answer instead of its own body: said once, so that the description

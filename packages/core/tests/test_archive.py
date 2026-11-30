@@ -349,3 +349,41 @@ def test_what_is_written_reads_back_as_the_same_files() -> None:
             assert written.issues
             continue
         assert read_archive(written.value).value == files
+
+
+def test_an_archive_of_the_folder_itself_is_read_as_the_project_inside() -> None:
+    content = _zip({"Shop/project.json": b"{}", "Shop/scenes/a.sec": b"1"})
+
+    assert read_archive(content).value == {
+        PurePosixPath("project.json"): b"{}",
+        PurePosixPath("scenes/a.sec"): b"1",
+    }
+
+
+def test_what_macos_adds_to_an_archive_is_left_out() -> None:
+    packed = {
+        "Shop/project.json": b"{}",
+        "Shop/.DS_Store": b"x",
+        "Shop/scenes/.DS_Store": b"x",
+        "__MACOSX/Shop/._project.json": b"x",
+    }
+
+    assert read_archive(_zip(packed)).value == {PurePosixPath("project.json"): b"{}"}
+
+
+@pytest.mark.parametrize(
+    "packed",
+    [
+        {"Shop/project.json": b"{}", "Other/a.sec": b"1"},
+        {"Shop/a.sec": b"1"},
+        {"project.json": b"{}", "Shop/project.json": b"{}"},
+        {"a/Shop/project.json": b"{}"},
+    ],
+    ids=["two folders", "no manifest", "a manifest at the root too", "two folders deep"],
+)
+def test_an_archive_that_is_not_clearly_one_folder_is_read_as_it_is(
+    packed: dict[str, bytes],
+) -> None:
+    expected = {PurePosixPath(name): content for name, content in packed.items()}
+
+    assert read_archive(_zip(packed)).value == expected
