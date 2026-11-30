@@ -26,11 +26,14 @@ from primum_runtime.api.broadcast import StateBroadcaster
 from primum_runtime.api.deploy import Deployment, HalFactory, Parts
 from primum_runtime.api.errors import install_error_handlers
 from primum_runtime.api.pairing import router as pairing_router
+from primum_runtime.api.projects import ProjectStore
+from primum_runtime.api.projects import router as projects_router
 from primum_runtime.api.routes import BEAT_S, router
 from primum_runtime.config import RuntimeConfig
 from primum_runtime.control import Controller, Wall
 from primum_runtime.hal import Hal, create_hal
 from primum_runtime.pairing import Pairing
+from primum_runtime.projects import open_projects
 from primum_runtime.trace import Trace
 
 log = logging.getLogger(__name__)
@@ -55,7 +58,8 @@ def create_app(
 
     ``app.state.stopped_safely`` becomes true once the HAL has closed without errors.
     ``app.state.deployment`` is what runs (``api.deploy``); its controller changes when a
-    package is activated, so nothing keeps it across requests.
+    package is activated, so nothing keeps it across requests. ``app.state.projects`` is
+    the projects the board keeps (``api.projects``), which are apart from what runs.
     """
     notify = systemd.notifier(os.environ if env is None else env)
     watchdog_interval_s = systemd.watchdog_interval_s(os.environ if env is None else env)
@@ -81,6 +85,7 @@ def create_app(
         app.state.deployment = deployment
         app.state.broadcaster = broadcaster
         app.state.trace = parts.trace
+        await asyncio.to_thread(app.state.projects.settle)
         # The beats come from this loop: if it is stuck, systemd stops hearing them.
         watchdog = None
         if watchdog_interval_s is not None:
@@ -117,11 +122,13 @@ def create_app(
     )
     app.state.stopped_safely = False
     app.state.beat_s = beat_s
+    app.state.projects = ProjectStore(open_projects(config.data_dir))
     app.state.pairing = Pairing(config.data_dir, time.monotonic) if config.pairing else None
     if not config.pairing:
         log.warning("pairing is off: whoever reaches this service commands it")
     app.include_router(pairing_router)
     app.include_router(router)
+    app.include_router(projects_router)
     # Mounted last: the API's routes are matched first, and the web UI takes every other path.
     if (WEBUI_DIR / "index.html").is_file():
         app.mount("/", _WebUi(directory=WEBUI_DIR, html=True), name="webui")

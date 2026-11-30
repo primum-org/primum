@@ -1,0 +1,276 @@
+"""The projects a board keeps: given as ``.primum`` files, read, and edited by operations
+(decision 0038, ``docs/specs/projects-on-the-board.md``).
+
+A project is what a person edits; a package is what the board runs. The two are kept apart:
+storing or editing a project changes nothing that runs.
+
+They are kept in ``projects/`` under the data directory, each as one file,
+``<id>.primum``, named by the id of its manifest: a project given again replaces itself,
+whatever it is called now. The file is the archive as ``primum_core.archive`` writes it, so
+the same project is the same bytes, and the hash of those bytes is its **revision**: what a
+device says it saw when it asks for a change, so that a change made over one it did not see
+is refused instead of applied.
+
+Every change writes the file whole and renames it into place: a power cut leaves the project
+before or the project after. Nothing here edits a project: ``primum_core.operations`` does.
+
+Everything here reads and writes files and checks whole projects, which takes time in
+proportion to their size: it is called off the event loop. Changes are made one at a time,
+from whatever thread they are asked.
+"""
+
+import hashlib
+import logging
+import threading
+import zoneinfo
+from collections.abc import Mapping
+from dataclasses import dataclass
+from pathlib import Path, PurePosixPath
+from uuid import UUID
+
+from primum_core.archive import read_archive, write_archive
+from primum_core.errors import CoreErrorCode, Issue, Location, Severity
+from primum_core.formats import decode, file_id, read_manifest
+from primum_core.generated.model import BoardProfile, Driver
+from primum_core.json_values import is_object
+from primum_core.operations import apply_operation
+from primum_core.workspace import MANIFEST, load_workspace
+from primum_runtime.board import available_boards, load_profile
+from primum_runtime.deployed import TEMPORARY_SUFFIX, write_whole
+from primum_runtime.drivers import load_manifests
+from primum_runtime.errors import ErrorCode, PrimumError
+
+log = logging.getLogger(__name__)
+
+DIRECTORY = "projects"
+SUFFIX = ".primum"
+# What is taken of an upload before it is even read. Reading a zip costs time and memory in
+# proportion to its list of entries, whatever they hold, so the size is what bounds it. The
+# same as a package; projects with audio will ask for more.
+MAX_BYTES = 8 * 1024 * 1024
+# What its files may be together once unpacked: less than the format allows (64 MB), since
+# a board holds a project in memory to check it, and a zip of zeros is a thousand times
+# smaller than what it unpacks to.
+MAX_UNPACKED_BYTES = 8 * 1024 * 1024
+REVISION_PREFIX = "sha256:"
+
+type Files = Mapping[PurePosixPath, bytes]
+
+
+class Refused(PrimumError):  # noqa: N818 (a refusal, told like every error of the runtime)
+    """Something asked of a project that ``core`` refuses, with the issues that say why:
+    each has its own code, params and place, as ``primum validate`` gives them."""
+
+    def __init__(self, code: ErrorCode, issues: tuple[Issue, ...]) -> None:
+        super().__init__(code)
+        self.issues = issues
+
+
+@dataclass(frozen=True)
+class Kept:
+    """A project the board keeps, without its files: what a list of projects tells."""
+
+    id: UUID
+    name: str | None  # none when its manifest has no name that can be read
+    revision: str
+
+
+@dataclass(frozen=True)
+class Project:
+    """A project the board keeps, read: its files, and the problems it has as a whole."""
+
+    kept: Kept
+    files: Files
+    problems: tuple[Issue, ...]
+
+    @property
+    def valid(self) -> bool:
+        """Whether a package can be built from it: no problem is an error."""
+        return all(problem.severity is not Severity.ERROR for problem in self.problems)
+
+
+class Projects:
+    """The projects kept in ``data_dir``, checked against the boards and the drivers this
+    version of Primum has, and the time zones the system knows."""
+
+    def __init__(
+        self,
+        data_dir: Path,
+        profiles: Mapping[str, BoardProfile],
+        drivers: Mapping[str, Driver],
+        time_zones: frozenset[str] | None,
+    ) -> None:
+        self._directory = data_dir / DIRECTORY
+        self._profiles = profiles
+        self._drivers = drivers
+        self._time_zones = time_zones
+        # One change at a time, whoever asks and whatever becomes of the request that asked:
+        # of two that cross, the second finds the project the first one left.
+        self._changing = threading.Lock()
+
+    def all(self) -> tuple[Kept, ...]:
+        """Every project kept, by name, none of them checked: a list is asked for often. One
+        whose file no longer reads is left out, and logged: it is still there to be
+        replaced, by its id."""
+        kept: list[Kept] = []
+        for path in sorted(self._directory.glob("*" + SUFFIX)):
+            try:
+                kept.append(self._unpacked(path)[0])
+            except PrimumError as error:
+                log.warning("a project kept (%s) cannot be used: %s", path, error)
+            except Exception:
+                # A mistake of ours on one file: the others are still the board's to show.
+                log.exception("a project kept (%s) could not be read", path)
+        return tuple(sorted(kept, key=lambda project: (project.name or "", str(project.id))))
+
+    def get(self, project: UUID) -> Project:
+        """A project kept, read and checked again. ``project.unknown`` (``id``) for one the
+        board does not keep; ``project.unreadable`` for a file that no longer reads."""
+        return self._read(self._path(project))
+
+    def archive(self, project: UUID) -> bytes:
+        """The ``.primum`` file of a project kept, as it is on the card."""
+        return self._content(self._path(project))
+
+    def store(self, content: bytes, replace: str | None = None) -> Project:
+        """Keep the project of a ``.primum`` file. It may have problems: a project is kept to
+        be worked on. Nothing that runs changes.
+
+        A project the board already keeps (the same id) is only replaced by whoever says
+        which revision it replaces: ``project.exists`` (``id``, ``revision``) otherwise, so
+        that what was edited on the board is never lost unseen. ``project.too_large``
+        (``max_bytes``); ``project.archive_refused``, with the issues, for a file that is
+        no archive of a project with a manifest that says which project it is;
+        ``project.unwritable``."""
+        if len(content) > MAX_BYTES:
+            raise PrimumError(ErrorCode.PROJECT_TOO_LARGE, {"max_bytes": MAX_BYTES})
+        read = read_archive(content, MAX_UNPACKED_BYTES)
+        if read.value is None:
+            raise Refused(ErrorCode.PROJECT_ARCHIVE_REFUSED, read.issues)
+        project = _identity(read.value)
+        path = self._path(project)
+        with self._changing:
+            if path.exists():
+                current = _revision(self._content(path))
+                if replace != current:
+                    params = {"id": str(project), "revision": current}
+                    raise PrimumError(ErrorCode.PROJECT_EXISTS, params)
+            return self._write(path, project, read.value, ErrorCode.PROJECT_ARCHIVE_REFUSED)
+
+    def apply(self, project: UUID, revision: str, operation: object) -> Project:
+        """Apply an operation (``docs/specs/operations.md``) to a project kept, and keep the
+        result. An operation that changes nothing writes nothing, and the revision stays.
+
+        ``project.revision_stale`` (``revision``, the one there is) when the project is no
+        longer the one the caller saw; ``project.operation_refused``, with the issues, when
+        ``core`` refuses it; ``project.unknown``, ``project.unreadable``,
+        ``project.unwritable``."""
+        path = self._path(project)
+        with self._changing:
+            # Not checked as a project until it is known what to answer: a change made on
+            # another revision is told so for the price of reading the file.
+            before, files = self._unpacked(path)
+            if revision != before.revision:
+                raise PrimumError(ErrorCode.PROJECT_REVISION_STALE, {"revision": before.revision})
+            applied = apply_operation(files, operation)
+            if applied.value is None:
+                raise Refused(ErrorCode.PROJECT_OPERATION_REFUSED, applied.issues)
+            if applied.value is files:
+                return self._checked(project, before.revision, files)
+            return self._write(path, project, applied.value, ErrorCode.PROJECT_OPERATION_REFUSED)
+
+    def settle(self) -> None:
+        """Drop what a power cut left half written."""
+        for file in self._directory.glob("*" + TEMPORARY_SUFFIX):
+            file.unlink(missing_ok=True)
+
+    def _write(self, path: Path, project: UUID, files: Files, refusal: ErrorCode) -> Project:
+        """Keep ``files`` as the project, or refuse (``refusal``) what could not be read back
+        from the card: written and read with the same limits, so nothing kept is lost."""
+        written = write_archive(files, MAX_UNPACKED_BYTES)
+        if written.value is None:
+            raise Refused(refusal, written.issues)
+        # Checked before it is written: a project that cannot be checked is never kept.
+        checked = self._checked(project, _revision(written.value), files)
+        try:
+            self._directory.mkdir(parents=True, exist_ok=True)
+            write_whole(path, written.value)
+        except OSError as error:
+            params = {"path": str(path), "detail": error.strerror or str(error)}
+            raise PrimumError(ErrorCode.PROJECT_UNWRITABLE, params) from error
+        return checked
+
+    def _read(self, path: Path) -> Project:
+        kept, files = self._unpacked(path)
+        return self._checked(kept.id, kept.revision, files)
+
+    def _unpacked(self, path: Path) -> tuple[Kept, Files]:
+        """What a file kept says it is, and its files, not checked as a project."""
+        content = self._content(path)
+        read = read_archive(content, MAX_UNPACKED_BYTES)
+        project = None if read.value is None else _stated_id(read.value)
+        # Its name is how it is found: a file that holds another project is nobody's.
+        if read.value is None or project is None or path != self._path(project):
+            codes = ", ".join(issue.code for issue in read.issues) or "not the project it names"
+            raise PrimumError(ErrorCode.PROJECT_UNREADABLE, {"path": str(path), "detail": codes})
+        return Kept(project, _name(read.value), _revision(content)), read.value
+
+    def _content(self, path: Path) -> bytes:
+        try:
+            return path.read_bytes()
+        except FileNotFoundError as error:
+            raise PrimumError(ErrorCode.PROJECT_UNKNOWN, {"id": path.stem}) from error
+        except OSError as error:
+            params = {"path": str(path), "detail": error.strerror or str(error)}
+            raise PrimumError(ErrorCode.PROJECT_UNREADABLE, params) from error
+
+    def _checked(self, project: UUID, revision: str, files: Files) -> Project:
+        loaded = load_workspace(files, self._profiles, self._drivers, self._time_zones)
+        return Project(Kept(project, _name(files), revision), files, loaded.issues)
+
+    def _path(self, project: UUID) -> Path:
+        # A UUID written by us: nothing a client sends becomes a file name as it came.
+        return self._directory / (str(project) + SUFFIX)
+
+
+def open_projects(data_dir: Path) -> Projects:
+    """The projects kept in ``data_dir``, checked against every board and driver that ships
+    with this version, and the time zones this system knows (none known: not checked)."""
+    profiles = {model: load_profile(model) for model in available_boards()}
+    time_zones = frozenset(zoneinfo.available_timezones()) or None
+    return Projects(data_dir, profiles, load_manifests(), time_zones)
+
+
+def _revision(content: bytes) -> str:
+    return REVISION_PREFIX + hashlib.sha256(content).hexdigest()
+
+
+def _identity(files: Files) -> UUID:
+    """The id of the project in ``files``, or the refusal that says why it has none: a
+    manifest that is missing, is no JSON, or has no id."""
+    project = _stated_id(files)
+    if project is not None:
+        return project
+    if MANIFEST not in files:
+        missing = Issue(CoreErrorCode.PROJECT_MANIFEST_MISSING, {}, Location(MANIFEST))
+        raise Refused(ErrorCode.PROJECT_ARCHIVE_REFUSED, (missing,))
+    raise Refused(
+        ErrorCode.PROJECT_ARCHIVE_REFUSED, read_manifest(MANIFEST, files[MANIFEST]).issues
+    )
+
+
+def _stated_id(files: Files) -> UUID | None:
+    return file_id(_manifest(files))
+
+
+def _name(files: Files) -> str | None:
+    manifest = _manifest(files)
+    name = manifest.get("name") if is_object(manifest) else None
+    return name if isinstance(name, str) and name else None
+
+
+def _manifest(files: Files) -> object:
+    if MANIFEST not in files:
+        return None
+    document = decode(files[MANIFEST], Location(MANIFEST))
+    return None if isinstance(document, Issue) else document

@@ -70,7 +70,9 @@ bytes, the board profiles by model and the driver manifests by element type (`co
 files: the caller loads them), and returns the `Workspace` (manifest and files, by path) or the
 issues that prevent it. Checks come in stages, so each problem is reported once, where it is:
 
-1. each file on its own: UTF-8, JSON, no half characters (`file.invalid_text`: a surrogate
+1. each file on its own: UTF-8, JSON, lists and objects no more than 64 deep inside one
+   another (`file.too_nested`: the formats need under twenty, and what reads a document
+   goes down a level at a time), no half characters (`file.invalid_text`: a surrogate
    escape without its pair, which JSON allows and nothing can write back), its schema
    (`file.*`, `schema.*`), then the fields that
    depend on the case (`schema.missing_field`, `schema.unexpected_field`) and the configuration
@@ -213,7 +215,8 @@ A whole project is saved or shared as one `.primum` file: a zip of the folder, w
   (`archive.too_large`). Bytes that are no zip, or a damaged one, are `archive.unreadable`.
   A path that would leave the folder (`..`, `/…`, `C:`), a link, an encrypted entry, or a
   name that not every system can hold (`\ : * ? " < > |`, a control character, half a
-  character, a space or a dot at the end, more than 255 bytes in UTF-8, a device of Windows
+  character, a space or a dot at the end, more than 255 bytes in UTF-8, a file more than 16
+  folders down (as written in the zip, so a zip made by hand of the folder has 15), a device of Windows
   such as `CON`, `nul.vars`, `COM0.sec`, `LPT¹` or `CONIN$`) is `archive.unsafe_path`. Two
   entries that would land in one place on some disk are `archive.duplicate_path`: the same
   path twice, two that differ only in capitals (letter by letter, as disks compare them:
@@ -229,5 +232,13 @@ A whole project is saved or shared as one `.primum` file: a zip of the folder, w
   would refuse (`Lights.vars` beside `lights.vars`, which a Linux folder holds; `CON.vars`;
   more than the limits) is not written, and every issue comes back at once, each path that
   needs renaming among them.
+- A reader with less room than the format allows gives its own limit of bytes
+  (`read_archive(content, max_bytes)`), and is told `archive.too_large` with it, and writes
+  with the same one (`write_archive(files, max_bytes)`): the board
+  takes 8 MiB (`projects-on-the-board.md`).
+- **A zip made by hand is read as the project it holds**, when that is clear: `__MACOSX/`
+  and `.DS_Store`, which macOS adds, are left out, and if everything else is under one
+  folder that has a `project.json`, that folder is the project. Otherwise it is read as it
+  is, and whoever loads it reports the manifest that is missing.
 - Folders listed in the zip are skipped: a project is its files. What the files say, and
   whether `project.json` is there, is for the project's loader.

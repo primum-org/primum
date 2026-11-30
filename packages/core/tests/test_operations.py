@@ -8,6 +8,7 @@ from uuid import UUID
 import pytest
 
 from primum_core.errors import CoreErrorCode, Issue
+from primum_core.formats import MAX_DEPTH
 from primum_core.json_values import as_list, as_object
 from primum_core.operations import apply_operation
 
@@ -732,3 +733,13 @@ def test_no_state_of_a_variable_hides_a_problem_a_change_brings() -> None:
                 wrong.append((variable, change, refused))
 
     assert wrong == []
+
+
+def test_an_operation_nested_deeper_than_any_is_refused_and_not_walked() -> None:
+    name: object = "Window"
+    for _ in range(600):
+        name = [name]
+
+    refused = _refused({"op": "set_project", "name": name})
+
+    assert refused == [(CoreErrorCode.OPERATION_TOO_NESTED, {"max": MAX_DEPTH}, None)]

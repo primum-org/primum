@@ -23,9 +23,10 @@ from primum_runtime.api.models import (
     VariableValue,
 )
 from primum_runtime.api.pairing import WS_POLICY_VIOLATION, paired
+from primum_runtime.api.uploads import read_body
 from primum_runtime.control import Controller, State
 from primum_runtime.deployed import MAX_BYTES
-from primum_runtime.errors import ErrorCode, PrimumError
+from primum_runtime.errors import ErrorCode
 from primum_runtime.trace import Trace
 
 # Nothing here is seen or commanded but by a paired device, panic included.
@@ -124,7 +125,7 @@ async def store_package(request: Request, deployment: DeploymentDep) -> Packages
     """Give the board a package (the body is the ``.package.json``, as ``primum build``
     writes it). It is checked against this board and kept, and nothing that runs changes:
     activating it is another request, that names it by its hash."""
-    await deployment.store(await _body(request))
+    await deployment.store(await read_body(request, MAX_BYTES, ErrorCode.PACKAGE_TOO_LARGE))
     return PackagesBody.of(deployment)
 
 
@@ -141,17 +142,6 @@ async def rollback_package(deployment: DeploymentDep) -> PackagesBody:
     """Run again the package that ran before the active one."""
     await deployment.rollback()
     return PackagesBody.of(deployment)
-
-
-async def _body(request: Request) -> bytes:
-    """The body of a request, refused as soon as it is past what a package may be: never
-    read whole first."""
-    content = bytearray()
-    async for chunk in request.stream():
-        content += chunk
-        if len(content) > MAX_BYTES:
-            raise PrimumError(ErrorCode.PACKAGE_TOO_LARGE, {"max_bytes": MAX_BYTES})
-    return bytes(content)
 
 
 @router.get("/trace")

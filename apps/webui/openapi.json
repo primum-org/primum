@@ -165,6 +165,101 @@
         "title": "InputStateBody",
         "type": "object"
       },
+      "IssueBody": {
+        "additionalProperties": false,
+        "description": "One problem of a project, as ``core`` reports it: a code and its params, never text,\nand where it is: the file, by its path and by its id once that is known, and a JSON\nPointer inside it (\"\" is the whole file). All three are null for a problem that is of\nwhat was asked and not of a file.",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "fileId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fileid"
+          },
+          "params": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ErrorParam"
+            },
+            "title": "Params",
+            "type": "object"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path"
+          },
+          "pointer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pointer"
+          },
+          "severity": {
+            "title": "Severity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "params",
+          "severity",
+          "path",
+          "pointer",
+          "fileId"
+        ],
+        "title": "IssueBody",
+        "type": "object"
+      },
+      "KeptProjectBody": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "revision"
+        ],
+        "title": "KeptProjectBody",
+        "type": "object"
+      },
       "OutputCommand": {
         "additionalProperties": false,
         "description": "One of the actions of the output's driver, with the arguments it takes by name:\n``{\"action\": \"on\"}``, ``{\"action\": \"set\", \"arguments\": {\"level\": 40}}``.",
@@ -451,6 +546,159 @@
           "code"
         ],
         "title": "PairingRequest",
+        "type": "object"
+      },
+      "ProjectBody": {
+        "additionalProperties": false,
+        "description": "A project the board keeps: its files, and the problems it has as a whole, warnings\nincluded. ``valid`` is whether a package can be built from it: no problem is an error.",
+        "properties": {
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectFileBody"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/IssueBody"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          },
+          "valid": {
+            "title": "Valid",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "revision",
+          "valid",
+          "files",
+          "problems"
+        ],
+        "title": "ProjectBody",
+        "type": "object"
+      },
+      "ProjectFileBody": {
+        "additionalProperties": false,
+        "properties": {
+          "bytes": {
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "required": [
+          "path",
+          "bytes",
+          "text"
+        ],
+        "title": "ProjectFileBody",
+        "type": "object"
+      },
+      "ProjectOperation": {
+        "additionalProperties": false,
+        "description": "A change asked of a project: the operation (``schemas/operation.schema.json``,\nchecked by ``core``, not here) and the revision of the project it was made on:\n``{\"revision\": \"sha256:…\", \"operation\": {\"type\": \"set_project\", \"name\": \"Shop\"}}``.",
+        "properties": {
+          "operation": {
+            "additionalProperties": true,
+            "title": "Operation",
+            "type": "object"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "operation"
+        ],
+        "title": "ProjectOperation",
+        "type": "object"
+      },
+      "ProjectsBody": {
+        "additionalProperties": false,
+        "properties": {
+          "projects": {
+            "items": {
+              "$ref": "#/components/schemas/KeptProjectBody"
+            },
+            "title": "Projects",
+            "type": "array"
+          }
+        },
+        "required": [
+          "projects"
+        ],
+        "title": "ProjectsBody",
+        "type": "object"
+      },
+      "RefusalBody": {
+        "additionalProperties": false,
+        "description": "An error that is a refusal of ``core``: besides its code, the issues that say why.",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/IssueBody"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "params": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ErrorParam"
+            },
+            "title": "Params",
+            "type": "object"
+          }
+        },
+        "required": [
+          "code",
+          "params",
+          "issues"
+        ],
+        "title": "RefusalBody",
         "type": "object"
       },
       "ScheduleStateBody": {
@@ -1268,6 +1516,226 @@
           }
         },
         "summary": "Panic"
+      }
+    },
+    "/api/projects": {
+      "get": {
+        "description": "The projects the board keeps, by name.",
+        "operationId": "projects_api_projects_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectsBody"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Projects"
+      },
+      "put": {
+        "description": "Give the board a project (the body is its ``.primum`` file). It is kept as it is,\nproblems included, and nothing that runs changes. A project the board already keeps is\nreplaced only when ``replace`` is the revision it has now.",
+        "operationId": "store_project_api_projects_put",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "replace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Replace"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectBody"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalBody"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Store Project"
+      }
+    },
+    "/api/projects/{project_id}": {
+      "get": {
+        "description": "A project the board keeps: its files and its problems.",
+        "operationId": "project_api_projects__project_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectBody"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Project"
+      }
+    },
+    "/api/projects/{project_id}/archive": {
+      "get": {
+        "description": "The ``.primum`` file of a project the board keeps, to take it elsewhere.",
+        "operationId": "project_archive_api_projects__project_id__archive_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Project Archive"
+      }
+    },
+    "/api/projects/{project_id}/operations": {
+      "post": {
+        "description": "Change a project with an operation (``docs/specs/operations.md``), made on the\nrevision the caller saw. The answer is the project after it, with its new revision.",
+        "operationId": "apply_operation_api_projects__project_id__operations_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectOperation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectBody"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalBody"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Apply Operation"
       }
     },
     "/api/sequences/{sequence_id}/start": {

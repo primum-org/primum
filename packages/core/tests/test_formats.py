@@ -7,7 +7,7 @@ from uuid import UUID
 import pytest
 
 from primum_core.errors import CoreErrorCode, Issue, Location, Severity
-from primum_core.formats import read_manifest, read_project_file
+from primum_core.formats import MAX_DEPTH, read_manifest, read_project_file
 from primum_core.generated.model import Project
 
 PATH = PurePosixPath("project.json")
@@ -216,3 +216,35 @@ def test_a_character_written_as_its_two_halves_is_that_character() -> None:
     document = b'{"id": "00000000-0000-0000-0000-000000000001", "name": "Shop ' + pair + b'"}'
 
     assert CoreErrorCode.FILE_INVALID_TEXT not in [code for code, _, _ in _codes(document)]
+
+
+def _nested(levels: int) -> bytes:
+    return b"[" * levels + b"]" * levels
+
+
+def test_lists_and_objects_as_deep_as_the_limit_are_read() -> None:
+    manifest = _manifest(name=json.loads(_nested(MAX_DEPTH - 1)))
+
+    codes = {issue.code for issue in read_manifest(PATH, manifest).issues}
+
+    assert CoreErrorCode.FILE_TOO_NESTED not in codes
+
+
+@pytest.mark.parametrize("levels", [MAX_DEPTH + 1, 600, 100_000])
+def test_a_file_nested_deeper_than_the_limit_is_reported_and_not_walked(levels: int) -> None:
+    parsed = read_manifest(PATH, _nested(levels))
+
+    assert parsed.value is None
+    assert [(issue.code, dict(issue.params)) for issue in parsed.issues] == [
+        (CoreErrorCode.FILE_TOO_NESTED, {"max": MAX_DEPTH})
+    ]
+
+
+def test_the_depth_counts_objects_and_lists_alike() -> None:
+    deep: object = 1
+    for level in range(MAX_DEPTH + 1):
+        deep = {"in": deep} if level % 2 else [deep]
+
+    parsed = read_manifest(PATH, json.dumps(deep).encode())
+
+    assert [issue.code for issue in parsed.issues] == [CoreErrorCode.FILE_TOO_NESTED]

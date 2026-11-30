@@ -34,7 +34,8 @@ the operation changed.
 1. **It is not an operation.** Its shape against the schema (`schema.*`, with the `field`),
    a field that belongs to another `op` (`schema.unexpected_field`), the id missing
    (`schema.missing_field`), a field both set and cleared (`operation.set_and_cleared`), a
-   text with half a character (`operation.invalid_text`), a number that is none (`NaN`, an
+   text with half a character (`operation.invalid_text`), lists and objects more than 64
+   deep inside one another (`operation.too_nested`), a number that is none (`NaN`, an
    infinity, an integer too large for any float: `schema.expected_number`). These issues have
    no location: they are about the operation, not about a file. An integer a float holds but
    not exactly (above 2^53) is taken, as reading a file takes it; see the plan.

@@ -14,8 +14,9 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from starlette.exceptions import HTTPException
 
-from primum_runtime.api.models import ErrorBody
+from primum_runtime.api.models import ErrorBody, IssueBody, RefusalBody
 from primum_runtime.errors import ErrorCode, ErrorParam, PrimumError
+from primum_runtime.projects import Refused
 
 log = logging.getLogger(__name__)
 
@@ -36,6 +37,13 @@ _STATUS_BY_CODE = {
     ErrorCode.PACKAGE_NOT_STORED: 404,
     ErrorCode.PACKAGE_NO_PREVIOUS: 409,
     ErrorCode.PACKAGE_FIXED: 409,
+    ErrorCode.PROJECT_UNKNOWN: 404,
+    # The project is not the one the caller saw: its to read again, then ask again.
+    ErrorCode.PROJECT_EXISTS: 409,
+    ErrorCode.PROJECT_REVISION_STALE: 409,
+    ErrorCode.PROJECT_ARCHIVE_REFUSED: 422,
+    ErrorCode.PROJECT_OPERATION_REFUSED: 422,
+    ErrorCode.PROJECT_TOO_LARGE: 413,
     ErrorCode.PAIRING_REQUIRED: 401,
     ErrorCode.PAIRING_CODE_WRONG: 403,
     ErrorCode.PAIRING_LOCKED: 429,
@@ -75,6 +83,12 @@ def install_error_handlers(app: FastAPI) -> None:
         if path is not None:
             log.error("%s: %s (%s)", error.code.value, path, error.params.get("detail", ""))
         return error_response(error.code, ErrorBody.of(error).params)
+
+    @app.exception_handler(Refused)
+    async def refused(_request: Request, error: Refused) -> JSONResponse:
+        issues = [IssueBody.of(issue) for issue in error.issues]
+        body = RefusalBody(code=error.code.value, params={}, issues=issues)
+        return JSONResponse(body.model_dump(), status_code=_STATUS_BY_CODE[error.code])
 
     @app.exception_handler(RequestValidationError)
     async def invalid_request(_request: Request, error: RequestValidationError) -> JSONResponse:

@@ -14,7 +14,7 @@
 import json
 import math
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 from uuid import UUID
@@ -46,6 +46,10 @@ from primum_core.json_values import JsonObject, as_object, is_array, is_object
 from primum_core.schema_validation import validate
 
 ID_FIELD = "id"
+# How far lists and objects may be inside one another in a document. The formats need less
+# than twenty (a clip's argument in a track of a sequence is six down); Python gives up at
+# some hundreds, and not with an issue.
+MAX_DEPTH = 64
 HALF_A_CHARACTER = re.compile("[\ud800-\udfff]")
 
 type Check[T] = Callable[[T, Location], tuple[Issue, ...]]
@@ -155,9 +159,35 @@ def decode(content: bytes, location: Location) -> object:
     """The JSON document in ``content``, or the ``Issue`` that prevents reading it: UTF-8, no
     repeated keys, numbers as JSON means them, and only text that can be written again."""
     document = _loaded(content, location)
-    if not isinstance(document, Issue) and has_half_a_character(document):
+    if isinstance(document, Issue):
+        return document
+    if is_too_nested(document):
+        return _too_nested(location)
+    if has_half_a_character(document):
         return Issue(CoreErrorCode.FILE_INVALID_TEXT, location=location)
     return document
+
+
+def is_too_nested(value: object) -> bool:
+    """Whether ``value`` has lists and objects inside one another past ``MAX_DEPTH``. Asked
+    before anything walks a document that came from outside: what walks one goes a level
+    down at a time, and Python raises past some hundreds. It goes down no further itself."""
+    level = [value]
+    for _ in range(MAX_DEPTH):
+        level = [item for holder in level for item in _held(holder)]
+        if not level:
+            return False
+    return True
+
+
+def _held(value: object) -> Iterable[object]:
+    if is_object(value):
+        return value.values()
+    return value if is_array(value) else ()
+
+
+def _too_nested(location: Location) -> Issue:
+    return Issue(CoreErrorCode.FILE_TOO_NESTED, {"max": MAX_DEPTH}, location)
 
 
 def has_half_a_character(value: object) -> bool:
@@ -188,6 +218,8 @@ def _loaded(content: bytes, location: Location) -> object:
             parse_float=_number,
             parse_int=_integer,
         )
+    except RecursionError:  # so nested that the reader of JSON itself gives up
+        return _too_nested(location)
     except _DuplicateKeyError as repeated:
         return Issue(CoreErrorCode.FILE_DUPLICATE_KEY, {"key": repeated.key}, location)
     except json.JSONDecodeError as invalid:

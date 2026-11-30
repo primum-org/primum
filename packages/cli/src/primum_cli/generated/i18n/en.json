@@ -335,6 +335,38 @@
       "message": "What was running could not be stopped, so the package was not activated.",
       "hint": "Its outputs were taken again to put them in their safe state. Check the wiring and the board, and look at the service log before trying again."
     },
+    "project.unknown": {
+      "message": "The board does not keep that project.",
+      "hint": "Give it the project again as a .primum file."
+    },
+    "project.exists": {
+      "message": "The board already keeps this project.",
+      "hint": "Read the project the board keeps, then say that this one replaces it."
+    },
+    "project.revision_stale": {
+      "message": "The project changed on the board after you opened it.",
+      "hint": "Read the project again and make the change on what it is now."
+    },
+    "project.archive_refused": {
+      "message": "This file is not a project the board can keep.",
+      "hint": "Give it a .primum file, or a zip of the project folder with its project.json."
+    },
+    "project.operation_refused": {
+      "message": "The change was not made: the project would be left with a problem.",
+      "hint": "Read what each problem says, and change the values it names."
+    },
+    "project.too_large": {
+      "message": "The file is larger than a project can be.",
+      "hint": "Check that the file is the .primum of the project."
+    },
+    "project.unwritable": {
+      "message": "The project could not be saved on the board.",
+      "hint": "Check that the data folder exists and can be written."
+    },
+    "project.unreadable": {
+      "message": "The project the board keeps cannot be read.",
+      "hint": "Give the board the project again as a .primum file, to replace it."
+    },
     "pairing.required": {
       "message": "This device is not paired with the board.",
       "hint": "Enter the board's pairing code. On the board, the command primum-pairing shows it."
@@ -446,6 +478,10 @@
     "file.invalid_text": {
       "message": "The file has half a character: a surrogate written without its pair.",
       "hint": "Look for an escape like \\ud83d that is not followed by its second half, and write the character itself."
+    },
+    "file.too_nested": {
+      "message": "The file has lists and objects more than {max} deep inside one another.",
+      "hint": "No file of a project needs that: check that it is the right file."
     },
     "file.invalid_json": {
       "message": "The file is not valid JSON (line {line}, column {column}).",
@@ -970,6 +1006,10 @@
     "operation.invalid_text": {
       "message": "The change has half a character: a surrogate without its pair.",
       "hint": "Write the text again."
+    },
+    "operation.too_nested": {
+      "message": "The change has lists and objects more than {max} deep inside one another.",
+      "hint": "A change is one flat object: send the fields it names and nothing inside them."
     },
     "operation.set_and_cleared": {
       "message": "The change gives {field} a value and takes it away at once.",

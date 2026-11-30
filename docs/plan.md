@@ -1391,6 +1391,61 @@ control on the API there is · 5.4 the project on the board and the first edit o
     variable against every change and compares the verdict with flat, independent checks
     (1620 states, 6 changes); it fails on the code of each of the three earlier rounds. The
     same walk over a larger domain, by hand: 437,760 cases, 78,112 wrong before, none now.
+  - **b-1, the runtime keeps projects: code done** (decision 0038,
+    `docs/specs/projects-on-the-board.md`). `primum_runtime.projects` keeps one
+    `<id>.primum` per project in `projects/` of the data directory, written whole and
+    renamed; the hash of the file is the project's revision. The API lists them
+    (`GET /api/projects`), takes one (`PUT /api/projects`, at most 8 MiB, replacing one
+    only with `?replace=<revision>`), reads one with its files and problems, gives its
+    archive back, and applies an operation made on a stated revision
+    (`POST /api/projects/{id}/operations`): a stale one is refused, and a refusal of
+    `core` answers with its issues. `read_archive` takes a zip made by hand (one top
+    folder, `__MACOSX/`, `.DS_Store`). Tried on the simulator with `examples/shop-window`.
+    Not tried on the Pi.
+  - After review of b-1: a file with JSON some hundreds of levels deep raised
+    `RecursionError` in `core` once the project was already on the card, so its upload
+    answered 500, it was kept, and the list and the project answered 500 from then on.
+    `decode` now refuses a document more than 64 levels deep (`file.too_nested`; the
+    formats need under twenty) and an operation likewise (`operation.too_nested`), found
+    without recursion; a project is checked before it is written; the list checks no
+    project and leaves out, logged, one that breaks. A 64 kB zip of 60 MB of zeros was
+    taken and cost 1.7 GB: the board now unpacks 8 MiB at most (`read_archive` takes the
+    limit), and a file over 512 KiB comes without its text, with its size. Each with a
+    test that failed before.
+  - After a second review of b-1: an operation on a project a hundred bytes under the
+    board's 8 MiB was written (the writer had the format's limit, 64 MB) and could then
+    not be read: gone from the list, with no deleting. `write_archive` takes the reader's
+    limit and the board writes with the one it reads with; the operation is refused with
+    `archive.too_large`. With a test that failed before.
+  - After a third review of b-1: a path thousands of folders down in a zip was taken, and
+    telling duplicates apart kept every folder above every file as its whole path: one
+    entry 8000 folders down, 31 kB, cost 1 s and 388 MB, and 30,000 killed the process. A
+    file may be 16 folders down at most (`archive.unsafe_path`, read and written), counted
+    before anything is made of the path, and the places taken are kept as a tree, a name
+    at a step. The same zips are now refused in a millisecond; 2000 files each 16 folders
+    of 240 bytes down (15 MB, more than the board takes) read in 0.75 s. Changes are kept
+    apart by a lock of the store, not of the event loop: a cancelled request left its
+    thread working with the lock released, and two threads wrote one temporary file
+    (`project.unwritable` in a test). A change on a stale revision is told so without
+    checking the project. Each with a test that failed before.
+  - First in b-2: the limit of the body of `POST …/operations`, which is parsed on the
+    event loop, where panic waits.
+  - Noted in that review, not done: the body of `POST …/operations` has no limit of size
+    (60 MB is read and parsed whole, 0.9 s and 171 MB on a laptop, before `schema.too_long`),
+    and FastAPI parses a JSON body on the event loop, so panic would wait behind it: cap
+    it as `read_body` caps an upload, and look at the other JSON routes. A body nested
+    200,000 deep is answered by FastAPI (`400 {"detail": …}`), not as `{code, params}`.
+    There is no limit to how many projects are kept, in the `/data` the persistent
+    variables and the safety declaration live in, and the list unpacks each one whole for
+    its name: a limit of projects, with deleting, and the name kept beside the file.
+  - Noted in b-1, not done: projects cannot be deleted; the trace says nothing of projects;
+    the WebSocket of the state does not say that a project changed, so a second phone
+    learns it when its own change is refused (b-2); every read checks the whole project
+    again, nothing is cached; the archive download is named by id, not by the project's
+    name; a file in `projects/` that no longer reads is only logged.
+  - Next, **b-2**: `label` and `step` into the package, the state and the phone's API; the
+    state says which package is active and that the projects changed; a "stored on…" date;
+    the WebSocket of a forgotten device is closed.
   - Noted for later: a variable whose `type` is not one cannot be fixed from the board, as
     no operation changes a type (5.5). A file with a number JSON does not have outside what
     an operation can set (a constant's value of `NaN`) takes no operation at all, since it

@@ -257,6 +257,67 @@ def test_an_archive_that_unpacks_to_more_than_the_limit_is_refused(
     assert _refusal(content) == (CoreErrorCode.ARCHIVE_TOO_LARGE, {"max_mb": 2})
 
 
+def test_a_reader_with_less_room_gives_its_own_limit_and_never_a_larger_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    megabyte = bytes(archive.BYTES_PER_MB)
+    content = _zip({f"{n}.vars": megabyte for n in range(3)})
+
+    refused = read_archive(content, 2 * archive.BYTES_PER_MB)
+    monkeypatch.setattr(archive, "MAX_BYTES", archive.BYTES_PER_MB)
+    capped = read_archive(content, 5 * archive.BYTES_PER_MB)
+
+    assert read_archive(content, 3 * archive.BYTES_PER_MB).value is None
+    assert [(issue.code, dict(issue.params)) for issue in refused.issues] == [
+        (CoreErrorCode.ARCHIVE_TOO_LARGE, {"max_mb": 2})
+    ]
+    assert [dict(issue.params) for issue in capped.issues] == [{"max_mb": 1}]
+
+
+def _down(folders: int) -> str:
+    return "/".join(["d"] * folders + ["a.vars"])
+
+
+def test_a_file_as_many_folders_down_as_the_limit_is_read_and_written() -> None:
+    files = {PurePosixPath(_down(archive.MAX_FOLDERS)): b"{}"}
+
+    assert read_archive(_zip({_down(archive.MAX_FOLDERS): b"{}"})).value == files
+    assert write_archive(files).value is not None
+
+
+@pytest.mark.parametrize("folders", [archive.MAX_FOLDERS + 1, 8000])
+def test_a_file_more_folders_down_than_the_limit_is_an_unsafe_path(folders: int) -> None:
+    """Every folder above every file was kept as its whole path to tell duplicates apart: a
+    path 8000 folders down cost a second and 388 MB to read, and was taken."""
+    name = _down(folders)
+
+    written = write_archive({PurePosixPath(name): b"{}"})
+
+    assert _refusal(_zip({name: b"{}"})) == (CoreErrorCode.ARCHIVE_UNSAFE_PATH, {"path": name})
+    assert [issue.code for issue in written.issues] == [CoreErrorCode.ARCHIVE_UNSAFE_PATH]
+
+
+def test_a_file_where_a_folder_is_and_a_folder_where_a_file_is_are_duplicates() -> None:
+    inside, file = {"a/b/c.vars": b"{}", "a/b": b"{}"}, {"a/b": b"{}", "a/b/c.vars": b"{}"}
+
+    assert _refusal(_zip(inside)) == (CoreErrorCode.ARCHIVE_DUPLICATE_PATH, {"path": "a/b"})
+    assert _refusal(_zip(file)) == (
+        CoreErrorCode.ARCHIVE_DUPLICATE_PATH,
+        {"path": "a/b/c.vars"},
+    )
+
+
+def test_a_writer_with_the_limit_of_its_reader_writes_only_what_that_reader_takes() -> None:
+    files = {PurePosixPath("a.vars"): b"12345", PurePosixPath("b.vars"): b"67890"}
+
+    fits, over = write_archive(files, 10), write_archive(files, 9)
+
+    assert fits.value is not None
+    assert read_archive(fits.value, 10).value == files
+    assert over.value is None
+    assert [issue.code for issue in over.issues] == [CoreErrorCode.ARCHIVE_TOO_LARGE]
+
+
 def test_an_archive_that_unpacks_to_exactly_the_limit_is_read(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -349,3 +410,41 @@ def test_what_is_written_reads_back_as_the_same_files() -> None:
             assert written.issues
             continue
         assert read_archive(written.value).value == files
+
+
+def test_an_archive_of_the_folder_itself_is_read_as_the_project_inside() -> None:
+    content = _zip({"Shop/project.json": b"{}", "Shop/scenes/a.sec": b"1"})
+
+    assert read_archive(content).value == {
+        PurePosixPath("project.json"): b"{}",
+        PurePosixPath("scenes/a.sec"): b"1",
+    }
+
+
+def test_what_macos_adds_to_an_archive_is_left_out() -> None:
+    packed = {
+        "Shop/project.json": b"{}",
+        "Shop/.DS_Store": b"x",
+        "Shop/scenes/.DS_Store": b"x",
+        "__MACOSX/Shop/._project.json": b"x",
+    }
+
+    assert read_archive(_zip(packed)).value == {PurePosixPath("project.json"): b"{}"}
+
+
+@pytest.mark.parametrize(
+    "packed",
+    [
+        {"Shop/project.json": b"{}", "Other/a.sec": b"1"},
+        {"Shop/a.sec": b"1"},
+        {"project.json": b"{}", "Shop/project.json": b"{}"},
+        {"a/Shop/project.json": b"{}"},
+    ],
+    ids=["two folders", "no manifest", "a manifest at the root too", "two folders deep"],
+)
+def test_an_archive_that_is_not_clearly_one_folder_is_read_as_it_is(
+    packed: dict[str, bytes],
+) -> None:
+    expected = {PurePosixPath(name): content for name, content in packed.items()}
+
+    assert read_archive(_zip(packed)).value == expected

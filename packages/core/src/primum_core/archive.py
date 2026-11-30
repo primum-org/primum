@@ -25,6 +25,9 @@ from primum_core.formats import Parsed
 
 type Files = Mapping[PurePosixPath, bytes]
 
+MANIFEST_NAME = "project.json"
+# What macOS adds to a zip made from the Finder, and to every folder it shows.
+MAC_FOLDER, MAC_FOLDER_SETTINGS = "__MACOSX", ".DS_Store"
 MAX_FILES = 2000
 MAX_BYTES = 64 * 1024 * 1024  # of every file together, unpacked; audio will ask for more
 BYTES_PER_MB = 1024 * 1024
@@ -37,6 +40,9 @@ FORBIDDEN_IN_A_NAME = frozenset('\\:*?"<>|')  # no Windows folder can hold them
 FIRST_PRINTABLE = " "
 FIRST_SURROGATE, LAST_SURROGATE = "\ud800", "\udfff"  # half a character: no UTF-8 for it
 MAX_NAME_BYTES = 255  # of a file or folder name in UTF-8: ext4 and APFS hold no more
+# Folders a file may be inside of. Each name has its limit, so this is what bounds a path,
+# and with it what telling duplicates apart costs: every folder above every file is kept.
+MAX_FOLDERS = 16
 # Devices to Windows, with any extension, in any case and with spaces before the dot:
 # CON, nul.vars, Com1.sec, NUL .vars.
 DEVICE_NAMES = frozenset(
@@ -57,11 +63,12 @@ class _RefusedError(Exception):
         self.issue = issue
 
 
-def write_archive(files: Files) -> Parsed[bytes]:
+def write_archive(files: Files, max_bytes: int | None = None) -> Parsed[bytes]:
     """The ``.primum`` file of a project: its files, by path, in one zip. A project that
     ``read_archive`` could not read back is not written: every issue that says why comes back
-    instead (a folder that reads on Linux may hold ``Lights.vars`` and ``lights.vars``)."""
-    issues = _writing_issues(files)
+    instead (a folder that reads on Linux may hold ``Lights.vars`` and ``lights.vars``).
+    Whoever reads with a limit of its own (``max_bytes``) writes with the same one."""
+    issues = _writing_issues(files, _limit(max_bytes))
     if issues:
         return Parsed(None, issues)
     content = BytesIO()
@@ -71,14 +78,18 @@ def write_archive(files: Files) -> Parsed[bytes]:
     return Parsed(content.getvalue())
 
 
-def _writing_issues(files: Files) -> tuple[Issue, ...]:
+def _limit(max_bytes: int | None) -> int:
+    return MAX_BYTES if max_bytes is None else min(max_bytes, MAX_BYTES)
+
+
+def _writing_issues(files: Files, max_bytes: int) -> tuple[Issue, ...]:
     """What reading the archive of ``files`` would refuse, all of it: who writes it has every
     file to rename at once."""
     issues: list[Issue] = []
     if len(files) > MAX_FILES:
         issues.append(Issue(CoreErrorCode.ARCHIVE_TOO_MANY_FILES, {"max": MAX_FILES}))
-    if sum(len(content) for content in files.values()) > MAX_BYTES:
-        issues.append(_too_large())
+    if sum(len(content) for content in files.values()) > max_bytes:
+        issues.append(_too_large(max_bytes))
     taken = _Taken()
     for path in sorted(files):
         name = path.as_posix()
@@ -97,12 +108,33 @@ def _entry(path: PurePosixPath) -> zipfile.ZipInfo:
     return entry
 
 
-def read_archive(content: bytes) -> Parsed[Files]:
-    """The files of a ``.primum`` file, by path, or the issue that refuses it."""
+def read_archive(content: bytes, max_bytes: int | None = None) -> Parsed[Files]:
+    """The files of a ``.primum`` file, by path, or the issue that refuses it. ``max_bytes``
+    is what its files may be together, unpacked, for a reader with less room than the format
+    allows (a board); ``MAX_BYTES`` unless given. No more than that is ever unpacked."""
     try:
-        return Parsed(dict(_files(content)))
+        return Parsed(_as_packed_by_hand(dict(_files(content, _limit(max_bytes)))))
     except _RefusedError as refused:
         return Parsed(None, (refused.issue,))
+
+
+def _as_packed_by_hand(files: dict[PurePosixPath, bytes]) -> Files:
+    """The project inside an archive a person made by compressing its folder, which is not
+    how Primum writes one: what the system added is left out (``__MACOSX/``, ``.DS_Store``),
+    and when every file hangs from one folder that holds the ``project.json``, that folder
+    is the project. Anything less clear is left as it is, for the loader to say."""
+    kept = {path: content for path, content in files.items() if not _is_of_the_system(path)}
+    tops = {path.parts[0] for path in kept}
+    if MANIFEST_NAME in tops or len(tops) != 1:
+        return kept
+    (top,) = tops
+    if PurePosixPath(top, MANIFEST_NAME) not in kept:
+        return kept
+    return {path.relative_to(top): content for path, content in kept.items()}
+
+
+def _is_of_the_system(path: PurePosixPath) -> bool:
+    return path.parts[0] == MAC_FOLDER or path.name == MAC_FOLDER_SETTINGS
 
 
 @contextmanager
@@ -120,49 +152,66 @@ def _unpacking() -> Generator[None]:
         raise _RefusedError(Issue(CoreErrorCode.ARCHIVE_UNREADABLE)) from damaged
 
 
-def _files(content: bytes) -> Iterator[tuple[PurePosixPath, bytes]]:
+def _files(content: bytes, max_bytes: int) -> Iterator[tuple[PurePosixPath, bytes]]:
     with _unpacking():
         archive = zipfile.ZipFile(BytesIO(content))
         entries = [entry for entry in archive.infolist() if not entry.is_dir()]
     if len(entries) > MAX_FILES:
         raise _RefusedError(Issue(CoreErrorCode.ARCHIVE_TOO_MANY_FILES, {"max": MAX_FILES}))
     taken = _Taken()
-    left = MAX_BYTES
+    left = max_bytes
     for entry in entries:
         path = _safe_path(entry)
         if issue := taken.add(path, entry.filename):
             raise _RefusedError(issue)
         with _unpacking():
-            data = _read(archive, entry, left)
+            data = _read(archive, entry, left, max_bytes)
         left -= len(data)
         yield path, data
 
 
 class _Taken:
     """The places the files read so far take on a disk, on any system: a second file cannot
-    go where one is, nor where a folder is, nor inside what is a file."""
+    go where one is, nor where a folder is, nor inside what is a file.
+
+    Kept as the tree they make, a name at each step: what it holds grows with the names
+    there are, not with how far down each file is times how long its path is."""
 
     def __init__(self) -> None:
-        self._files: set[str] = set()
-        self._folders: set[str] = set()
+        self._root = _Folder()
 
     def add(self, path: PurePosixPath, name: str) -> Issue | None:
         """Take the place of ``path``, or say why it is taken already."""
-        place = _place(path)
-        above = {_place(parent) for parent in path.parents[:-1]}
-        if place in self._files | self._folders or above & self._files:
-            return Issue(CoreErrorCode.ARCHIVE_DUPLICATE_PATH, {"path": name})
-        self._files.add(place)
-        self._folders |= above
+        *above, last = (_place(part) for part in path.parts)
+        folder = self._root
+        for part in above:
+            inside = folder.holds.setdefault(part, _Folder())
+            if inside is None:  # a file is where this path needs a folder
+                return _duplicate(name)
+            folder = inside
+        if last in folder.holds:
+            return _duplicate(name)
+        folder.holds[last] = None
         return None
 
 
-def _place(path: PurePosixPath) -> str:
-    """Where a path lands on a disk that tells neither capitals apart (Windows, macOS) nor
-    the two ways of writing an accent (macOS): ``Señal.vars`` is one file however written.
-    Capitals one by one, as those disks compare them: ``casefold`` would make ``Straße``
-    and ``Strasse`` one, and no disk does."""
-    return unicodedata.normalize("NFC", path.as_posix()).lower()
+class _Folder:
+    """What a folder holds, by name: folders, and files (``None``)."""
+
+    def __init__(self) -> None:
+        self.holds: dict[str, _Folder | None] = {}
+
+
+def _duplicate(name: str) -> Issue:
+    return Issue(CoreErrorCode.ARCHIVE_DUPLICATE_PATH, {"path": name})
+
+
+def _place(part: str) -> str:
+    """How a name is told from another on a disk that tells neither capitals apart (Windows,
+    macOS) nor the two ways of writing an accent (macOS): ``Señal.vars`` is one file however
+    written. Capitals one by one, as those disks compare them: ``casefold`` would make
+    ``Straße`` and ``Strasse`` one, and no disk does."""
+    return unicodedata.normalize("NFC", part).lower()
 
 
 def _safe_path(entry: zipfile.ZipInfo) -> PurePosixPath:
@@ -181,7 +230,11 @@ def _unsafe(name: str) -> Issue:
 
 
 def _is_safe_name(name: str) -> bool:
-    """Whether every part of a path, ``/`` between them, is a name any system can hold."""
+    """Whether every part of a path, ``/`` between them, is a name any system can hold, and
+    the file is no more than ``MAX_FOLDERS`` folders down. Counted on the text, before
+    anything is made of its parts: a path may come with thousands."""
+    if name.count("/") > MAX_FOLDERS:
+        return False
     return all(_is_a_name(part) for part in name.split("/"))
 
 
@@ -203,15 +256,15 @@ def _is_forbidden(char: str) -> bool:
     )
 
 
-def _read(archive: zipfile.ZipFile, entry: zipfile.ZipInfo, left: int) -> bytes:
+def _read(archive: zipfile.ZipFile, entry: zipfile.ZipInfo, left: int, max_bytes: int) -> bytes:
     """The content of an entry, never unpacking more than ``left`` bytes: the size an entry
     declares is whatever its writer wanted to say."""
     with archive.open(entry) as packed:
         data = packed.read(left + 1)
     if len(data) > left:
-        raise _RefusedError(_too_large())
+        raise _RefusedError(_too_large(max_bytes))
     return data
 
 
-def _too_large() -> Issue:
-    return Issue(CoreErrorCode.ARCHIVE_TOO_LARGE, {"max_mb": MAX_BYTES // BYTES_PER_MB})
+def _too_large(max_bytes: int) -> Issue:
+    return Issue(CoreErrorCode.ARCHIVE_TOO_LARGE, {"max_mb": max_bytes // BYTES_PER_MB})

@@ -335,6 +335,38 @@
       "message": "No se ha podido parar lo que estaba en marcha, así que el paquete no se ha activado.",
       "hint": "Sus salidas se han vuelto a tomar para dejarlas en su estado seguro. Revisa el cableado y la placa, y mira el registro del servicio antes de volver a intentarlo."
     },
+    "project.unknown": {
+      "message": "La placa no tiene guardado ese proyecto.",
+      "hint": "Vuelve a darle el proyecto como fichero .primum."
+    },
+    "project.exists": {
+      "message": "La placa ya tiene guardado este proyecto.",
+      "hint": "Lee el proyecto que guarda la placa y después indica que este lo sustituye."
+    },
+    "project.revision_stale": {
+      "message": "El proyecto cambió en la placa después de que lo abrieras.",
+      "hint": "Vuelve a leer el proyecto y haz el cambio sobre lo que es ahora."
+    },
+    "project.archive_refused": {
+      "message": "Este fichero no es un proyecto que la placa pueda guardar.",
+      "hint": "Dale un fichero .primum, o un zip de la carpeta del proyecto con su project.json."
+    },
+    "project.operation_refused": {
+      "message": "El cambio no se hizo: el proyecto quedaría con un problema.",
+      "hint": "Lee lo que dice cada problema y cambia los valores que nombra."
+    },
+    "project.too_large": {
+      "message": "El fichero es mayor de lo que puede ser un proyecto.",
+      "hint": "Comprueba que el fichero es el .primum del proyecto."
+    },
+    "project.unwritable": {
+      "message": "No se pudo guardar el proyecto en la placa.",
+      "hint": "Comprueba que la carpeta de datos existe y se puede escribir."
+    },
+    "project.unreadable": {
+      "message": "El proyecto que guarda la placa no se puede leer.",
+      "hint": "Vuelve a darle a la placa el proyecto como fichero .primum, para sustituirlo."
+    },
     "pairing.required": {
       "message": "Este dispositivo no está emparejado con la placa.",
       "hint": "Introduce el código de emparejamiento de la placa. En la placa, el comando primum-pairing lo muestra."
@@ -446,6 +478,10 @@
     "file.invalid_text": {
       "message": "El fichero tiene medio carácter: un sustituto (surrogate) escrito sin su pareja.",
       "hint": "Busca un escape como \\ud83d al que no sigue su segunda mitad, y escribe el carácter tal cual."
+    },
+    "file.too_nested": {
+      "message": "El fichero tiene listas y objetos a más de {max} niveles unos dentro de otros.",
+      "hint": "Ningún fichero de un proyecto lo necesita: comprueba que es el fichero correcto."
     },
     "file.invalid_json": {
       "message": "El fichero no es JSON válido (línea {line}, columna {column}).",
@@ -970,6 +1006,10 @@
     "operation.invalid_text": {
       "message": "El cambio tiene medio carácter: un sustituto sin su pareja.",
       "hint": "Escribe el texto de nuevo."
+    },
+    "operation.too_nested": {
+      "message": "El cambio tiene listas y objetos a más de {max} niveles unos dentro de otros.",
+      "hint": "Un cambio es un objeto plano: envía los campos que nombra y nada dentro de ellos."
     },
     "operation.set_and_cleared": {
       "message": "El cambio da un valor a {field} y a la vez lo quita.",

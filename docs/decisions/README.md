@@ -45,6 +45,7 @@ A decision is never edited to say something else: write a new one that supersede
 | [0035](0035-the-web-ui-is-built-when-deployed-and-takes-its-types-from-the-api.md) | The web UI is built when it is deployed, and takes the API's types from its models | Accepted |
 | [0036](0036-brand-plano.md) | Brand "Plano" replaces "Brass automaton"; same token names | Accepted |
 | [0037](0037-operations-edit-the-files-and-may-leave-a-draft.md) | An operation edits the project's files and may leave a project with problems; the `.primum` file is read and written in `core` | Accepted |
+| [0038](0038-the-board-keeps-projects-as-primum-files-with-a-revision.md) | The board keeps each project as one `.primum` file; its hash is the revision a change must state; projects are apart from packages | Accepted |
 
 ## Template
 

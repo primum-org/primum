@@ -1,0 +1,106 @@
+"""The projects the board keeps, over HTTP (``docs/specs/projects-on-the-board.md``).
+
+A project is given as a ``.primum`` file, read with its problems, and changed by operations
+of ``core``. None of it touches what runs: a package is what the board runs, and building
+one from a project is another step.
+"""
+
+import asyncio
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Request
+from fastapi.responses import Response
+
+from primum_runtime.api.models import (
+    ERROR_RESPONSES,
+    KeptProjectBody,
+    ProjectBody,
+    ProjectOperation,
+    ProjectsBody,
+    RefusalBody,
+)
+from primum_runtime.api.pairing import paired
+from primum_runtime.api.uploads import read_body
+from primum_runtime.errors import ErrorCode
+from primum_runtime.projects import MAX_BYTES, SUFFIX, Kept, Project, Projects
+
+ARCHIVE_TYPE = "application/zip"
+# A refusal says why with the issues of ``core``, besides its code.
+_REFUSALS: dict[int | str, dict[str, object]] = {422: {"model": RefusalBody}}
+
+router = APIRouter(prefix="/api", dependencies=[Depends(paired)], responses=ERROR_RESPONSES)
+
+
+class ProjectStore:
+    """The projects of the board, for the event loop: reading and checking a project takes
+    time in proportion to its size, so every call is made on another thread (panic never
+    waits behind one). The projects themselves make their changes one at a time: a request
+    that is cancelled leaves its thread working, and nothing here could hold the next."""
+
+    def __init__(self, projects: Projects) -> None:
+        self._projects = projects
+
+    def settle(self) -> None:
+        self._projects.settle()
+
+    async def all(self) -> tuple[Kept, ...]:
+        return await asyncio.to_thread(self._projects.all)
+
+    async def get(self, project: UUID) -> Project:
+        return await asyncio.to_thread(self._projects.get, project)
+
+    async def archive(self, project: UUID) -> bytes:
+        return await asyncio.to_thread(self._projects.archive, project)
+
+    async def store(self, content: bytes, replace: str | None) -> Project:
+        return await asyncio.to_thread(self._projects.store, content, replace)
+
+    async def apply(self, project: UUID, revision: str, operation: object) -> Project:
+        return await asyncio.to_thread(self._projects.apply, project, revision, operation)
+
+
+def _store(request: Request) -> ProjectStore:
+    store: ProjectStore = request.app.state.projects
+    return store
+
+
+type StoreDep = Annotated[ProjectStore, Depends(_store)]
+
+
+@router.get("/projects")
+async def projects(store: StoreDep) -> ProjectsBody:
+    """The projects the board keeps, by name."""
+    return ProjectsBody(projects=[KeptProjectBody.of(kept) for kept in await store.all()])
+
+
+@router.put("/projects", responses=_REFUSALS)
+async def store_project(
+    request: Request, store: StoreDep, replace: str | None = None
+) -> ProjectBody:
+    """Give the board a project (the body is its ``.primum`` file). It is kept as it is,
+    problems included, and nothing that runs changes. A project the board already keeps is
+    replaced only when ``replace`` is the revision it has now."""
+    content = await read_body(request, MAX_BYTES, ErrorCode.PROJECT_TOO_LARGE)
+    return ProjectBody.read(await store.store(content, replace))
+
+
+@router.get("/projects/{project_id}")
+async def project(project_id: UUID, store: StoreDep) -> ProjectBody:
+    """A project the board keeps: its files and its problems."""
+    return ProjectBody.read(await store.get(project_id))
+
+
+@router.get("/projects/{project_id}/archive", response_class=Response)
+async def project_archive(project_id: UUID, store: StoreDep) -> Response:
+    """The ``.primum`` file of a project the board keeps, to take it elsewhere."""
+    content = await store.archive(project_id)
+    name = {"Content-Disposition": f'attachment; filename="{project_id}{SUFFIX}"'}
+    return Response(content, media_type=ARCHIVE_TYPE, headers=name)
+
+
+@router.post("/projects/{project_id}/operations", responses=_REFUSALS)
+async def apply_operation(project_id: UUID, body: ProjectOperation, store: StoreDep) -> ProjectBody:
+    """Change a project with an operation (``docs/specs/operations.md``), made on the
+    revision the caller saw. The answer is the project after it, with its new revision."""
+    return ProjectBody.read(await store.apply(project_id, body.revision, body.operation))
