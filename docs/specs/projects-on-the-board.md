@@ -56,8 +56,9 @@ Nothing is locked. Every change says the revision it was made on:
 - An **upload** of a project the board already keeps is refused with `project.exists`
   (`id`, `revision`) unless it says `replace=<revision>`, the one it replaces. So what was
   edited on the board is never lost to a file from a laptop without someone seeing it.
-- Changes are made one at a time: of several asked at once on the same revision, one is
-  made and the others are told it is stale.
+- Changes are made one at a time, by the store itself, whatever becomes of the request
+  that asked: of several asked at once on the same revision, one is made and the others
+  are told it is stale. A stale one is told so before the project is checked.
 - An operation that changes nothing writes nothing, and the revision stays.
 
 ## API

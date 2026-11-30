@@ -15,12 +15,13 @@ Every change writes the file whole and renames it into place: a power cut leaves
 before or the project after. Nothing here edits a project: ``primum_core.operations`` does.
 
 Everything here reads and writes files and checks whole projects, which takes time in
-proportion to their size: it is called off the event loop, one change at a time (whoever
-calls keeps two from running together).
+proportion to their size: it is called off the event loop. Changes are made one at a time,
+from whatever thread they are asked.
 """
 
 import hashlib
 import logging
+import threading
 import zoneinfo
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -103,6 +104,9 @@ class Projects:
         self._profiles = profiles
         self._drivers = drivers
         self._time_zones = time_zones
+        # One change at a time, whoever asks and whatever becomes of the request that asked:
+        # of two that cross, the second finds the project the first one left.
+        self._changing = threading.Lock()
 
     def all(self) -> tuple[Kept, ...]:
         """Every project kept, by name, none of them checked: a list is asked for often. One
@@ -145,12 +149,13 @@ class Projects:
             raise Refused(ErrorCode.PROJECT_ARCHIVE_REFUSED, read.issues)
         project = _identity(read.value)
         path = self._path(project)
-        if path.exists():
-            current = _revision(self._content(path))
-            if replace != current:
-                params = {"id": str(project), "revision": current}
-                raise PrimumError(ErrorCode.PROJECT_EXISTS, params)
-        return self._write(path, project, read.value, ErrorCode.PROJECT_ARCHIVE_REFUSED)
+        with self._changing:
+            if path.exists():
+                current = _revision(self._content(path))
+                if replace != current:
+                    params = {"id": str(project), "revision": current}
+                    raise PrimumError(ErrorCode.PROJECT_EXISTS, params)
+            return self._write(path, project, read.value, ErrorCode.PROJECT_ARCHIVE_REFUSED)
 
     def apply(self, project: UUID, revision: str, operation: object) -> Project:
         """Apply an operation (``docs/specs/operations.md``) to a project kept, and keep the
@@ -161,16 +166,18 @@ class Projects:
         ``core`` refuses it; ``project.unknown``, ``project.unreadable``,
         ``project.unwritable``."""
         path = self._path(project)
-        before = self._read(path)
-        if revision != before.kept.revision:
-            params = {"revision": before.kept.revision}
-            raise PrimumError(ErrorCode.PROJECT_REVISION_STALE, params)
-        applied = apply_operation(before.files, operation)
-        if applied.value is None:
-            raise Refused(ErrorCode.PROJECT_OPERATION_REFUSED, applied.issues)
-        if applied.value is before.files:
-            return before
-        return self._write(path, project, applied.value, ErrorCode.PROJECT_OPERATION_REFUSED)
+        with self._changing:
+            # Not checked as a project until it is known what to answer: a change made on
+            # another revision is told so for the price of reading the file.
+            before, files = self._unpacked(path)
+            if revision != before.revision:
+                raise PrimumError(ErrorCode.PROJECT_REVISION_STALE, {"revision": before.revision})
+            applied = apply_operation(files, operation)
+            if applied.value is None:
+                raise Refused(ErrorCode.PROJECT_OPERATION_REFUSED, applied.issues)
+            if applied.value is files:
+                return self._checked(project, before.revision, files)
+            return self._write(path, project, applied.value, ErrorCode.PROJECT_OPERATION_REFUSED)
 
     def settle(self) -> None:
         """Drop what a power cut left half written."""

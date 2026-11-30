@@ -274,6 +274,39 @@ def test_a_reader_with_less_room_gives_its_own_limit_and_never_a_larger_one(
     assert [dict(issue.params) for issue in capped.issues] == [{"max_mb": 1}]
 
 
+def _down(folders: int) -> str:
+    return "/".join(["d"] * folders + ["a.vars"])
+
+
+def test_a_file_as_many_folders_down_as_the_limit_is_read_and_written() -> None:
+    files = {PurePosixPath(_down(archive.MAX_FOLDERS)): b"{}"}
+
+    assert read_archive(_zip({_down(archive.MAX_FOLDERS): b"{}"})).value == files
+    assert write_archive(files).value is not None
+
+
+@pytest.mark.parametrize("folders", [archive.MAX_FOLDERS + 1, 8000])
+def test_a_file_more_folders_down_than_the_limit_is_an_unsafe_path(folders: int) -> None:
+    """Every folder above every file was kept as its whole path to tell duplicates apart: a
+    path 8000 folders down cost a second and 388 MB to read, and was taken."""
+    name = _down(folders)
+
+    written = write_archive({PurePosixPath(name): b"{}"})
+
+    assert _refusal(_zip({name: b"{}"})) == (CoreErrorCode.ARCHIVE_UNSAFE_PATH, {"path": name})
+    assert [issue.code for issue in written.issues] == [CoreErrorCode.ARCHIVE_UNSAFE_PATH]
+
+
+def test_a_file_where_a_folder_is_and_a_folder_where_a_file_is_are_duplicates() -> None:
+    inside, file = {"a/b/c.vars": b"{}", "a/b": b"{}"}, {"a/b": b"{}", "a/b/c.vars": b"{}"}
+
+    assert _refusal(_zip(inside)) == (CoreErrorCode.ARCHIVE_DUPLICATE_PATH, {"path": "a/b"})
+    assert _refusal(_zip(file)) == (
+        CoreErrorCode.ARCHIVE_DUPLICATE_PATH,
+        {"path": "a/b/c.vars"},
+    )
+
+
 def test_a_writer_with_the_limit_of_its_reader_writes_only_what_that_reader_takes() -> None:
     files = {PurePosixPath("a.vars"): b"12345", PurePosixPath("b.vars"): b"67890"}
 

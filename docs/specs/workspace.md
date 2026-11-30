@@ -215,7 +215,8 @@ A whole project is saved or shared as one `.primum` file: a zip of the folder, w
   (`archive.too_large`). Bytes that are no zip, or a damaged one, are `archive.unreadable`.
   A path that would leave the folder (`..`, `/…`, `C:`), a link, an encrypted entry, or a
   name that not every system can hold (`\ : * ? " < > |`, a control character, half a
-  character, a space or a dot at the end, more than 255 bytes in UTF-8, a device of Windows
+  character, a space or a dot at the end, more than 255 bytes in UTF-8, a file more than 16
+  folders down (as written in the zip, so a zip made by hand of the folder has 15), a device of Windows
   such as `CON`, `nul.vars`, `COM0.sec`, `LPT¹` or `CONIN$`) is `archive.unsafe_path`. Two
   entries that would land in one place on some disk are `archive.duplicate_path`: the same
   path twice, two that differ only in capitals (letter by letter, as disks compare them:

@@ -443,6 +443,43 @@ def test_whatever_an_operation_leaves_kept_reads_back(kept: Projects) -> None:
     assert kept.get(SHOP) == changed
 
 
+def test_a_change_made_on_another_revision_is_told_so_without_checking_the_project(
+    kept: Projects, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    kept.store(_primum(_files()))
+    checks: list[object] = []
+
+    def check(*arguments: object) -> None:
+        checks.append(arguments)
+
+    monkeypatch.setattr(projects, "load_workspace", check)
+
+    with pytest.raises(PrimumError) as late:
+        kept.apply(SHOP, "sha256:" + "0" * 64, _rename("Window"))
+
+    assert late.value.code is ErrorCode.PROJECT_REVISION_STALE
+    assert checks == []
+
+
+def test_changes_from_several_threads_are_made_one_at_a_time(kept: Projects) -> None:
+    """The store itself keeps them apart: every one saw the same revision, so one is made."""
+    seen = kept.store(_primum(_files())).kept.revision
+    together = threading.Barrier(4)
+
+    def ask(maximum: int) -> str:
+        together.wait()
+        try:
+            kept.apply(SHOP, seen, _limit(maximum))
+        except PrimumError as refused:
+            return refused.code.value
+        return "made"
+
+    with ThreadPoolExecutor(4) as pool:
+        answers = sorted(pool.map(ask, (20, 30, 40, 50)))
+
+    assert answers == ["made"] + ["project.revision_stale"] * 3
+
+
 # --- over the API ------------------------------------------------------------------------------
 
 

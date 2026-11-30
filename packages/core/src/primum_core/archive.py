@@ -40,6 +40,9 @@ FORBIDDEN_IN_A_NAME = frozenset('\\:*?"<>|')  # no Windows folder can hold them
 FIRST_PRINTABLE = " "
 FIRST_SURROGATE, LAST_SURROGATE = "\ud800", "\udfff"  # half a character: no UTF-8 for it
 MAX_NAME_BYTES = 255  # of a file or folder name in UTF-8: ext4 and APFS hold no more
+# Folders a file may be inside of. Each name has its limit, so this is what bounds a path,
+# and with it what telling duplicates apart costs: every folder above every file is kept.
+MAX_FOLDERS = 16
 # Devices to Windows, with any extension, in any case and with spaces before the dot:
 # CON, nul.vars, Com1.sec, NUL .vars.
 DEVICE_NAMES = frozenset(
@@ -169,29 +172,46 @@ def _files(content: bytes, max_bytes: int) -> Iterator[tuple[PurePosixPath, byte
 
 class _Taken:
     """The places the files read so far take on a disk, on any system: a second file cannot
-    go where one is, nor where a folder is, nor inside what is a file."""
+    go where one is, nor where a folder is, nor inside what is a file.
+
+    Kept as the tree they make, a name at each step: what it holds grows with the names
+    there are, not with how far down each file is times how long its path is."""
 
     def __init__(self) -> None:
-        self._files: set[str] = set()
-        self._folders: set[str] = set()
+        self._root = _Folder()
 
     def add(self, path: PurePosixPath, name: str) -> Issue | None:
         """Take the place of ``path``, or say why it is taken already."""
-        place = _place(path)
-        above = {_place(parent) for parent in path.parents[:-1]}
-        if place in self._files | self._folders or above & self._files:
-            return Issue(CoreErrorCode.ARCHIVE_DUPLICATE_PATH, {"path": name})
-        self._files.add(place)
-        self._folders |= above
+        *above, last = (_place(part) for part in path.parts)
+        folder = self._root
+        for part in above:
+            inside = folder.holds.setdefault(part, _Folder())
+            if inside is None:  # a file is where this path needs a folder
+                return _duplicate(name)
+            folder = inside
+        if last in folder.holds:
+            return _duplicate(name)
+        folder.holds[last] = None
         return None
 
 
-def _place(path: PurePosixPath) -> str:
-    """Where a path lands on a disk that tells neither capitals apart (Windows, macOS) nor
-    the two ways of writing an accent (macOS): ``Señal.vars`` is one file however written.
-    Capitals one by one, as those disks compare them: ``casefold`` would make ``Straße``
-    and ``Strasse`` one, and no disk does."""
-    return unicodedata.normalize("NFC", path.as_posix()).lower()
+class _Folder:
+    """What a folder holds, by name: folders, and files (``None``)."""
+
+    def __init__(self) -> None:
+        self.holds: dict[str, _Folder | None] = {}
+
+
+def _duplicate(name: str) -> Issue:
+    return Issue(CoreErrorCode.ARCHIVE_DUPLICATE_PATH, {"path": name})
+
+
+def _place(part: str) -> str:
+    """How a name is told from another on a disk that tells neither capitals apart (Windows,
+    macOS) nor the two ways of writing an accent (macOS): ``Señal.vars`` is one file however
+    written. Capitals one by one, as those disks compare them: ``casefold`` would make
+    ``Straße`` and ``Strasse`` one, and no disk does."""
+    return unicodedata.normalize("NFC", part).lower()
 
 
 def _safe_path(entry: zipfile.ZipInfo) -> PurePosixPath:
@@ -210,7 +230,11 @@ def _unsafe(name: str) -> Issue:
 
 
 def _is_safe_name(name: str) -> bool:
-    """Whether every part of a path, ``/`` between them, is a name any system can hold."""
+    """Whether every part of a path, ``/`` between them, is a name any system can hold, and
+    the file is no more than ``MAX_FOLDERS`` folders down. Counted on the text, before
+    anything is made of its parts: a path may come with thousands."""
+    if name.count("/") > MAX_FOLDERS:
+        return False
     return all(_is_a_name(part) for part in name.split("/"))
 
 

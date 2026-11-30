@@ -35,12 +35,11 @@ router = APIRouter(prefix="/api", dependencies=[Depends(paired)], responses=ERRO
 class ProjectStore:
     """The projects of the board, for the event loop: reading and checking a project takes
     time in proportion to its size, so every call is made on another thread (panic never
-    waits behind one), and the changes one at a time: of two that cross, the second finds
-    the project the first one left, and is told so."""
+    waits behind one). The projects themselves make their changes one at a time: a request
+    that is cancelled leaves its thread working, and nothing here could hold the next."""
 
     def __init__(self, projects: Projects) -> None:
         self._projects = projects
-        self._changing = asyncio.Lock()
 
     def settle(self) -> None:
         self._projects.settle()
@@ -55,12 +54,10 @@ class ProjectStore:
         return await asyncio.to_thread(self._projects.archive, project)
 
     async def store(self, content: bytes, replace: str | None) -> Project:
-        async with self._changing:
-            return await asyncio.to_thread(self._projects.store, content, replace)
+        return await asyncio.to_thread(self._projects.store, content, replace)
 
     async def apply(self, project: UUID, revision: str, operation: object) -> Project:
-        async with self._changing:
-            return await asyncio.to_thread(self._projects.apply, project, revision, operation)
+        return await asyncio.to_thread(self._projects.apply, project, revision, operation)
 
 
 def _store(request: Request) -> ProjectStore:

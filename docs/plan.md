@@ -1417,6 +1417,19 @@ control on the API there is · 5.4 the project on the board and the first edit o
     not be read: gone from the list, with no deleting. `write_archive` takes the reader's
     limit and the board writes with the one it reads with; the operation is refused with
     `archive.too_large`. With a test that failed before.
+  - After a third review of b-1: a path thousands of folders down in a zip was taken, and
+    telling duplicates apart kept every folder above every file as its whole path: one
+    entry 8000 folders down, 31 kB, cost 1 s and 388 MB, and 30,000 killed the process. A
+    file may be 16 folders down at most (`archive.unsafe_path`, read and written), counted
+    before anything is made of the path, and the places taken are kept as a tree, a name
+    at a step. The same zips are now refused in a millisecond; 2000 files each 16 folders
+    of 240 bytes down (15 MB, more than the board takes) read in 0.75 s. Changes are kept
+    apart by a lock of the store, not of the event loop: a cancelled request left its
+    thread working with the lock released, and two threads wrote one temporary file
+    (`project.unwritable` in a test). A change on a stale revision is told so without
+    checking the project. Each with a test that failed before.
+  - First in b-2: the limit of the body of `POST …/operations`, which is parsed on the
+    event loop, where panic waits.
   - Noted in that review, not done: the body of `POST …/operations` has no limit of size
     (60 MB is read and parsed whole, 0.9 s and 171 MB on a laptop, before `schema.too_long`),
     and FastAPI parses a JSON body on the event loop, so panic would wait behind it: cap
