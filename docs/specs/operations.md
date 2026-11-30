@@ -51,7 +51,11 @@ the operation changed.
    the file: for `set_project` the manifest, for `set_variable` the variable alone. A field
    the schema finds fault with (one it does not know, as a newer Primum may write, or one of
    the wrong type) does not stop the checks of its values: they are made on the variable
-   without that field.
+   without that field. Nor does a problem among its values hide another: each check is made
+   whatever the others found, so an `initial` of the wrong type does not let limits the
+   wrong way round through. With the limits the wrong way round there is no range for
+   `initial` to be in: it is judged by the operation that turns them round, which is refused
+   if `initial` then lies outside them.
 4. **The file would keep a number JSON does not have** (`NaN`, `1e999` written in it by
    hand): there is nothing to write it back as. The issues say where those numbers are; an
    operation that replaces them is taken.

@@ -136,7 +136,12 @@ def check_variable(
 ) -> Iterator[Issue]:
     """What a schema cannot say of one variable, found at ``steps`` in its file: limits and a
     step only on a number, its initial value of its type and within its limits, its step one
-    its type can take."""
+    its type can take.
+
+    Each check is made whatever the others found, so that a problem already there never hides
+    one an operation brings (``primum_core.operations`` refuses by the problems that are new).
+    Only the range waits for the rest: an initial value is judged against limits once it is a
+    number and they are the right way round."""
     at = replace(location, pointer=pointer(steps))
     if variable.type not in NUMERIC:
         of_numbers = {
@@ -148,16 +153,13 @@ def check_variable(
     elif variable.step is not None and not _is_a_step(variable.step, variable.type):
         params = {"name": variable.name, "step": as_written(variable.step)}
         yield Issue(CoreErrorCode.VARIABLE_STEP_INVALID, params, at)
-    if issue := check_value(variable.initial, variable.type, (*steps, "initial"), location):
-        yield issue
-        return
-    if variable.min is not None and variable.max is not None and variable.min > variable.max:
-        params = {
-            "name": variable.name,
-            "min": as_written(variable.min),
-            "max": as_written(variable.max),
-        }
-        yield Issue(CoreErrorCode.VARIABLE_LIMITS_INVALID, params, at)
+    of_another_type = check_value(variable.initial, variable.type, (*steps, "initial"), location)
+    if of_another_type:
+        yield of_another_type
+    turned_round = _limits_turned_round(variable, at)
+    if turned_round:
+        yield turned_round
+    if of_another_type or turned_round:
         return
     initial = variable.initial
     if isinstance(initial, int | float) and not isinstance(initial, bool):
@@ -166,6 +168,17 @@ def check_variable(
         if below or above:
             params = {"name": variable.name, "initial": initial}
             yield Issue(CoreErrorCode.VARIABLE_INITIAL_OUT_OF_RANGE, params, at)
+
+
+def _limits_turned_round(variable: Variable, at: Location) -> Issue | None:
+    if variable.min is None or variable.max is None or variable.min <= variable.max:
+        return None
+    params = {
+        "name": variable.name,
+        "min": as_written(variable.min),
+        "max": as_written(variable.max),
+    }
+    return Issue(CoreErrorCode.VARIABLE_LIMITS_INVALID, params, at)
 
 
 def _is_a_step(step: float, value_type: str) -> bool:

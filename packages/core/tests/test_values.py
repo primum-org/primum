@@ -125,6 +125,27 @@ def test_limits_the_wrong_way_round_are_reported(project: Project, ids: Ids) -> 
     ]
 
 
+def test_an_initial_value_of_another_type_does_not_hide_limits_the_wrong_way_round(
+    project: Project, ids: Ids
+) -> None:
+    variable = {"id": ids(11), "name": "n", "type": "integer", "initial": "x", "min": 9, "max": 1}
+
+    assert _vars(project, ids, variables=[variable]) == [
+        (
+            CoreErrorCode.VALUE_EXPECTED_INTEGER,
+            {"field": "variables[0].initial"},
+            "shop.vars",
+            "/variables/0/initial",
+        ),
+        (
+            CoreErrorCode.VARIABLE_LIMITS_INVALID,
+            {"name": "n", "min": 9, "max": 1},
+            "shop.vars",
+            "/variables/0",
+        ),
+    ]
+
+
 @pytest.mark.parametrize("initial", [-1, 11])
 def test_the_initial_value_lies_within_the_limits(project: Project, ids: Ids, initial: int) -> None:
     variables = [

@@ -1374,6 +1374,14 @@ control on the API there is · 5.4 the project on the board and the first edit o
     are two names (capitals compared letter by letter, not with `casefold`). A `.vars` file
     whose `variables` is no list comes with `operation.unknown_variable`. `1e300` stays a
     float in an issue. Each with a test that failed before.
+  - After a fourth review: the checks of a variable's values stopped at the first problem
+    (an `initial` of the wrong type, limits the wrong way round), so a problem already
+    there hid the one an operation brought: `min: 100, max: 0` was taken on an integer with
+    `initial: "x"`, and fixing that `initial` was then refused for those limits. Each check
+    is now made whatever the others found; only the range waits for a numeric `initial` and
+    limits the right way round, and the operation that turns them round judges it. `primum
+    validate` now reports both problems of such a variable, not only the first. Each with a
+    test that failed before.
   - Noted for 5.4b: the limit of 2000 files is counted after the zip library has read the
     whole list of entries: on the Pi, 200,000 empty entries (19 MB) take 3.4 s and 120 MB
     to refuse, 600,000 (57 MB) 10.8 s and 347 MB. The API that takes a `.primum` caps its

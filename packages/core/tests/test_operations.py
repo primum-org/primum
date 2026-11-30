@@ -572,3 +572,43 @@ def test_a_variable_not_found_comes_with_the_problem_of_a_file_whose_variables_a
     found = _refused({"op": "set_variable", "variable": VISITS, "initial": 1}, files)
 
     assert found == [(CoreErrorCode.OPERATION_UNKNOWN_VARIABLE, {"id": VISITS}, None), expected]
+
+
+def test_limits_the_wrong_way_round_are_refused_beside_an_initial_of_another_type() -> None:
+    """The check of the limits came after an early return on the initial value, so a problem
+    already there hid the one the operation gave."""
+    files = _with_visits(type="integer", initial="x")
+
+    found = _refused({"op": "set_variable", "variable": VISITS, "min": 100, "max": 0}, files)
+
+    expected = (
+        CoreErrorCode.VARIABLE_LIMITS_INVALID,
+        {"name": "visits", "min": 100, "max": 0},
+        "/variables/2",
+    )
+    assert found == [expected]
+
+
+def test_fixing_the_type_of_the_initial_value_is_not_blamed_for_limits_already_wrong() -> None:
+    files = _with_visits(type="integer", initial="x", min=100, max=0)
+
+    after = _applied({"op": "set_variable", "variable": VISITS, "initial": 5}, files)
+
+    assert _variable(after, VARS, 2)["initial"] == 5
+
+
+def test_an_initial_value_is_judged_against_limits_once_they_are_the_right_way_round() -> None:
+    """With the minimum above the maximum there is no range to be in, so a new initial value
+    is not judged; the operation that turns the limits round is, and is refused if the
+    initial value then lies outside them."""
+    files = _with_visits(type="integer", initial=5, min=100, max=0)
+    after = _applied({"op": "set_variable", "variable": VISITS, "initial": 1e9}, files)
+
+    found = _refused({"op": "set_variable", "variable": VISITS, "min": 0, "max": 10}, after)
+
+    expected = (
+        CoreErrorCode.VARIABLE_INITIAL_OUT_OF_RANGE,
+        {"name": "visits", "initial": 1_000_000_000},
+        "/variables/2",
+    )
+    assert found == [expected]

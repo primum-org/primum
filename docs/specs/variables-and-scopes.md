@@ -22,7 +22,9 @@ A `.vars` file holds constants and variables for the folder it is in.
   value an automation sets or adds, and the value given to a component's parameter.
 - Limits: only a numeric variable has `min` and `max` (`schema.unexpected_field` otherwise);
   `min` is not above `max` (`variable.limits_invalid`); `initial` lies within them, limits
-  included (`variable.initial_out_of_range`).
+  included (`variable.initial_out_of_range`). Each of these is reported whatever the others
+  find (an `initial` of another type does not hide limits the wrong way round); only the
+  range waits until `initial` is a number of its type and the limits are the right way round.
 - `label` is how the phone UI calls a variable, instead of its `name`, which is what conditions
   write. `step` is how much the UI changes a number at a time: only on a numeric variable,
   above 0, and whole for an integer (`variable.step_invalid`). Neither reaches the package
