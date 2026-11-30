@@ -1,5 +1,6 @@
 """Editing a project: what an operation changes, and what refuses it."""
 
+import itertools
 import json
 from pathlib import PurePosixPath
 from uuid import UUID
@@ -612,3 +613,122 @@ def test_an_initial_value_is_judged_against_limits_once_they_are_the_right_way_r
         "/variables/2",
     )
     assert found == [expected]
+
+
+@pytest.mark.parametrize(
+    ("broken", "change", "code"),
+    [
+        ({"initial": [1]}, {"min": 100, "max": 0}, CoreErrorCode.VARIABLE_LIMITS_INVALID),
+        ({"initial": None}, {"step": 0}, CoreErrorCode.VARIABLE_STEP_INVALID),
+        ({"name": ""}, {"min": 100, "max": 0}, CoreErrorCode.VARIABLE_LIMITS_INVALID),
+    ],
+    ids=["initial a list", "initial null", "name empty"],
+)
+def test_a_variable_whose_required_field_is_faulty_still_has_its_values_checked(
+    broken: dict[str, object], change: dict[str, object], code: CoreErrorCode
+) -> None:
+    """Without the faulty field the rest was no variable (a required field missing), so its
+    values went unchecked."""
+    files = _with_visits(type="integer", min=0, max=10, **broken)
+
+    found = _refused({"op": "set_variable", "variable": VISITS, **change}, files)
+
+    assert [found_code for found_code, _, _ in found] == [code]
+
+
+def test_a_variable_without_an_initial_value_is_fixed_by_giving_it_one() -> None:
+    files = _with_visits(type="integer", min=0, max=10, initial=None)
+
+    after = _applied({"op": "set_variable", "variable": VISITS, "initial": 5}, files)
+
+    assert _variable(after, VARS, 2)["initial"] == 5
+
+
+def test_a_variable_of_no_known_type_has_no_values_to_judge() -> None:
+    """Whether a step or limits fit depends on the type: with none, they are judged by the
+    operation that gives it one."""
+    files = _with_visits(type="colour")
+
+    after = _applied({"op": "set_variable", "variable": VISITS, "step": -1}, files)
+
+    assert _variable(after, VARS, 2)["step"] == -1
+
+
+ABSENT = object()
+STATES_OF_A_VARIABLE = {
+    "type": ["integer", "text", "colour"],
+    "initial": [5, 500, "x", None, ABSENT],
+    "min": [ABSENT, 0, 100, "zero"],
+    "max": [ABSENT, 10, 0],
+    "step": [ABSENT, 0, "s"],
+    "faulty elsewhere": [{}, {"name": ""}, {"unit": "%"}],
+}
+CHANGES: list[dict[str, object]] = [
+    {"initial": 5},
+    {"initial": "x"},
+    {"min": 100, "max": 0},
+    {"min": 0, "max": 10},
+    {"step": 0},
+    {"clear": ["min"]},
+]
+
+
+def _number(value: object) -> float | None:
+    return value if isinstance(value, int | float) and not isinstance(value, bool) else None
+
+
+def _flat_problems(variable: dict[str, object]) -> set[str]:
+    """The problems among a variable's values, each looked for on its own and in the plainest
+    way: what must be found whatever else is wrong with the variable. Only a type that is
+    none leaves nothing to look for; the range needs limits the right way round."""
+    value_type = variable.get("type")
+    if value_type not in ("integer", "text"):
+        return set()
+    low, high, step = (_number(variable.get(name)) for name in ("min", "max", "step"))
+    found: set[str] = set()
+    if value_type == "text":
+        given = {"min": low, "max": high, "step": step}
+        found |= {f"{name} on a text" for name, value in given.items() if value is not None}
+    elif step is not None and step <= 0:
+        found.add("step")
+    turned_round = low is not None and high is not None and low > high
+    if turned_round:
+        found.add(f"limits {low} {high}")
+    initial = variable.get("initial")
+    is_text = isinstance(initial, str)
+    outside = isinstance(initial, int) and (
+        (low is not None and initial < low) or (high is not None and initial > high)
+    )
+    if isinstance(initial, str | int) and is_text != (value_type == "text"):
+        found.add("initial of another type")
+    elif outside and not turned_round:
+        found.add(f"initial {initial} out of range")
+    return found
+
+
+def _changed(variable: dict[str, object], change: dict[str, object]) -> dict[str, object]:
+    cleared = as_list(change.get("clear", []))
+    merged = {**variable, **{name: value for name, value in change.items() if name != "clear"}}
+    return {name: value for name, value in merged.items() if name not in cleared}
+
+
+def test_no_state_of_a_variable_hides_a_problem_a_change_brings() -> None:
+    """Every state of a variable, sound or not, against every change: the change is refused
+    when, and only when, it brings a problem that was not there. Three reviews found a state
+    that hid one (a field the schema does not know, an early return, a required field
+    missing); this walks all of them."""
+    wrong: list[tuple[dict[str, object], dict[str, object], bool]] = []
+    names = [name for name in STATES_OF_A_VARIABLE if name != "faulty elsewhere"]
+    for *values, elsewhere in itertools.product(*STATES_OF_A_VARIABLE.values()):
+        fields = {name: value for name, value in zip(names, values, strict=True)}
+        variable = {"id": VISITS, "name": "visits", **fields, **as_object(elsewhere)}
+        variable = {name: value for name, value in variable.items() if value is not ABSENT}
+        files = {VARS: _file("variables", VARS_ID, constants=[], variables=[variable])}
+        for change in CHANGES:
+            brings = _flat_problems(_changed(variable, change)) - _flat_problems(variable)
+            operation = {"op": "set_variable", "variable": VISITS, **change}
+            refused = apply_operation(files, operation).value is None
+            if refused != bool(brings):
+                wrong.append((variable, change, refused))
+
+    assert wrong == []

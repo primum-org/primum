@@ -30,12 +30,13 @@ from primum_core.formats import (
     has_half_a_character,
     read_manifest,
 )
-from primum_core.generated.model import parse_operation, parse_variable
+from primum_core.generated.model import parse_operation
 from primum_core.generated.schemas import SCHEMAS
 from primum_core.json_values import JsonObject, as_list, as_object, is_array, is_object
 from primum_core.pointers import Step, field_name, pointer
 from primum_core.schema_validation import validate, validate_definition
-from primum_core.variants import check_variable
+from primum_core.values import EXPECTED
+from primum_core.variants import VariableValues, check_variable_values
 from primum_core.workspace import MANIFEST
 
 type Files = Mapping[PurePosixPath, bytes]
@@ -255,39 +256,54 @@ def _variable_issues(path: PurePosixPath, steps: tuple[Step, ...]) -> IssuesOf:
     gives about it, whatever the rest of its file has. A problem elsewhere in the file does
     not hide this variable's, nor does it count against an operation on it.
 
-    A field the schema finds fault with (one it does not know, as a newer Primum writes, or
-    one of the wrong type) does not hide the rest either: the values are checked on the
-    variable without it, as long as what is left is a variable."""
+    Nor does a field the schema finds fault with hide the rest: the values are checked on
+    whatever of them can be judged (``_values_to_judge``)."""
 
     def issues_of(document: JsonObject) -> frozenset[Issue]:
         location = Location(path, file_id=file_id(document))
         variable = _at(document, steps)
-        malformed = frozenset(_validated_variable(variable, location, steps))
-        rest = _without_faulty_fields(variable, malformed, steps)
-        if rest is None or _validated_variable(rest, location, steps):
+        malformed = frozenset(
+            validate_definition(VARIABLES_SCHEMA, VARIABLE_DEFINITION, variable, location, steps)
+        )
+        values = _values_to_judge(variable)
+        if values is None:
             return malformed
-        return malformed | frozenset(check_variable(parse_variable(rest), steps, location))
+        return malformed | frozenset(check_variable_values(values, steps, location))
 
     return issues_of
 
 
-def _validated_variable(
-    variable: object, location: Location, steps: tuple[Step, ...]
-) -> tuple[Issue, ...]:
-    return validate_definition(VARIABLES_SCHEMA, VARIABLE_DEFINITION, variable, location, steps)
+def _values_to_judge(variable: object) -> VariableValues | None:
+    """The values of a variable as its JSON has them, each one taken if it is what its schema
+    asks and left out if not: a field the schema does not know (a newer Primum's), a limit
+    that is a text, an initial value that is missing, ``null`` or a list. What is left is
+    checked as ever. A name that is none is no reason to check nothing: the issues then name
+    no one, and point at the variable all the same.
 
-
-def _without_faulty_fields(
-    variable: object, issues: frozenset[Issue], steps: tuple[Step, ...]
-) -> JsonObject | None:
-    """The variable without the fields that ``issues`` point at, or ``None`` if it is no
-    object."""
+    Only a type that is not one leaves nothing to judge: whether limits, a step or an initial
+    value fit depends on it, so they are judged once the variable has one. No operation gives
+    it one yet (block 5.5)."""
     if not is_object(variable):
         return None
-    faulty = {issue.location.pointer for issue in issues if issue.location}
-    return {
-        name: value for name, value in variable.items() if pointer((*steps, name)) not in faulty
-    }
+    value_type = variable.get("type")
+    if not isinstance(value_type, str) or value_type not in EXPECTED:
+        return None
+    name, initial = variable.get("name"), variable.get("initial")
+    return VariableValues(
+        name=name if isinstance(name, str) else "",
+        type=value_type,
+        initial=initial if isinstance(initial, str | int | float | bool) else None,
+        min=_number(variable.get("min")),
+        max=_number(variable.get("max")),
+        step=_number(variable.get("step")),
+    )
+
+
+def _number(value: object) -> float | None:
+    """A JSON number as the model reads it, a float; ``None`` for anything else."""
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    return float(value)
 
 
 def _definition(schema: str, definition: str) -> JsonObject:

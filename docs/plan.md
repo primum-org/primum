@@ -1382,6 +1382,19 @@ control on the API there is · 5.4 the project on the board and the first edit o
     limits the right way round, and the operation that turns them round judges it. `primum
     validate` now reports both problems of such a variable, not only the first. Each with a
     test that failed before.
+  - After a fifth review: a variable whose faulty field was a required one (`initial` a
+    list, `null` or missing, a `name` that is none) had its values unchecked, since what was
+    left without that field was no variable. The values are now taken one by one from the
+    JSON, each if it is what its schema asks, and checked on whatever there is
+    (`variants.VariableValues`). Only a `type` that is not one leaves nothing to judge. This
+    was the third state found to hide a problem, so a test now walks every state of a
+    variable against every change and compares the verdict with flat, independent checks
+    (1620 states, 6 changes); it fails on the code of each of the three earlier rounds. The
+    same walk over a larger domain, by hand: 437,760 cases, 78,112 wrong before, none now.
+  - Noted for later: a variable whose `type` is not one cannot be fixed from the board, as
+    no operation changes a type (5.5). A file with a number JSON does not have outside what
+    an operation can set (a constant's value of `NaN`) takes no operation at all, since it
+    cannot be written again: fixed by hand until constants have their operations (5.5).
   - Noted for 5.4b: the limit of 2000 files is counted after the zip library has read the
     whole list of entries: on the Pi, 200,000 empty entries (19 MB) take 3.4 s and 120 MB
     to refuse, 600,000 (57 MB) 10.8 s and 347 MB. The API that takes a `.primum` caps its

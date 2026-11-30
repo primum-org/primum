@@ -48,14 +48,26 @@ the operation changed.
 3. **The object it changes would have a problem of its own that it did not have before**: a
    name too long, a minimum above the maximum, an initial value outside the limits, a step of
    0. The issues are the ones `primum validate` gives about that object, with their place in
-   the file: for `set_project` the manifest, for `set_variable` the variable alone. A field
-   the schema finds fault with (one it does not know, as a newer Primum may write, or one of
-   the wrong type) does not stop the checks of its values: they are made on the variable
-   without that field. Nor does a problem among its values hide another: each check is made
-   whatever the others found, so an `initial` of the wrong type does not let limits the
-   wrong way round through. With the limits the wrong way round there is no range for
-   `initial` to be in: it is judged by the operation that turns them round, which is refused
-   if `initial` then lies outside them.
+   the file: for `set_project` the manifest, for `set_variable` the variable alone.
+
+   No state of a variable hides a problem an operation brings to its values:
+   - A field the schema finds fault with does not stop the checks. Each value that is what
+     its schema asks is checked and the others are left out: a field the schema does not
+     know (as a newer Primum may write), a limit that is a text, an `initial` that is
+     missing, `null` or a list, a `name` that is none (the issue then names no one, and
+     points at the variable all the same).
+   - A problem among its values does not hide another: each check is made whatever the
+     others found, so an `initial` of the wrong type does not let limits the wrong way round
+     through.
+   - With the limits the wrong way round there is no range for `initial` to be in: it is
+     judged by the operation that turns them round, which is refused if `initial` then lies
+     outside them.
+   - Only a `type` that is not one leaves nothing to check, since whether limits, a step or
+     an initial value fit depends on it. Such a variable takes any values until it has a
+     type, and no operation gives it one yet (block 5.5).
+
+   A test walks every state of a variable, sound or not, against every kind of change, and
+   compares the verdict with the checks made one by one.
 4. **The file would keep a number JSON does not have** (`NaN`, `1e999` written in it by
    hand): there is nothing to write it back as. The issues say where those numbers are; an
    operation that replaces them is taken.

@@ -28,7 +28,7 @@ from primum_core.generated.model import (
 )
 from primum_core.pointers import Step, field_name, pointer
 from primum_core.references import LocatedContent
-from primum_core.values import NUMERIC, as_written, check_value
+from primum_core.values import NUMERIC, Value, as_written, check_value
 
 
 @dataclass(frozen=True)
@@ -128,56 +128,82 @@ def _variables_issues(content: Variables, location: Location) -> Iterator[Issue]
         if issue := check_value(constant.value, constant.type, steps, location):
             yield issue
     for index, variable in enumerate(content.variables):
-        yield from check_variable(variable, ("variables", index), location)
+        yield from check_variable_values(_values_of(variable), ("variables", index), location)
 
 
-def check_variable(
-    variable: Variable, steps: tuple[Step, ...], location: Location
+@dataclass(frozen=True)
+class VariableValues:
+    """What of a variable is checked against each other: its type, its initial value, its
+    limits and its step, with its name to say whose they are. ``initial`` is ``None`` when
+    the variable has none that can be judged, and so are a limit or a step: an operation may
+    be fixing a variable whose file does not validate."""
+
+    name: str
+    type: str
+    initial: Value | None
+    min: float | None = None
+    max: float | None = None
+    step: float | None = None
+
+
+def check_variable_values(
+    values: VariableValues, steps: tuple[Step, ...], location: Location
 ) -> Iterator[Issue]:
     """What a schema cannot say of one variable, found at ``steps`` in its file: limits and a
     step only on a number, its initial value of its type and within its limits, its step one
     its type can take.
 
-    Each check is made whatever the others found, so that a problem already there never hides
-    one an operation brings (``primum_core.operations`` refuses by the problems that are new).
-    Only the range waits for the rest: an initial value is judged against limits once it is a
-    number and they are the right way round."""
+    Each check is made whatever the others found, and on whatever values there are, so that
+    a problem already there never hides one an operation brings (``primum_core.operations``
+    refuses by the problems that are new). Only the range waits for the rest: an initial
+    value is judged against limits once it is a number and they are the right way round."""
     at = replace(location, pointer=pointer(steps))
-    if variable.type not in NUMERIC:
+    if values.type not in NUMERIC:
         of_numbers = {
-            "min": variable.min is not None,
-            "max": variable.max is not None,
-            "step": variable.step is not None,
+            "min": values.min is not None,
+            "max": values.max is not None,
+            "step": values.step is not None,
         }
         yield from _check(_case(unexpected="min max step"), of_numbers, steps, location)
-    elif variable.step is not None and not _is_a_step(variable.step, variable.type):
-        params = {"name": variable.name, "step": as_written(variable.step)}
+    elif values.step is not None and not _is_a_step(values.step, values.type):
+        params = {"name": values.name, "step": as_written(values.step)}
         yield Issue(CoreErrorCode.VARIABLE_STEP_INVALID, params, at)
-    of_another_type = check_value(variable.initial, variable.type, (*steps, "initial"), location)
+    initial = values.initial
+    of_another_type = (
+        None
+        if initial is None
+        else check_value(initial, values.type, (*steps, "initial"), location)
+    )
     if of_another_type:
         yield of_another_type
-    turned_round = _limits_turned_round(variable, at)
+    turned_round = _limits_turned_round(values, at)
     if turned_round:
         yield turned_round
     if of_another_type or turned_round:
         return
-    initial = variable.initial
     if isinstance(initial, int | float) and not isinstance(initial, bool):
-        below = variable.min is not None and initial < variable.min
-        above = variable.max is not None and initial > variable.max
+        below = values.min is not None and initial < values.min
+        above = values.max is not None and initial > values.max
         if below or above:
-            params = {"name": variable.name, "initial": initial}
+            params = {"name": values.name, "initial": initial}
             yield Issue(CoreErrorCode.VARIABLE_INITIAL_OUT_OF_RANGE, params, at)
 
 
-def _limits_turned_round(variable: Variable, at: Location) -> Issue | None:
-    if variable.min is None or variable.max is None or variable.min <= variable.max:
+def _values_of(variable: Variable) -> VariableValues:
+    return VariableValues(
+        variable.name,
+        variable.type,
+        variable.initial,
+        variable.min,
+        variable.max,
+        variable.step,
+    )
+
+
+def _limits_turned_round(values: VariableValues, at: Location) -> Issue | None:
+    if values.min is None or values.max is None or values.min <= values.max:
         return None
-    params = {
-        "name": variable.name,
-        "min": as_written(variable.min),
-        "max": as_written(variable.max),
-    }
+    params = {"name": values.name, "min": as_written(values.min), "max": as_written(values.max)}
     return Issue(CoreErrorCode.VARIABLE_LIMITS_INVALID, params, at)
 
 
