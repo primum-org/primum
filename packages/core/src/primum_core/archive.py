@@ -60,11 +60,12 @@ class _RefusedError(Exception):
         self.issue = issue
 
 
-def write_archive(files: Files) -> Parsed[bytes]:
+def write_archive(files: Files, max_bytes: int | None = None) -> Parsed[bytes]:
     """The ``.primum`` file of a project: its files, by path, in one zip. A project that
     ``read_archive`` could not read back is not written: every issue that says why comes back
-    instead (a folder that reads on Linux may hold ``Lights.vars`` and ``lights.vars``)."""
-    issues = _writing_issues(files)
+    instead (a folder that reads on Linux may hold ``Lights.vars`` and ``lights.vars``).
+    Whoever reads with a limit of its own (``max_bytes``) writes with the same one."""
+    issues = _writing_issues(files, _limit(max_bytes))
     if issues:
         return Parsed(None, issues)
     content = BytesIO()
@@ -74,14 +75,18 @@ def write_archive(files: Files) -> Parsed[bytes]:
     return Parsed(content.getvalue())
 
 
-def _writing_issues(files: Files) -> tuple[Issue, ...]:
+def _limit(max_bytes: int | None) -> int:
+    return MAX_BYTES if max_bytes is None else min(max_bytes, MAX_BYTES)
+
+
+def _writing_issues(files: Files, max_bytes: int) -> tuple[Issue, ...]:
     """What reading the archive of ``files`` would refuse, all of it: who writes it has every
     file to rename at once."""
     issues: list[Issue] = []
     if len(files) > MAX_FILES:
         issues.append(Issue(CoreErrorCode.ARCHIVE_TOO_MANY_FILES, {"max": MAX_FILES}))
-    if sum(len(content) for content in files.values()) > MAX_BYTES:
-        issues.append(_too_large(MAX_BYTES))
+    if sum(len(content) for content in files.values()) > max_bytes:
+        issues.append(_too_large(max_bytes))
     taken = _Taken()
     for path in sorted(files):
         name = path.as_posix()
@@ -104,9 +109,8 @@ def read_archive(content: bytes, max_bytes: int | None = None) -> Parsed[Files]:
     """The files of a ``.primum`` file, by path, or the issue that refuses it. ``max_bytes``
     is what its files may be together, unpacked, for a reader with less room than the format
     allows (a board); ``MAX_BYTES`` unless given. No more than that is ever unpacked."""
-    limit = MAX_BYTES if max_bytes is None else min(max_bytes, MAX_BYTES)
     try:
-        return Parsed(_as_packed_by_hand(dict(_files(content, limit))))
+        return Parsed(_as_packed_by_hand(dict(_files(content, _limit(max_bytes)))))
     except _RefusedError as refused:
         return Parsed(None, (refused.issue,))
 

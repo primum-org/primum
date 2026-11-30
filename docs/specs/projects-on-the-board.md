@@ -23,6 +23,9 @@ Decision 0038.
 - A file in `projects/` that no longer reads, or holds another project than its name says,
   is left out of the list (and logged); asked for by its id it is `project.unreadable`. It
   is replaced like any other project (below).
+- A project is written with the limits it is read with: an operation that would take it
+  past 8 MiB is refused (`project.operation_refused`, with `archive.too_large`), so what
+  is kept always reads back.
 - A project is checked **before** it is written, so one that cannot be checked is never
   kept. The list of projects checks none: it reads each one's name, and a file that breaks
   the reading of it is left out and logged, never the whole list.

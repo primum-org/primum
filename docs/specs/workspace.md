@@ -232,7 +232,8 @@ A whole project is saved or shared as one `.primum` file: a zip of the folder, w
   more than the limits) is not written, and every issue comes back at once, each path that
   needs renaming among them.
 - A reader with less room than the format allows gives its own limit of bytes
-  (`read_archive(content, max_bytes)`), and is told `archive.too_large` with it: the board
+  (`read_archive(content, max_bytes)`), and is told `archive.too_large` with it, and writes
+  with the same one (`write_archive(files, max_bytes)`): the board
   takes 8 MiB (`projects-on-the-board.md`).
 - **A zip made by hand is read as the project it holds**, when that is clear: `__MACOSX/`
   and `.DS_Store`, which macOS adds, are left out, and if everything else is under one

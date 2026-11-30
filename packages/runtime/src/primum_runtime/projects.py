@@ -150,7 +150,7 @@ class Projects:
             if replace != current:
                 params = {"id": str(project), "revision": current}
                 raise PrimumError(ErrorCode.PROJECT_EXISTS, params)
-        return self._write(path, project, read.value)
+        return self._write(path, project, read.value, ErrorCode.PROJECT_ARCHIVE_REFUSED)
 
     def apply(self, project: UUID, revision: str, operation: object) -> Project:
         """Apply an operation (``docs/specs/operations.md``) to a project kept, and keep the
@@ -170,17 +170,19 @@ class Projects:
             raise Refused(ErrorCode.PROJECT_OPERATION_REFUSED, applied.issues)
         if applied.value is before.files:
             return before
-        return self._write(path, project, applied.value)
+        return self._write(path, project, applied.value, ErrorCode.PROJECT_OPERATION_REFUSED)
 
     def settle(self) -> None:
         """Drop what a power cut left half written."""
         for file in self._directory.glob("*" + TEMPORARY_SUFFIX):
             file.unlink(missing_ok=True)
 
-    def _write(self, path: Path, project: UUID, files: Files) -> Project:
-        written = write_archive(files)
+    def _write(self, path: Path, project: UUID, files: Files, refusal: ErrorCode) -> Project:
+        """Keep ``files`` as the project, or refuse (``refusal``) what could not be read back
+        from the card: written and read with the same limits, so nothing kept is lost."""
+        written = write_archive(files, MAX_UNPACKED_BYTES)
         if written.value is None:
-            raise Refused(ErrorCode.PROJECT_ARCHIVE_REFUSED, written.issues)
+            raise Refused(refusal, written.issues)
         # Checked before it is written: a project that cannot be checked is never kept.
         checked = self._checked(project, _revision(written.value), files)
         try:

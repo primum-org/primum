@@ -416,6 +416,33 @@ def test_a_small_file_that_unpacks_to_more_than_the_board_takes_is_refused(
     assert kept.all() == ()
 
 
+def test_an_operation_that_would_make_the_project_larger_than_is_read_is_refused(
+    kept: Projects,
+) -> None:
+    """It was written, and then could not be read again: gone, with no way to delete it."""
+    files = _files()
+    room = MAX_UNPACKED_BYTES - sum(len(content) for content in files.values())
+    stored = kept.store(_primum(files | {"notes.txt": b"a" * (room - 100)}))
+
+    with pytest.raises(Refused) as refusal:
+        kept.apply(SHOP, stored.kept.revision, {"op": "set_project", "description": "d" * 2000})
+
+    assert refusal.value.code is ErrorCode.PROJECT_OPERATION_REFUSED
+    assert _codes(refusal) == [CoreErrorCode.ARCHIVE_TOO_LARGE]
+    assert kept.get(SHOP) == stored
+    assert kept.all() == (stored.kept,)
+
+
+def test_whatever_an_operation_leaves_kept_reads_back(kept: Projects) -> None:
+    files = _files()
+    room = MAX_UNPACKED_BYTES - sum(len(content) for content in files.values())
+    stored = kept.store(_primum(files | {"notes.txt": b"a" * (room - 100)}))
+
+    changed = kept.apply(SHOP, stored.kept.revision, {"op": "set_project", "description": "d"})
+
+    assert kept.get(SHOP) == changed
+
+
 # --- over the API ------------------------------------------------------------------------------
 
 

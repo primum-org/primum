@@ -274,6 +274,17 @@ def test_a_reader_with_less_room_gives_its_own_limit_and_never_a_larger_one(
     assert [dict(issue.params) for issue in capped.issues] == [{"max_mb": 1}]
 
 
+def test_a_writer_with_the_limit_of_its_reader_writes_only_what_that_reader_takes() -> None:
+    files = {PurePosixPath("a.vars"): b"12345", PurePosixPath("b.vars"): b"67890"}
+
+    fits, over = write_archive(files, 10), write_archive(files, 9)
+
+    assert fits.value is not None
+    assert read_archive(fits.value, 10).value == files
+    assert over.value is None
+    assert [issue.code for issue in over.issues] == [CoreErrorCode.ARCHIVE_TOO_LARGE]
+
+
 def test_an_archive_that_unpacks_to_exactly_the_limit_is_read(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

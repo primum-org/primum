@@ -1412,6 +1412,19 @@ control on the API there is · 5.4 the project on the board and the first edit o
     taken and cost 1.7 GB: the board now unpacks 8 MiB at most (`read_archive` takes the
     limit), and a file over 512 KiB comes without its text, with its size. Each with a
     test that failed before.
+  - After a second review of b-1: an operation on a project a hundred bytes under the
+    board's 8 MiB was written (the writer had the format's limit, 64 MB) and could then
+    not be read: gone from the list, with no deleting. `write_archive` takes the reader's
+    limit and the board writes with the one it reads with; the operation is refused with
+    `archive.too_large`. With a test that failed before.
+  - Noted in that review, not done: the body of `POST …/operations` has no limit of size
+    (60 MB is read and parsed whole, 0.9 s and 171 MB on a laptop, before `schema.too_long`),
+    and FastAPI parses a JSON body on the event loop, so panic would wait behind it: cap
+    it as `read_body` caps an upload, and look at the other JSON routes. A body nested
+    200,000 deep is answered by FastAPI (`400 {"detail": …}`), not as `{code, params}`.
+    There is no limit to how many projects are kept, in the `/data` the persistent
+    variables and the safety declaration live in, and the list unpacks each one whole for
+    its name: a limit of projects, with deleting, and the name kept beside the file.
   - Noted in b-1, not done: projects cannot be deleted; the trace says nothing of projects;
     the WebSocket of the state does not say that a project changed, so a second phone
     learns it when its own change is refused (b-2); every read checks the whole project
