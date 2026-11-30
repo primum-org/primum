@@ -240,6 +240,8 @@ def test_a_variable_is_set_over_the_api(client: tuple[TestClient, SimulatedHal])
             "max": 100,
             "setting": True,
             "persistent": False,
+            "label": None,
+            "step": None,
         }
     ]
 

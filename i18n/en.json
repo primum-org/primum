@@ -459,6 +459,10 @@
       "message": "The request was not valid.",
       "hint": "Reload the page. If it happens again, report it with the technical detail."
     },
+    "request.too_large": {
+      "message": "The request is larger than a request can be.",
+      "hint": "Reload the page. If it happens again, report it with the technical detail."
+    },
     "request.not_found": {
       "message": "The service has nothing at {path}.",
       "hint": "Reload the page. If it happens again, report it with the technical detail."

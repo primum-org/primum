@@ -232,6 +232,17 @@
       "KeptProjectBody": {
         "additionalProperties": false,
         "properties": {
+          "changedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changedat"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -255,7 +266,8 @@
         "required": [
           "id",
           "name",
-          "revision"
+          "revision",
+          "changedAt"
         ],
         "title": "KeptProjectBody",
         "type": "object"
@@ -389,11 +401,23 @@
               }
             ],
             "title": "Project"
+          },
+          "storedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Storedat"
           }
         },
         "required": [
           "hash",
-          "project"
+          "project",
+          "storedAt"
         ],
         "title": "PackageBody",
         "type": "object"
@@ -552,6 +576,17 @@
         "additionalProperties": false,
         "description": "A project the board keeps: its files, and the problems it has as a whole, warnings\nincluded. ``valid`` is whether a package can be built from it: no problem is an error.",
         "properties": {
+          "changedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changedat"
+          },
           "files": {
             "items": {
               "$ref": "#/components/schemas/ProjectFileBody"
@@ -594,6 +629,7 @@
           "id",
           "name",
           "revision",
+          "changedAt",
           "valid",
           "files",
           "problems"
@@ -787,9 +823,24 @@
             "title": "Outputs",
             "type": "array"
           },
+          "package": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Package"
+          },
           "panic": {
             "title": "Panic",
             "type": "boolean"
+          },
+          "projects": {
+            "title": "Projects",
+            "type": "integer"
           },
           "revision": {
             "title": "Revision",
@@ -836,6 +887,8 @@
           "schedules",
           "timeKnown",
           "variablesUnsaved",
+          "package",
+          "projects",
           "revision"
         ],
         "title": "StateBody",
@@ -938,6 +991,17 @@
             "title": "Id",
             "type": "string"
           },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
           "max": {
             "anyOf": [
               {
@@ -972,6 +1036,17 @@
             "title": "Setting",
             "type": "boolean"
           },
+          "step": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step"
+          },
           "type": {
             "title": "Type",
             "type": "string"
@@ -1002,7 +1077,9 @@
           "min",
           "max",
           "setting",
-          "persistent"
+          "persistent",
+          "label",
+          "step"
         ],
         "title": "VariableStateBody",
         "type": "object"
@@ -1422,7 +1499,7 @@
     },
     "/api/pairing/devices/{device_id}": {
       "delete": {
-        "description": "Forget a device, lost or no longer wanted: its token is worth nothing from now on.",
+        "description": "Forget a device, lost or no longer wanted: its token is worth nothing from now on,\nand what it has open is closed.",
         "operationId": "forget_api_pairing_devices__device_id__delete",
         "parameters": [
           {

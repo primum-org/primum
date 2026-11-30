@@ -1089,10 +1089,18 @@ SCHEMAS: Final[Mapping[str, Mapping[str, object]]] = {
         "initial": {
           "$ref": "common.schema.json#/$defs/value"
         },
+        "label": {
+          "description": "How the phone UI calls it, instead of its name.",
+          "$ref": "common.schema.json#/$defs/name"
+        },
         "min": {
           "type": "number"
         },
         "max": {
+          "type": "number"
+        },
+        "step": {
+          "description": "How much the phone UI changes a number at a time. For whoever shows it: the board takes any value within the limits.",
           "type": "number"
         },
         "persistent": {

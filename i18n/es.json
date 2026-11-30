@@ -459,6 +459,10 @@
       "message": "La petición no era válida.",
       "hint": "Recarga la página. Si vuelve a pasar, informa del error con el detalle técnico."
     },
+    "request.too_large": {
+      "message": "La petición es mayor de lo que puede ser una petición.",
+      "hint": "Recarga la página. Si vuelve a pasar, comunícalo con el detalle técnico."
+    },
     "request.not_found": {
       "message": "El servicio no tiene nada en {path}.",
       "hint": "Recarga la página. Si vuelve a pasar, informa del error con el detalle técnico."

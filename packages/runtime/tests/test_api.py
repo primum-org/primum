@@ -55,6 +55,8 @@ OFF = {
     "schedules": [],
     "timeKnown": False,
     "variablesUnsaved": False,
+    "package": None,
+    "projects": 0,
     "revision": ANY,  # which state is the later one: not what a state holds
 }
 ON = {
@@ -79,6 +81,8 @@ ON = {
     "schedules": [],
     "timeKnown": False,
     "variablesUnsaved": False,
+    "package": None,
+    "projects": 0,
     "revision": ANY,  # which state is the later one: not what a state holds
 }
 

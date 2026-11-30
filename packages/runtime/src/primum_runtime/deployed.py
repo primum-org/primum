@@ -26,6 +26,7 @@ import os
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
+from datetime import UTC, datetime
 from pathlib import Path
 
 from primum_core.generated.model import Driver
@@ -54,6 +55,9 @@ class Pointers:
     staged: str | None = None
     # The name of the project of each, by its hash: told without reading the package.
     projects: Mapping[str, str] = field(default_factory=dict[str, str], compare=False)
+    # When each was stored (ISO 8601, UTC), by its hash, for those stored while the board
+    # knew the time: a board without a clock of its own does not always.
+    stored: Mapping[str, str] = field(default_factory=dict[str, str], compare=False)
 
     def __contains__(self, package: object) -> bool:
         return package is not None and package in (self.active, self.previous, self.staged)
@@ -86,18 +90,15 @@ class Deployed:
             ]
             if wrong:
                 raise ValueError(f"not a hash: {', '.join(wrong)}")
-            projects = {
-                package: name
-                for package, name in as_object(fields.get("projects", {})).items()
-                if isinstance(name, str)
-            }
+            projects = _texts(fields.get("projects", {}))
+            stored = _texts(fields.get("stored", {}))
         except FileNotFoundError:
             return Pointers()
         except (OSError, ValueError, KeyError, TypeError, RecursionError) as error:
             log.warning("the state of the packages (%s) cannot be used: %s", path, error)
             return Pointers()
         hashes = {name: value for name, value in names.items() if isinstance(value, str)}
-        return Pointers(**hashes, projects=projects)
+        return Pointers(**hashes, projects=projects, stored=stored)
 
     def check(self, content: bytes) -> LoadedPackage:
         """A package given to the board, checked and nothing else: it only reads, so it may
@@ -111,10 +112,11 @@ class Deployed:
             raise PrimumError(ErrorCode.PACKAGE_TOO_LARGE, {"max_bytes": MAX_BYTES})
         return self._checked(content, Path("uploaded" + SUFFIX))
 
-    def keep(self, loaded: LoadedPackage, content: bytes) -> None:
+    def keep(self, loaded: LoadedPackage, content: bytes, at: datetime | None = None) -> None:
         """Keep a package that was checked as the staged one, replacing the one staged
-        before. Nothing that runs changes. ``package.unwritable`` (``path``, ``detail``),
-        and then nothing is kept."""
+        before. Nothing that runs changes. ``at`` is the time, when the board knows it:
+        kept as when the package was stored. ``package.unwritable`` (``path``,
+        ``detail``), and then nothing is kept."""
         package = loaded.package.hash
         path = self._path(package)
         try:
@@ -124,13 +126,17 @@ class Deployed:
             raise _unwritable(path, error) from error
         before = self.pointers()
         projects = {**before.projects, package: loaded.package.project.name}
-        self._point(replace(before, staged=package, projects=projects))
+        # Stored again, it is stored now: at a time that is not known, if it is not.
+        stored = {p: time for p, time in before.stored.items() if p != package}
+        if at is not None:
+            stored[package] = at.astimezone(UTC).isoformat()
+        self._point(replace(before, staged=package, projects=projects, stored=stored))
         self.settle()
 
-    def store(self, content: bytes) -> LoadedPackage:
+    def store(self, content: bytes, at: datetime | None = None) -> LoadedPackage:
         """``check`` and ``keep``, one after the other."""
         loaded = self.check(content)
-        self.keep(loaded, content)
+        self.keep(loaded, content, at)
         return loaded
 
     def load(self, package: str) -> LoadedPackage:
@@ -201,6 +207,7 @@ class Deployed:
             "previous": pointers.previous,
             "staged": pointers.staged,
             "projects": {p: pointers.projects[p] for p in named if p in pointers.projects},
+            "stored": {p: pointers.stored[p] for p in named if p in pointers.stored},
         }
         try:
             self._directory.mkdir(parents=True, exist_ok=True)
@@ -216,6 +223,10 @@ class Deployed:
 
 def _is_hash(value: object) -> bool:
     return isinstance(value, str) and _HASH.fullmatch(value) is not None
+
+
+def _texts(value: object) -> dict[str, str]:
+    return {key: text for key, text in as_object(value).items() if isinstance(text, str)}
 
 
 def write_whole(path: Path, content: bytes) -> None:

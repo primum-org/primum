@@ -317,8 +317,10 @@ class PackageVariable:
     name: str
     type: Literal["number", "integer", "boolean", "text"]
     initial: float | bool | str
+    label: str | None = None
     min: float | None = None
     max: float | None = None
+    step: float | None = None
     persistent: bool
     setting: bool
 
@@ -864,8 +866,10 @@ def parse_package_variable(data: JsonObject) -> PackageVariable:
         name=as_str(data["name"]),
         type=as_choice(data["type"], _PACKAGE_VARIABLE_TYPE),
         initial=as_scalar(data["initial"]),
+        label=as_str(data["label"]) if "label" in data else None,
         min=as_float(data["min"]) if "min" in data else None,
         max=as_float(data["max"]) if "max" in data else None,
+        step=as_float(data["step"]) if "step" in data else None,
         persistent=as_bool(data["persistent"]),
         setting=as_bool(data["setting"]),
     )

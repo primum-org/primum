@@ -7,6 +7,7 @@ import zipfile
 from collections.abc import Generator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+from datetime import UTC, datetime
 from io import BytesIO
 from pathlib import Path, PurePosixPath
 from uuid import UUID
@@ -18,6 +19,7 @@ from primum_core.archive import read_archive, write_archive
 from primum_core.errors import CoreErrorCode
 from primum_runtime import projects
 from primum_runtime.api import create_app
+from primum_runtime.api.limits import MAX_JSON_BYTES
 from primum_runtime.api.models import MAX_TEXT_BYTES
 from primum_runtime.config import parse_config
 from primum_runtime.deployed import TEMPORARY_SUFFIX
@@ -26,6 +28,7 @@ from primum_runtime.projects import (
     DIRECTORY,
     MAX_BYTES,
     MAX_UNPACKED_BYTES,
+    NOTE_SUFFIX,
     SUFFIX,
     Projects,
     Refused,
@@ -338,6 +341,67 @@ def test_a_file_that_holds_another_project_than_its_name_says_is_not_read(
     assert unreadable.value.code is ErrorCode.PROJECT_UNREADABLE
 
 
+# --- when it was changed -----------------------------------------------------------------------
+
+NOON = datetime(2026, 11, 30, 12, 0, tzinfo=UTC)
+LATER = "2026-11-30T13:30:00+00:00"
+
+
+def test_a_project_is_kept_with_when_it_was_given_and_changed_if_the_time_is_known(
+    kept: Projects, tmp_path: Path
+) -> None:
+    stored = kept.store(_primum(_files()), at=NOON)
+    changed = kept.apply(
+        SHOP, stored.kept.revision, _rename("Window"), datetime.fromisoformat(LATER)
+    )
+
+    assert stored.kept.changed_at == "2026-11-30T12:00:00+00:00"
+    assert changed.kept.changed_at == LATER
+    assert open_projects(tmp_path).get(SHOP) == changed
+    assert [project.changed_at for project in kept.all()] == [LATER]
+
+
+def test_a_change_at_a_time_the_board_does_not_know_has_no_date(kept: Projects) -> None:
+    stored = kept.store(_primum(_files()), at=NOON)
+
+    changed = kept.apply(SHOP, stored.kept.revision, _rename("Window"))
+
+    assert changed.kept.changed_at is None
+    assert kept.get(SHOP).kept.changed_at is None
+
+
+def test_an_operation_that_changes_nothing_leaves_the_date(kept: Projects) -> None:
+    stored = kept.store(_primum(_files()), at=NOON)
+
+    same = kept.apply(SHOP, stored.kept.revision, _rename("Shop"), datetime.fromisoformat(LATER))
+
+    assert same.kept.changed_at == "2026-11-30T12:00:00+00:00"
+
+
+@pytest.mark.parametrize("note", [b"", b"[]", b'{"revision": "sha256:0", "changedAt": "x"}'])
+def test_a_note_that_is_not_of_the_project_as_it_is_says_no_date(
+    kept: Projects, tmp_path: Path, note: bytes
+) -> None:
+    """The power went between the project and its note, or the card wore the note out."""
+    stored = kept.store(_primum(_files()), at=NOON)
+    (tmp_path / DIRECTORY / (str(SHOP) + NOTE_SUFFIX)).write_bytes(note)
+
+    read = kept.get(SHOP)
+
+    assert read.kept.changed_at is None
+    assert read.files == stored.files
+
+
+def test_the_api_says_when_a_project_was_changed(tmp_path: Path) -> None:
+    config = parse_config(["--simulate", "--no-pairing", "--data-dir", str(tmp_path)], {})
+    with TestClient(create_app(config, wall=lambda: NOON)) as client:
+        stored = client.put("/api/projects", content=_primum(_files())).json()
+        listed = client.get("/api/projects").json()["projects"]
+
+    assert stored["changedAt"] == "2026-11-30T12:00:00+00:00"
+    assert [project["changedAt"] for project in listed] == [stored["changedAt"]]
+
+
 # --- files made to cost ------------------------------------------------------------------------
 
 
@@ -501,7 +565,8 @@ def test_a_project_is_given_listed_read_and_taken_back(tmp_path: Path) -> None:
     assert empty == {"projects": []}
     assert stored.status_code == 200, stored.text
     body = stored.json()
-    assert listed == {"projects": [{"id": str(SHOP), "name": "Shop", "revision": body["revision"]}]}
+    kept = {"id": str(SHOP), "name": "Shop", "revision": body["revision"], "changedAt": None}
+    assert listed == {"projects": [kept]}
     assert read.json() == body
     assert body["valid"] is True
     assert [(item["code"], item["severity"]) for item in body["problems"]] == [
@@ -516,9 +581,9 @@ def test_a_project_is_given_listed_read_and_taken_back(tmp_path: Path) -> None:
 
 def test_giving_a_project_changes_nothing_that_runs(tmp_path: Path) -> None:
     with _service(tmp_path) as client:
-        before = client.get("/api/status").json() | {"revision": None}
+        before = client.get("/api/status").json() | {"revision": None, "projects": None}
         client.put("/api/projects", content=_primum(_files()))
-        after = client.get("/api/status").json() | {"revision": None}
+        after = client.get("/api/status").json() | {"revision": None, "projects": None}
         packages = client.get("/api/package").json()
 
     assert after == before
@@ -660,6 +725,69 @@ def test_what_is_asked_wrong_has_its_own_code(tmp_path: Path) -> None:
     assert (no_id.status_code, no_id.json()["code"]) == (422, "request.invalid")
     assert (no_revision.status_code, no_revision.json()["code"]) == (422, "request.invalid")
     assert (large.status_code, large.json()["code"]) == (413, "project.too_large")
+
+
+def test_whoever_listens_to_the_state_is_told_that_the_projects_changed(tmp_path: Path) -> None:
+    with _service(tmp_path) as client, client.websocket_connect("/api/ws") as listening:
+        first = listening.receive_json()["projects"]
+        stored = client.put("/api/projects", content=_primum(_files())).json()
+        after_storing = listening.receive_json()["projects"]
+        url = f"/api/projects/{SHOP}/operations"
+        client.post(url, json={"revision": stored["revision"], "operation": _rename("Window")})
+        after_changing = listening.receive_json()["projects"]
+
+    assert len({first, after_storing, after_changing}) == 3
+
+
+def test_what_changes_no_project_does_not_say_the_projects_changed(tmp_path: Path) -> None:
+    with _service(tmp_path) as client:
+        stored = client.put("/api/projects", content=_primum(_files())).json()
+        before = client.get("/api/status").json()["projects"]
+        url = f"/api/projects/{SHOP}/operations"
+        client.post(url, json={"revision": stored["revision"], "operation": _rename("Shop")})
+        client.post(url, json={"revision": stored["revision"], "operation": _limit(-1)})
+        client.put("/api/projects", content=_primum(_files("Other")))
+        client.get(f"/api/projects/{SHOP}")
+        after = client.get("/api/status").json()["projects"]
+
+    assert after == before
+
+
+def _deep(levels: int) -> bytes:
+    return b'{"revision": "", "operation": ' + b"[" * levels + b"]" * levels + b"}"
+
+
+def test_the_body_of_an_operation_is_cut_at_what_a_request_may_be(tmp_path: Path) -> None:
+    """It was read and parsed whole, on the event loop: 60 MB took 0.9 s and 171 MB."""
+    large = b'{"revision": "", "operation": {"op": "set_project", "name": "%s"}}'
+    with _service(tmp_path) as client:
+        client.put("/api/projects", content=_primum(_files()))
+        url, json_body = f"/api/projects/{SHOP}/operations", {"content-type": "application/json"}
+        over = client.post(url, content=large % (b"a" * MAX_JSON_BYTES), headers=json_body)
+        nested = client.post(url, content=_deep(20_000), headers=json_body)
+
+    assert (over.status_code, over.json()) == (
+        413,
+        {"code": "request.too_large", "params": {"max_bytes": MAX_JSON_BYTES}},
+    )
+    assert (nested.status_code, nested.json()["code"]) == (422, "request.invalid")
+
+
+def test_every_json_body_has_the_limit_and_a_file_given_has_its_own(tmp_path: Path) -> None:
+    large = b'{"code": "%s"}' % (b"1" * MAX_JSON_BYTES)
+    with _service(tmp_path) as client:
+        pairing = client.post(
+            "/api/pairing", content=large, headers={"content-type": "application/json"}
+        )
+        project = client.put("/api/projects", content=_zip(_files() | {"n.txt": b"\x00" * 10**6}))
+        without_length = client.put("/api/variables/x", content=iter([large[:10], large[10:]]))
+
+    assert (pairing.status_code, pairing.json()["code"]) == (413, "request.too_large")
+    assert project.status_code == 200
+    assert (without_length.status_code, without_length.json()["code"]) == (
+        413,
+        "request.too_large",
+    )
 
 
 def test_an_answer_never_says_where_the_board_keeps_its_files(tmp_path: Path) -> None:

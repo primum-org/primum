@@ -28,6 +28,8 @@ export const variable = (over: Partial<VariableState> = {}): VariableState => ({
   max: 100,
   setting: true,
   persistent: false,
+  label: null,
+  step: null,
   ...over,
 });
 
@@ -53,6 +55,8 @@ export const state = (over: Partial<StateBody> = {}): StateBody => ({
   schedules: [],
   timeKnown: true,
   variablesUnsaved: false,
+  package: null,
+  projects: 0,
   ...over,
 });
 

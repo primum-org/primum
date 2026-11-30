@@ -22,6 +22,9 @@ The service that runs on Linux boards. It executes deployment packages from `pri
   `projects.Projects` keeps each as one `.primum` file and changes it only through
   `primum_core.operations`; a change states the revision it saw. `api.projects.ProjectStore`
   calls it off the event loop, one change at a time. Nothing there touches what runs.
+- Every JSON body is cut at 64 KiB before FastAPI parses it (`api.limits.BodyLimit`,
+  decision 0039): a route that takes a file reads it with `api.uploads.read_body` and is
+  listed in `UPLOADS` (`api/app.py`).
 - Every route of the API asks for a paired device (decision 0034, `docs/specs/pairing.md`):
   `routes.router` has the dependency, so a new route there is behind it; a route anywhere
   else must ask for it too, and `test_pairing.py` lists them all. `pairing` keeps the code

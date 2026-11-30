@@ -165,7 +165,7 @@ def check_variable_values(
             "step": values.step is not None,
         }
         yield from _check(_case(unexpected="min max step"), of_numbers, steps, location)
-    elif values.step is not None and not _is_a_step(values.step, values.type):
+    elif values.step is not None and not is_a_step(values.step, values.type):
         params = {"name": values.name, "step": as_written(values.step)}
         yield Issue(CoreErrorCode.VARIABLE_STEP_INVALID, params, at)
     initial = values.initial
@@ -207,7 +207,7 @@ def _limits_turned_round(values: VariableValues, at: Location) -> Issue | None:
     return Issue(CoreErrorCode.VARIABLE_LIMITS_INVALID, params, at)
 
 
-def _is_a_step(step: float, value_type: str) -> bool:
+def is_a_step(step: float, value_type: str) -> bool:
     """More than nothing, and whole for an integer, which no fraction can be added to."""
     return step > 0 and (value_type != "integer" or float(step).is_integer())
 

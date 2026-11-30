@@ -14,6 +14,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from starlette.exceptions import HTTPException
 
+from primum_runtime.api.limits import MAX_JSON_BYTES
 from primum_runtime.api.models import ErrorBody, IssueBody, RefusalBody
 from primum_runtime.errors import ErrorCode, ErrorParam, PrimumError
 from primum_runtime.projects import Refused
@@ -64,12 +65,17 @@ _STATUS_BY_CODE = {
     ErrorCode.ELEMENT_VALUE_OUT_OF_RANGE: 422,
     ErrorCode.TEST_DURATION_OUT_OF_RANGE: 422,
     ErrorCode.REQUEST_INVALID: 422,
+    ErrorCode.REQUEST_TOO_LARGE: 413,
     ErrorCode.REQUEST_NOT_FOUND: 404,
     ErrorCode.REQUEST_METHOD_NOT_ALLOWED: 405,
     ErrorCode.HAL_CLOSED: 503,
 }
 _DEFAULT_STATUS = 500
 _CODE_BY_HTTP_STATUS = {
+    # What FastAPI answers when it cannot read a body at all (JSON nested past what its
+    # reader walks): the caller's mistake, told as every other.
+    400: ErrorCode.REQUEST_INVALID,
+    413: ErrorCode.REQUEST_TOO_LARGE,
     404: ErrorCode.REQUEST_NOT_FOUND,
     405: ErrorCode.REQUEST_METHOD_NOT_ALLOWED,
 }
@@ -107,6 +113,8 @@ def install_error_handlers(app: FastAPI) -> None:
         code = _CODE_BY_HTTP_STATUS.get(error.status_code)
         if code is None:
             return await http_exception_handler(request, error)
+        if code is ErrorCode.REQUEST_TOO_LARGE:
+            return error_response(code, {"max_bytes": MAX_JSON_BYTES})
         return error_response(code, {"path": request.url.path})
 
 

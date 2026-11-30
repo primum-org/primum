@@ -6,6 +6,7 @@ one from a project is another step.
 """
 
 import asyncio
+from collections.abc import Callable
 from typing import Annotated
 from uuid import UUID
 
@@ -22,6 +23,7 @@ from primum_runtime.api.models import (
 )
 from primum_runtime.api.pairing import paired
 from primum_runtime.api.uploads import read_body
+from primum_runtime.control import Wall
 from primum_runtime.errors import ErrorCode
 from primum_runtime.projects import MAX_BYTES, SUFFIX, Kept, Project, Projects
 
@@ -38,8 +40,13 @@ class ProjectStore:
     waits behind one). The projects themselves make their changes one at a time: a request
     that is cancelled leaves its thread working, and nothing here could hold the next."""
 
-    def __init__(self, projects: Projects) -> None:
+    def __init__(self, projects: Projects, changed: Callable[[], None], wall: Wall) -> None:
         self._projects = projects
+        self._changed = changed
+        self._wall = wall  # the time, when it can be trusted: when a project was changed
+        # How many changes there have been: told with the state, so that whoever shows the
+        # projects knows to read them again.
+        self.changes = 0
 
     def settle(self) -> None:
         self._projects.settle()
@@ -54,10 +61,20 @@ class ProjectStore:
         return await asyncio.to_thread(self._projects.archive, project)
 
     async def store(self, content: bytes, replace: str | None) -> Project:
-        return await asyncio.to_thread(self._projects.store, content, replace)
+        stored = await asyncio.to_thread(self._projects.store, content, replace, self._wall())
+        self._tell()
+        return stored
 
     async def apply(self, project: UUID, revision: str, operation: object) -> Project:
-        return await asyncio.to_thread(self._projects.apply, project, revision, operation)
+        apply, at = self._projects.apply, self._wall()
+        after = await asyncio.to_thread(apply, project, revision, operation, at)
+        if after.kept.revision != revision:
+            self._tell()
+        return after
+
+    def _tell(self) -> None:
+        self.changes += 1
+        self._changed()
 
 
 def _store(request: Request) -> ProjectStore:

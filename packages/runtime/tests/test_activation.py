@@ -5,6 +5,7 @@ import threading
 from collections.abc import Generator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -222,6 +223,79 @@ def _give(client: TestClient, document: dict[str, object], activate: bool = True
         assert activated.status_code == 200, activated.text
 
 
+def test_the_state_says_what_to_call_a_variable_and_how_much_to_change_it_at_a_time(
+    tmp_path: Path,
+) -> None:
+    board = {"id": make_id(3), "name": "Pi", "model": "rpi4b"}
+    led = {"id": LED, "name": "LED", "type": "digital_output", "pin": 17, "board": make_id(3)}
+    visits = {"id": VISITS, "name": "visits", "type": "integer", "initial": 0, "min": 0, "max": 9}
+    shown = {**visits, "setting": True, "label": "Visits today", "step": 3}
+    document = compiled(
+        {
+            "project.json": make_file("project", 1, name="Shop"),
+            "hardware.hw": make_file("hardware", 2, boards=[board], elements=[led]),
+            "shop.vars": make_file("variables", 60, constants=[], variables=[shown]),
+        }
+    )
+    with _service(tmp_path) as (client, _):
+        _give(client, document)
+        [variable] = client.get("/api/status").json()["variables"]
+        off_the_step = client.put(f"/api/variables/{VISITS}", json={"value": 4})
+
+    assert (variable["label"], variable["step"]) == ("Visits today", 3)
+    assert off_the_step.status_code == 200
+    assert off_the_step.json()["variables"][0]["value"] == 4
+
+
+NOON = datetime(2026, 11, 30, 12, 0, tzinfo=UTC)
+
+
+def test_a_package_is_kept_with_when_it_was_stored_if_the_time_is_known(kept: Deployed) -> None:
+    kept.store(_bytes(FIRST), NOON.astimezone(timezone(timedelta(hours=1))))
+    kept.activate(FIRST_HASH)
+    kept.store(_bytes(SECOND))
+
+    assert kept.pointers().stored == {FIRST_HASH: "2026-11-30T12:00:00+00:00"}
+
+
+def test_a_package_stored_again_without_the_time_is_stored_at_no_known_time(
+    kept: Deployed,
+) -> None:
+    kept.store(_bytes(FIRST), NOON)
+    kept.store(_bytes(FIRST))
+
+    assert kept.pointers().stored == {}
+
+
+def test_the_packages_say_when_each_was_stored(tmp_path: Path) -> None:
+    config = parse_config(["--simulate", "--no-pairing", "--data-dir", str(tmp_path)], {})
+    now: list[datetime | None] = [NOON]
+    with TestClient(create_app(config, wall=lambda: now[0])) as client:
+        _give(client, FIRST)
+        now[0] = None
+        _give(client, SECOND, activate=False)
+        packages = client.get("/api/package").json()
+
+    assert packages["running"]["storedAt"] == "2026-11-30T12:00:00+00:00"
+    assert packages["active"]["storedAt"] == "2026-11-30T12:00:00+00:00"
+    assert packages["staged"] == {"hash": SECOND_HASH, "project": "Second", "storedAt": None}
+
+
+def test_the_state_says_which_package_runs(tmp_path: Path) -> None:
+    with _service(tmp_path) as (client, _):
+        none = client.get("/api/status").json()["package"]
+        _give(client, FIRST)
+        first = client.get("/api/status").json()["package"]
+        _give(client, SECOND, activate=False)
+        staged = client.get("/api/status").json()["package"]
+        with client.websocket_connect("/api/ws") as listening:
+            listening.receive_json()
+            client.post("/api/package/activate", json={"hash": SECOND_HASH})
+            told = listening.receive_json()["package"]
+
+    assert (none, first, staged, told) == (None, FIRST_HASH, FIRST_HASH, SECOND_HASH)
+
+
 def _outputs(client: TestClient) -> list[tuple[str, bool]]:
     return [(o["name"], o["on"]) for o in client.get("/api/status").json()["outputs"]]
 
@@ -253,7 +327,7 @@ def test_storing_a_package_changes_nothing_that_runs(tmp_path: Path) -> None:
         outputs, opened = _outputs(client), len(board.hals)
 
     assert (packages["staged"], packages["active"], packages["running"]) == (
-        {"hash": FIRST_HASH, "project": "First"},
+        {"hash": FIRST_HASH, "project": "First", "storedAt": None},
         None,
         None,
     )
@@ -267,7 +341,7 @@ def test_activating_a_package_runs_it(tmp_path: Path) -> None:
         packages = client.get("/api/package").json()
         outputs, lit = _outputs(client), board.hal.lines[17].active
 
-    running = {"hash": FIRST_HASH, "project": "First"}
+    running = {"hash": FIRST_HASH, "project": "First", "storedAt": None}
     assert (packages["running"], packages["active"], packages["staged"]) == (running, running, None)
     assert (outputs, lit) == ([("LED", True)], True)
 
@@ -465,7 +539,7 @@ def test_a_service_whose_active_package_cannot_be_claimed_starts_empty_and_says_
         outputs = _outputs(client)
 
     assert (packages["running"], outputs) == (None, [])
-    assert packages["active"] == {"hash": FIRST_HASH, "project": "First"}
+    assert packages["active"] == {"hash": FIRST_HASH, "project": "First", "storedAt": None}
     assert packages["problem"]["code"] == "hal.chip_not_found"
 
 
@@ -705,7 +779,7 @@ def test_a_service_whose_active_package_no_longer_reads_starts_empty_and_says_wh
         after = client.get("/api/package").json()
 
     assert (packages["running"], outputs) == (None, [])
-    assert packages["active"] == {"hash": FIRST_HASH, "project": "First"}
+    assert packages["active"] == {"hash": FIRST_HASH, "project": "First", "storedAt": None}
     assert packages["problem"]["code"] == "package.invalid"
     assert (after["running"]["project"], after["problem"]) == ("Second", None)
     # Where the board keeps its files is not for a client: it is in the service's log.

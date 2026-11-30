@@ -9,6 +9,7 @@ import pytest
 from primum_core.compiler import compile_package
 from primum_core.errors import CoreErrorCode
 from primum_core.generated.model import Package, PackageSequence
+from primum_core.json_values import as_list, as_object
 from primum_core.package import canonical, package_hash, read_package
 from project_builder import Ids, Project
 
@@ -166,6 +167,31 @@ def test_a_constant_is_put_in_place_and_a_variable_stays_a_reference(
         (v.name, v.type, v.initial, v.min, v.max, v.persistent, v.setting)
         for v in package.variables
     ] == [("brightness", "integer", 50, 0, 100, False, True)]
+
+
+def test_a_label_and_a_step_reach_the_package_and_one_without_them_is_as_it_was(
+    project: Project, ids: Ids
+) -> None:
+    plain = {"id": ids(62), "name": "brightness", "type": "integer", "initial": 50}
+    shown = {**plain, "id": ids(63), "name": "speed", "label": "Speed", "step": 5}
+    project.add("shop.vars", "variables", ids(60), constants=[], variables=[plain, shown])
+    _show(_lamp(project, ids), ids, _clip(ids, 21, 0, 1000, "on"))
+
+    document = _document(project)
+
+    variables = _package(project).variables
+    assert [(v.name, v.label, v.step) for v in variables] == [
+        ("brightness", None, None),
+        ("speed", "Speed", 5),
+    ]
+    assert sorted(as_object(as_list(document["variables"])[0])) == [
+        "id",
+        "initial",
+        "name",
+        "persistent",
+        "setting",
+        "type",
+    ]
 
 
 def _dim_included(project: Project, ids: Ids, **level: object) -> Project:
@@ -550,6 +576,14 @@ LED_OPTIONS = ("elements", 1, "config")
     [
         (BRIGHTNESS, {"initial": 500}, CoreErrorCode.VARIABLE_INITIAL_OUT_OF_RANGE, "/variables/0"),
         (BRIGHTNESS, {"min": 200}, CoreErrorCode.VARIABLE_LIMITS_INVALID, "/variables/0"),
+        (BRIGHTNESS, {"step": 0}, CoreErrorCode.VARIABLE_STEP_INVALID, "/variables/0"),
+        (BRIGHTNESS, {"step": 0.5}, CoreErrorCode.VARIABLE_STEP_INVALID, "/variables/0"),
+        (
+            BRIGHTNESS,
+            {"type": "text", "initial": "a", "min": None, "max": None, "step": 5},
+            CoreErrorCode.SCHEMA_UNEXPECTED_FIELD,
+            "/variables/0/step",
+        ),
         (
             BRIGHTNESS,
             {"initial": "high"},
@@ -587,7 +621,10 @@ def test_a_package_whose_values_do_not_fit_is_refused_whatever_its_hash(
     pointer: str,
 ) -> None:
     document = _full(project, ids)
-    _first(document, *path).update(change)
+    changed = _first(document, *path)
+    changed.update(change)
+    for name in [name for name, value in changed.items() if value is None]:
+        del changed[name]
 
     read = read_package(PATH, _rehashed(document))
 

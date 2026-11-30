@@ -38,8 +38,8 @@ from primum_core.generated.model import (
 from primum_core.json_values import as_object, is_array, is_object
 from primum_core.pointers import Step, field_name, pointer
 from primum_core.schema_validation import validate
-from primum_core.values import EXPECTED, NUMERIC, Value, fits
-from primum_core.variants import ACTION_CASES, ELEMENT_CASES, EVENT_CASES
+from primum_core.values import EXPECTED, NUMERIC, Value, as_written, fits
+from primum_core.variants import ACTION_CASES, ELEMENT_CASES, EVENT_CASES, is_a_step
 
 HASH_FIELD = "hash"
 SCHEMA = "package.schema.json"
@@ -267,11 +267,19 @@ def _repeated(names: list[str]) -> Iterator[int]:
 def _variable_issues(
     variable: PackageVariable, steps: tuple[Step, ...], check: _Check
 ) -> Iterator[Issue]:
-    """A variable as the project's are (``primum_core.variants``): limits only on a number,
-    the minimum not above the maximum, an initial value of its type and within them."""
+    """A variable as the project's are (``primum_core.variants``): limits and a step only on
+    a number, the minimum not above the maximum, a step that is one, an initial value of
+    its type and within the limits."""
     numeric = variable.type in NUMERIC
-    limits = {"min": variable.min is not None, "max": variable.max is not None}
-    yield from check.fields([], [] if numeric else ["min", "max"], limits, steps)
+    of_numbers = {
+        "min": variable.min is not None,
+        "max": variable.max is not None,
+        "step": variable.step is not None,
+    }
+    yield from check.fields([], [] if numeric else of_numbers, of_numbers, steps)
+    if numeric and variable.step is not None and not is_a_step(variable.step, variable.type):
+        params = {"name": variable.name, "step": as_written(variable.step)}
+        yield Issue(CoreErrorCode.VARIABLE_STEP_INVALID, params, check.at(*steps))
     if not fits(variable.initial, variable.type):
         params = {"field": field_name((*steps, "initial"))}
         yield Issue(EXPECTED[variable.type], params, check.at(*steps, "initial"))

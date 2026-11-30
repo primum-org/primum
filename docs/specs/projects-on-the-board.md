@@ -29,6 +29,9 @@ Decision 0038.
 - A project is checked **before** it is written, so one that cannot be checked is never
   kept. The list of projects checks none: it reads each one's name, and a file that breaks
   the reading of it is left out and logged, never the whole list.
+- Beside each file, `<id>.changed` says when the project became the one it is (ISO 8601,
+  UTC), if the board knew the time: the file cannot, being the same bytes whenever it was
+  given. A note of another revision (the power went between the two) says nothing.
 - There is no deleting a project yet.
 
 ## What is taken
@@ -69,15 +72,23 @@ when the issue is of what was asked, not of a file).
 
 | Request | Does | Refused with |
 |---|---|---|
-| `GET /api/projects` | `{projects: [{id, name, revision}]}`, by name. `name` is `null` when the manifest has none that reads | |
+| `GET /api/projects` | `{projects: [{id, name, revision, changedAt}]}`, by name. `changedAt` is `null` when the board did not know the time. `name` is `null` when the manifest has none that reads | |
 | `PUT /api/projects[?replace=<revision>]`, the body the `.primum` | Keeps the project and answers it, as `GET` of it would | `project.too_large` (413); `project.archive_refused` (422, with `issues`); `project.exists` (409: `id`, `revision`); `project.unwritable` (500) |
-| `GET /api/projects/{id}` | `{id, name, revision, valid, files: [{path, bytes, text}], problems: [issue]}`. `bytes` is the file's size; `text` is `null` for a file that is not UTF-8 or is over 512 KiB (no file a screen edits is; its archive has it) | `project.unknown` (404: `id`); `project.unreadable` (500) |
+| `GET /api/projects/{id}` | `{id, name, revision, changedAt, valid, files: [{path, bytes, text}], problems: [issue]}`. `bytes` is the file's size; `text` is `null` for a file that is not UTF-8 or is over 512 KiB (no file a screen edits is; its archive has it) | `project.unknown` (404: `id`); `project.unreadable` (500) |
 | `GET /api/projects/{id}/archive` | The `.primum` file, as kept (`application/zip`) | the same |
 | `POST /api/projects/{id}/operations` with `{"revision": "sha256:…", "operation": {…}}` | Applies the operation (`operations.md`) and answers the project after it | `project.revision_stale` (409: `revision`); `project.operation_refused` (422, with `issues`); `project.unknown`; `project.unreadable`; `project.unwritable` |
 
 Reading, checking and writing a project are off the event loop. Its answer is written on
 the loop, and is bounded by the limits above: for the largest project taken (8 MiB of
 files under 512 KiB), 80 ms and 40 MB on a laptop; not measured on a Pi. An answer never says where the board keeps its files.
+
+The body of an operation, as every JSON body of the API, is cut at 64 KiB
+(`request.too_large`, 413: `max_bytes`): FastAPI reads and parses a body on the event loop
+before the route sees it, so its size is what keeps panic from waiting. A body it cannot
+parse at all (nested thousands deep) is `request.invalid` (422).
+
+The state (`events.md`) carries `projects`, a number that changes with every change to the
+projects: a second device learns from it that it must read them again.
 
 A time zone the board does not know is taken by `set_project` and comes back as a problem
 of the project (`project.time_zone_unknown`): the project is then not `valid`.
