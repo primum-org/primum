@@ -47,6 +47,10 @@ SUFFIX = ".primum"
 # proportion to its list of entries, whatever they hold, so the size is what bounds it. The
 # same as a package; projects with audio will ask for more.
 MAX_BYTES = 8 * 1024 * 1024
+# What its files may be together once unpacked: less than the format allows (64 MB), since
+# a board holds a project in memory to check it, and a zip of zeros is a thousand times
+# smaller than what it unpacks to.
+MAX_UNPACKED_BYTES = 8 * 1024 * 1024
 REVISION_PREFIX = "sha256:"
 
 type Files = Mapping[PurePosixPath, bytes]
@@ -101,14 +105,18 @@ class Projects:
         self._time_zones = time_zones
 
     def all(self) -> tuple[Kept, ...]:
-        """Every project kept, by name. One whose file no longer reads is left out, and
-        logged: it is still there to be replaced, by its id."""
+        """Every project kept, by name, none of them checked: a list is asked for often. One
+        whose file no longer reads is left out, and logged: it is still there to be
+        replaced, by its id."""
         kept: list[Kept] = []
         for path in sorted(self._directory.glob("*" + SUFFIX)):
             try:
-                kept.append(self._read(path).kept)
+                kept.append(self._unpacked(path)[0])
             except PrimumError as error:
                 log.warning("a project kept (%s) cannot be used: %s", path, error)
+            except Exception:
+                # A mistake of ours on one file: the others are still the board's to show.
+                log.exception("a project kept (%s) could not be read", path)
         return tuple(sorted(kept, key=lambda project: (project.name or "", str(project.id))))
 
     def get(self, project: UUID) -> Project:
@@ -132,7 +140,7 @@ class Projects:
         ``project.unwritable``."""
         if len(content) > MAX_BYTES:
             raise PrimumError(ErrorCode.PROJECT_TOO_LARGE, {"max_bytes": MAX_BYTES})
-        read = read_archive(content)
+        read = read_archive(content, MAX_UNPACKED_BYTES)
         if read.value is None:
             raise Refused(ErrorCode.PROJECT_ARCHIVE_REFUSED, read.issues)
         project = _identity(read.value)
@@ -173,23 +181,30 @@ class Projects:
         written = write_archive(files)
         if written.value is None:
             raise Refused(ErrorCode.PROJECT_ARCHIVE_REFUSED, written.issues)
+        # Checked before it is written: a project that cannot be checked is never kept.
+        checked = self._checked(project, _revision(written.value), files)
         try:
             self._directory.mkdir(parents=True, exist_ok=True)
             write_whole(path, written.value)
         except OSError as error:
             params = {"path": str(path), "detail": error.strerror or str(error)}
             raise PrimumError(ErrorCode.PROJECT_UNWRITABLE, params) from error
-        return self._checked(project, _revision(written.value), files)
+        return checked
 
     def _read(self, path: Path) -> Project:
+        kept, files = self._unpacked(path)
+        return self._checked(kept.id, kept.revision, files)
+
+    def _unpacked(self, path: Path) -> tuple[Kept, Files]:
+        """What a file kept says it is, and its files, not checked as a project."""
         content = self._content(path)
-        read = read_archive(content)
+        read = read_archive(content, MAX_UNPACKED_BYTES)
         project = None if read.value is None else _stated_id(read.value)
         # Its name is how it is found: a file that holds another project is nobody's.
         if read.value is None or project is None or path != self._path(project):
             codes = ", ".join(issue.code for issue in read.issues) or "not the project it names"
             raise PrimumError(ErrorCode.PROJECT_UNREADABLE, {"path": str(path), "detail": codes})
-        return self._checked(project, _revision(content), read.value)
+        return Kept(project, _name(read.value), _revision(content)), read.value
 
     def _content(self, path: Path) -> bytes:
         try:

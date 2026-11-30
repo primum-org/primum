@@ -479,6 +479,10 @@
       "message": "The file has half a character: a surrogate written without its pair.",
       "hint": "Look for an escape like \\ud83d that is not followed by its second half, and write the character itself."
     },
+    "file.too_nested": {
+      "message": "The file has lists and objects more than {max} deep inside one another.",
+      "hint": "No file of a project needs that: check that it is the right file."
+    },
     "file.invalid_json": {
       "message": "The file is not valid JSON (line {line}, column {column}).",
       "hint": "Fix the text near that position, or restore the file from a copy."
@@ -1002,6 +1006,10 @@
     "operation.invalid_text": {
       "message": "The change has half a character: a surrogate without its pair.",
       "hint": "Write the text again."
+    },
+    "operation.too_nested": {
+      "message": "The change has lists and objects more than {max} deep inside one another.",
+      "hint": "A change is one flat object: send the fields it names and nothing inside them."
     },
     "operation.set_and_cleared": {
       "message": "The change gives {field} a value and takes it away at once.",

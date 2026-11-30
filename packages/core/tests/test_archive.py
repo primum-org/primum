@@ -257,6 +257,23 @@ def test_an_archive_that_unpacks_to_more_than_the_limit_is_refused(
     assert _refusal(content) == (CoreErrorCode.ARCHIVE_TOO_LARGE, {"max_mb": 2})
 
 
+def test_a_reader_with_less_room_gives_its_own_limit_and_never_a_larger_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    megabyte = bytes(archive.BYTES_PER_MB)
+    content = _zip({f"{n}.vars": megabyte for n in range(3)})
+
+    refused = read_archive(content, 2 * archive.BYTES_PER_MB)
+    monkeypatch.setattr(archive, "MAX_BYTES", archive.BYTES_PER_MB)
+    capped = read_archive(content, 5 * archive.BYTES_PER_MB)
+
+    assert read_archive(content, 3 * archive.BYTES_PER_MB).value is None
+    assert [(issue.code, dict(issue.params)) for issue in refused.issues] == [
+        (CoreErrorCode.ARCHIVE_TOO_LARGE, {"max_mb": 2})
+    ]
+    assert [dict(issue.params) for issue in capped.issues] == [{"max_mb": 1}]
+
+
 def test_an_archive_that_unpacks_to_exactly_the_limit_is_read(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

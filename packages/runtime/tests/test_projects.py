@@ -14,14 +14,23 @@ from uuid import UUID
 import pytest
 from fastapi.testclient import TestClient
 
-from primum_core.archive import write_archive
+from primum_core.archive import read_archive, write_archive
 from primum_core.errors import CoreErrorCode
 from primum_runtime import projects
 from primum_runtime.api import create_app
+from primum_runtime.api.models import MAX_TEXT_BYTES
 from primum_runtime.config import parse_config
 from primum_runtime.deployed import TEMPORARY_SUFFIX
 from primum_runtime.errors import ErrorCode, PrimumError
-from primum_runtime.projects import DIRECTORY, MAX_BYTES, SUFFIX, Projects, Refused, open_projects
+from primum_runtime.projects import (
+    DIRECTORY,
+    MAX_BYTES,
+    MAX_UNPACKED_BYTES,
+    SUFFIX,
+    Projects,
+    Refused,
+    open_projects,
+)
 from show_service import make_file, make_id, make_sequence
 
 SHOP, VISITS = UUID(make_id(1)), make_id(61)
@@ -329,6 +338,84 @@ def test_a_file_that_holds_another_project_than_its_name_says_is_not_read(
     assert unreadable.value.code is ErrorCode.PROJECT_UNREADABLE
 
 
+# --- files made to cost ------------------------------------------------------------------------
+
+
+def _nested(levels: int) -> bytes:
+    return b"[" * levels + b"]" * levels
+
+
+@pytest.mark.parametrize("levels", [200, 600, 100_000])
+def test_a_file_nested_past_any_use_is_a_problem_of_the_project_not_a_crash(
+    kept: Projects, levels: int
+) -> None:
+    stored = kept.store(_primum(_files() | {"deep.sec": _nested(levels)}))
+
+    assert CoreErrorCode.FILE_TOO_NESTED in {problem.code for problem in stored.problems}
+    assert kept.get(SHOP) == stored
+    assert kept.all() == (stored.kept,)
+
+
+def test_a_project_that_cannot_be_checked_is_not_kept(
+    kept: Projects, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(*_arguments: object) -> None:
+        raise RecursionError
+
+    monkeypatch.setattr(projects, "load_workspace", broken)
+    with pytest.raises(RecursionError):
+        kept.store(_primum(_files()))
+
+    monkeypatch.undo()
+    assert kept.all() == ()
+
+
+def test_a_project_that_breaks_the_reading_of_it_does_not_hide_the_others(
+    kept: Projects, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shop = kept.archive(kept.store(_primum(_files())).kept.id)
+    attic = kept.store(_primum(_files("Attic", 7)))
+
+    def broken(content: bytes, max_bytes: int) -> object:
+        if content == shop:
+            raise RecursionError
+        return read_archive(content, max_bytes)
+
+    monkeypatch.setattr(projects, "read_archive", broken)
+
+    assert kept.all() == (attic.kept,)
+
+
+def test_an_operation_nested_past_any_use_is_refused_as_any_other(kept: Projects) -> None:
+    stored = kept.store(_primum(_files()))
+    name: object = "Window"
+    for _ in range(600):
+        name = [name]
+
+    with pytest.raises(Refused) as refusal:
+        kept.apply(SHOP, stored.kept.revision, {"op": "set_project", "name": name})
+
+    assert _codes(refusal) == [CoreErrorCode.OPERATION_TOO_NESTED]
+
+
+def test_a_small_file_that_unpacks_to_more_than_the_board_takes_is_refused(
+    kept: Projects,
+) -> None:
+    packed = BytesIO()
+    with zipfile.ZipFile(packed, "w", zipfile.ZIP_DEFLATED) as archive:
+        for path, content in _files().items():
+            archive.writestr(path, content)
+        archive.writestr("zeros.bin", b"\x00" * (MAX_UNPACKED_BYTES + 1))
+    assert len(packed.getvalue()) < 64 * 1024
+
+    with pytest.raises(Refused) as refusal:
+        kept.store(packed.getvalue())
+
+    assert _codes(refusal) == [CoreErrorCode.ARCHIVE_TOO_LARGE]
+    assert refusal.value.issues[0].params == {"max_mb": MAX_UNPACKED_BYTES // (1024 * 1024)}
+    assert kept.all() == ()
+
+
 # --- over the API ------------------------------------------------------------------------------
 
 
@@ -484,6 +571,18 @@ def test_replacing_a_project_takes_the_revision_it_has(tmp_path: Path) -> None:
     }
     assert replaced.status_code == 200
     assert replaced.json()["name"] == "Second"
+
+
+def test_a_large_file_of_a_project_is_told_by_its_size_and_not_sent(tmp_path: Path) -> None:
+    large, sound = b"{" + b" " * MAX_TEXT_BYTES + b"}", b"\xff\xfe"
+    files = _files() | {"notes.txt": large, "chime.wav": sound}
+    with _service(tmp_path) as client:
+        body = client.put("/api/projects", content=_primum(files)).json()
+
+    told = {file["path"]: (file["bytes"], file["text"]) for file in body["files"]}
+    assert told["notes.txt"] == (len(large), None)
+    assert told["chime.wav"] == (2, None)
+    assert told["project.json"] == (len(files["project.json"]), files["project.json"].decode())
 
 
 def test_what_is_asked_wrong_has_its_own_code(tmp_path: Path) -> None:

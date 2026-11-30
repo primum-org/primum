@@ -81,7 +81,7 @@ def _writing_issues(files: Files) -> tuple[Issue, ...]:
     if len(files) > MAX_FILES:
         issues.append(Issue(CoreErrorCode.ARCHIVE_TOO_MANY_FILES, {"max": MAX_FILES}))
     if sum(len(content) for content in files.values()) > MAX_BYTES:
-        issues.append(_too_large())
+        issues.append(_too_large(MAX_BYTES))
     taken = _Taken()
     for path in sorted(files):
         name = path.as_posix()
@@ -100,10 +100,13 @@ def _entry(path: PurePosixPath) -> zipfile.ZipInfo:
     return entry
 
 
-def read_archive(content: bytes) -> Parsed[Files]:
-    """The files of a ``.primum`` file, by path, or the issue that refuses it."""
+def read_archive(content: bytes, max_bytes: int | None = None) -> Parsed[Files]:
+    """The files of a ``.primum`` file, by path, or the issue that refuses it. ``max_bytes``
+    is what its files may be together, unpacked, for a reader with less room than the format
+    allows (a board); ``MAX_BYTES`` unless given. No more than that is ever unpacked."""
+    limit = MAX_BYTES if max_bytes is None else min(max_bytes, MAX_BYTES)
     try:
-        return Parsed(_as_packed_by_hand(dict(_files(content))))
+        return Parsed(_as_packed_by_hand(dict(_files(content, limit))))
     except _RefusedError as refused:
         return Parsed(None, (refused.issue,))
 
@@ -142,20 +145,20 @@ def _unpacking() -> Generator[None]:
         raise _RefusedError(Issue(CoreErrorCode.ARCHIVE_UNREADABLE)) from damaged
 
 
-def _files(content: bytes) -> Iterator[tuple[PurePosixPath, bytes]]:
+def _files(content: bytes, max_bytes: int) -> Iterator[tuple[PurePosixPath, bytes]]:
     with _unpacking():
         archive = zipfile.ZipFile(BytesIO(content))
         entries = [entry for entry in archive.infolist() if not entry.is_dir()]
     if len(entries) > MAX_FILES:
         raise _RefusedError(Issue(CoreErrorCode.ARCHIVE_TOO_MANY_FILES, {"max": MAX_FILES}))
     taken = _Taken()
-    left = MAX_BYTES
+    left = max_bytes
     for entry in entries:
         path = _safe_path(entry)
         if issue := taken.add(path, entry.filename):
             raise _RefusedError(issue)
         with _unpacking():
-            data = _read(archive, entry, left)
+            data = _read(archive, entry, left, max_bytes)
         left -= len(data)
         yield path, data
 
@@ -225,15 +228,15 @@ def _is_forbidden(char: str) -> bool:
     )
 
 
-def _read(archive: zipfile.ZipFile, entry: zipfile.ZipInfo, left: int) -> bytes:
+def _read(archive: zipfile.ZipFile, entry: zipfile.ZipInfo, left: int, max_bytes: int) -> bytes:
     """The content of an entry, never unpacking more than ``left`` bytes: the size an entry
     declares is whatever its writer wanted to say."""
     with archive.open(entry) as packed:
         data = packed.read(left + 1)
     if len(data) > left:
-        raise _RefusedError(_too_large())
+        raise _RefusedError(_too_large(max_bytes))
     return data
 
 
-def _too_large() -> Issue:
-    return Issue(CoreErrorCode.ARCHIVE_TOO_LARGE, {"max_mb": MAX_BYTES // BYTES_PER_MB})
+def _too_large(max_bytes: int) -> Issue:
+    return Issue(CoreErrorCode.ARCHIVE_TOO_LARGE, {"max_mb": max_bytes // BYTES_PER_MB})

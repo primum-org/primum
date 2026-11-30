@@ -15,6 +15,12 @@ if TYPE_CHECKING:  # deploy imports nothing of this module, but it is the API's 
     from primum_runtime.api.deploy import Deployment
 
 
+# The largest file of a project sent as text with the project. A show of 3000 clips is a
+# few hundred kilobytes; what is larger is no file a screen edits, and an answer is written
+# on the event loop, where panic waits behind it.
+MAX_TEXT_BYTES = 512 * 1024
+
+
 class _Body(BaseModel):
     # Strict: "yes" or 1 are not booleans, and unknown fields are mistakes, not extensions.
     model_config = ConfigDict(strict=True, extra="forbid", frozen=True)
@@ -340,7 +346,10 @@ class RefusalBody(ErrorBody):
 
 class ProjectFileBody(_Body):
     path: str  # inside the project, with "/" between folders
-    text: str | None  # what it holds; null for a file that is not text (UTF-8)
+    bytes: int  # its size
+    # What it holds; null for a file that is not text (UTF-8), or is past what any file of a
+    # project's formats is (``MAX_TEXT_BYTES``): its archive has it.
+    text: str | None
 
 
 class KeptProjectBody(_Body):
@@ -374,7 +383,7 @@ class ProjectBody(KeptProjectBody):
             revision=project.kept.revision,
             valid=project.valid,
             files=[
-                ProjectFileBody(path=path.as_posix(), text=_text(content))
+                ProjectFileBody(path=path.as_posix(), bytes=len(content), text=_text(content))
                 for path, content in sorted(project.files.items())
             ],
             problems=[IssueBody.of(problem) for problem in project.problems],
@@ -382,6 +391,8 @@ class ProjectBody(KeptProjectBody):
 
 
 def _text(content: bytes) -> str | None:
+    if len(content) > MAX_TEXT_BYTES:
+        return None
     try:
         return content.decode("utf-8")
     except UnicodeDecodeError:

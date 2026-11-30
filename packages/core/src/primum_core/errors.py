@@ -22,6 +22,7 @@ class CoreErrorCode(StrEnum):
     FILE_NOT_UTF8 = "file.not_utf8"
     FILE_INVALID_TEXT = "file.invalid_text"  # half a character: a surrogate without its pair
     FILE_INVALID_JSON = "file.invalid_json"  # line, column
+    FILE_TOO_NESTED = "file.too_nested"  # max: lists and objects inside one another
     FILE_DUPLICATE_KEY = "file.duplicate_key"  # key
     FILE_NOT_AN_OBJECT = "file.not_an_object"
     FILE_NOT_IN_FORMAT = "file.not_in_format"  # (warning) a file of no project type, ignored
@@ -172,6 +173,7 @@ class CoreErrorCode(StrEnum):
     ARCHIVE_DUPLICATE_PATH = "archive.duplicate_path"  # path
     # An operation that cannot be applied to the project (docs/specs/operations.md).
     OPERATION_INVALID_TEXT = "operation.invalid_text"
+    OPERATION_TOO_NESTED = "operation.too_nested"  # max
     OPERATION_SET_AND_CLEARED = "operation.set_and_cleared"  # field
     OPERATION_UNKNOWN_VARIABLE = "operation.unknown_variable"  # id
 

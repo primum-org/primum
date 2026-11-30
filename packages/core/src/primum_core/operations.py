@@ -24,10 +24,12 @@ from uuid import UUID
 
 from primum_core.errors import CoreErrorCode, Issue, Location
 from primum_core.formats import (
+    MAX_DEPTH,
     Parsed,
     decode,
     file_id,
     has_half_a_character,
+    is_too_nested,
     read_manifest,
 )
 from primum_core.generated.model import parse_operation
@@ -119,6 +121,9 @@ def apply_operation(files: Files, operation: object) -> Parsed[Files]:
 
 def _operation_issues(operation: object) -> Iterator[Issue]:
     """What makes ``operation`` not one: its shape, then the fields of its ``op``."""
+    if is_too_nested(operation):
+        yield Issue(CoreErrorCode.OPERATION_TOO_NESTED, {"max": MAX_DEPTH})
+        return
     if has_half_a_character(operation):
         yield Issue(CoreErrorCode.OPERATION_INVALID_TEXT)
         return

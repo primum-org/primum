@@ -1402,6 +1402,16 @@ control on the API there is · 5.4 the project on the board and the first edit o
     `core` answers with its issues. `read_archive` takes a zip made by hand (one top
     folder, `__MACOSX/`, `.DS_Store`). Tried on the simulator with `examples/shop-window`.
     Not tried on the Pi.
+  - After review of b-1: a file with JSON some hundreds of levels deep raised
+    `RecursionError` in `core` once the project was already on the card, so its upload
+    answered 500, it was kept, and the list and the project answered 500 from then on.
+    `decode` now refuses a document more than 64 levels deep (`file.too_nested`; the
+    formats need under twenty) and an operation likewise (`operation.too_nested`), found
+    without recursion; a project is checked before it is written; the list checks no
+    project and leaves out, logged, one that breaks. A 64 kB zip of 60 MB of zeros was
+    taken and cost 1.7 GB: the board now unpacks 8 MiB at most (`read_archive` takes the
+    limit), and a file over 512 KiB comes without its text, with its size. Each with a
+    test that failed before.
   - Noted in b-1, not done: projects cannot be deleted; the trace says nothing of projects;
     the WebSocket of the state does not say that a project changed, so a second phone
     learns it when its own change is refused (b-2); every read checks the whole project

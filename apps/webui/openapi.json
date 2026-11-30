@@ -604,6 +604,10 @@
       "ProjectFileBody": {
         "additionalProperties": false,
         "properties": {
+          "bytes": {
+            "title": "Bytes",
+            "type": "integer"
+          },
           "path": {
             "title": "Path",
             "type": "string"
@@ -622,6 +626,7 @@
         },
         "required": [
           "path",
+          "bytes",
           "text"
         ],
         "title": "ProjectFileBody",

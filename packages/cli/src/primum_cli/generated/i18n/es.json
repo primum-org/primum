@@ -479,6 +479,10 @@
       "message": "El fichero tiene medio carácter: un sustituto (surrogate) escrito sin su pareja.",
       "hint": "Busca un escape como \\ud83d al que no sigue su segunda mitad, y escribe el carácter tal cual."
     },
+    "file.too_nested": {
+      "message": "El fichero tiene listas y objetos a más de {max} niveles unos dentro de otros.",
+      "hint": "Ningún fichero de un proyecto lo necesita: comprueba que es el fichero correcto."
+    },
     "file.invalid_json": {
       "message": "El fichero no es JSON válido (línea {line}, columna {column}).",
       "hint": "Corrige el texto cerca de esa posición o recupera el fichero de una copia."
@@ -1002,6 +1006,10 @@
     "operation.invalid_text": {
       "message": "El cambio tiene medio carácter: un sustituto sin su pareja.",
       "hint": "Escribe el texto de nuevo."
+    },
+    "operation.too_nested": {
+      "message": "El cambio tiene listas y objetos a más de {max} niveles unos dentro de otros.",
+      "hint": "Un cambio es un objeto plano: envía los campos que nombra y nada dentro de ellos."
     },
     "operation.set_and_cleared": {
       "message": "El cambio da un valor a {field} y a la vez lo quita.",
