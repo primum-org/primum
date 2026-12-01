@@ -90,6 +90,7 @@ class ErrorCode(StrEnum):
     AUTOMATION_ACTION_FAILED = "automation.action_failed"
     PANIC_ACTIVE = "panic.active"
     REQUEST_INVALID = "request.invalid"
+    REQUEST_TOO_LARGE = "request.too_large"
     REQUEST_NOT_FOUND = "request.not_found"
     REQUEST_METHOD_NOT_ALLOWED = "request.method_not_allowed"
 

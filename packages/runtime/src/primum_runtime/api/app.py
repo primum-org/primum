@@ -25,6 +25,7 @@ from primum_runtime import __version__, systemd
 from primum_runtime.api.broadcast import StateBroadcaster
 from primum_runtime.api.deploy import Deployment, HalFactory, Parts
 from primum_runtime.api.errors import install_error_handlers
+from primum_runtime.api.limits import BodyLimit
 from primum_runtime.api.pairing import router as pairing_router
 from primum_runtime.api.projects import ProjectStore
 from primum_runtime.api.projects import router as projects_router
@@ -40,6 +41,8 @@ log = logging.getLogger(__name__)
 
 # The web UI (``apps/webui``), served at "/". It is built into the package when it is
 # deployed and is not in the repository: a service without it has its API and no page.
+# The routes whose body is a file, read by the route itself with its own limit.
+UPLOADS = frozenset({("PUT", "/api/package"), ("PUT", "/api/projects")})
 WEBUI_DIR = Path(__file__).resolve().parent.parent / "webui"
 
 
@@ -64,6 +67,8 @@ def create_app(
     notify = systemd.notifier(os.environ if env is None else env)
     watchdog_interval_s = systemd.watchdog_interval_s(os.environ if env is None else env)
 
+    trusted = wall or systemd.trusted_time(trust=config.trust_clock)
+
     def default_hal() -> Hal:
         return create_hal(simulate=config.simulate, board=config.board)
 
@@ -73,7 +78,7 @@ def create_app(
         parts = Parts(
             config=config,
             open_hal=open_hal or default_hal,
-            wall=wall or systemd.trusted_time(trust=config.trust_clock),
+            wall=trusted,
             loop=asyncio.get_running_loop(),
             broadcaster=broadcaster,
             trace=Trace(),
@@ -122,10 +127,21 @@ def create_app(
     )
     app.state.stopped_safely = False
     app.state.beat_s = beat_s
-    app.state.projects = ProjectStore(open_projects(config.data_dir))
+
+    def tell_the_state() -> None:
+        # The state carries the number of the changes to the projects: said again to
+        # whoever listens, by what runs now.
+        deployment: Deployment = app.state.deployment
+        app.state.broadcaster.publish(deployment.controller.state())
+
+    app.state.tell_the_state = tell_the_state
+    app.state.unpairings = 0
+    projects = open_projects(config.data_dir)
+    app.state.projects = ProjectStore(projects, tell_the_state, trusted)
     app.state.pairing = Pairing(config.data_dir, time.monotonic) if config.pairing else None
     if not config.pairing:
         log.warning("pairing is off: whoever reaches this service commands it")
+    app.add_middleware(BodyLimit, uploads=UPLOADS)
     app.include_router(pairing_router)
     app.include_router(router)
     app.include_router(projects_router)

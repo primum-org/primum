@@ -173,6 +173,12 @@ All notable changes to this project are documented here. The format follows
   two devices that change the same project, the second is told to read it again instead of
   undoing the first. Storing or editing a project changes nothing that is running. No
   screen uses it yet.
+- The phone is told the `label` and the `step` of a variable, which package runs, when a
+  package was stored and a project last changed (if the board knew the time), and that
+  the projects changed. A device that is forgotten is disconnected at once. No screen
+  uses the new data yet.
+- A request larger than 64 KiB is refused (`request.too_large`), except a package or a
+  project being given to the board.
 
 ### Changed
 

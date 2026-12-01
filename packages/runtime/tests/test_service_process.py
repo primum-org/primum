@@ -108,6 +108,8 @@ def test_sigterm_stops_the_service_with_every_output_in_its_safe_state(
         "schedules": [],
         "timeKnown": False,
         "variablesUnsaved": False,
+        "package": None,
+        "projects": 0,
         "revision": ANY,  # which state is the later one: not what a state holds
     }
 

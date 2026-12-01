@@ -134,8 +134,13 @@ def _variables(content: Variables) -> Iterator[Document]:
             "persistent": variable.persistent,
             "setting": variable.setting,
         }
-        limits = {"min": variable.min, "max": variable.max}
-        compiled.update({key: limit for key, limit in limits.items() if limit is not None})
+        optional = {
+            "label": variable.label,
+            "min": variable.min,
+            "max": variable.max,
+            "step": variable.step,
+        }
+        compiled.update({key: value for key, value in optional.items() if value is not None})
         yield compiled
 
 

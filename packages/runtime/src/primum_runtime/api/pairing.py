@@ -73,6 +73,25 @@ def paired(connection: HTTPConnection) -> None:
     raise refused
 
 
+def still_paired(connection: HTTPConnection) -> bool:
+    """Whether whoever opened ``connection`` would be let in now. A WebSocket is let in
+    once and stays open: it asks this before it goes on sending."""
+    return _pairing(connection) is None or _device(connection) is not None
+
+
+def unpairings(connection: HTTPConnection) -> int:
+    """How many devices this service has forgotten: another number than the one a
+    connection last saw means it should ask whether it is ``still_paired``."""
+    count: int = connection.app.state.unpairings
+    return count
+
+
+def _forgotten(connection: HTTPConnection) -> None:
+    """A device was forgotten: the connections it has open are told to look, now."""
+    connection.app.state.unpairings += 1
+    connection.app.state.tell_the_state()
+
+
 def _from_its_own_page(connection: HTTPConnection) -> bool:
     """Whether a request that says where it comes from comes from this service's page. A
     program says nothing, and has the token because it paired."""
@@ -113,10 +132,13 @@ async def pair(body: PairingRequest, response: Response, pairing: PairingDep) ->
 
 
 @router.delete("", dependencies=[Depends(paired)])
-async def unpair(response: Response, pairing: PairingDep, device: DeviceDep) -> PairingBody:
+async def unpair(
+    connection: HTTPConnection, response: Response, pairing: PairingDep, device: DeviceDep
+) -> PairingBody:
     """Forget the device that asks."""
     if device is not None:
         pairing.forget(device.id)
+        _forgotten(connection)
     response.delete_cookie(COOKIE)
     return PairingBody(required=True, device=None)
 
@@ -127,9 +149,13 @@ async def devices(pairing: PairingDep, device: DeviceDep) -> list[DeviceBody]:
 
 
 @router.delete("/devices/{device_id}", dependencies=[Depends(paired)])
-async def forget(device_id: str, pairing: PairingDep, device: DeviceDep) -> list[DeviceBody]:
-    """Forget a device, lost or no longer wanted: its token is worth nothing from now on."""
+async def forget(
+    connection: HTTPConnection, device_id: str, pairing: PairingDep, device: DeviceDep
+) -> list[DeviceBody]:
+    """Forget a device, lost or no longer wanted: its token is worth nothing from now on,
+    and what it has open is closed."""
     pairing.forget(device_id)
+    _forgotten(connection)
     return [DeviceBody.of(each, device) for each in pairing.devices()]
 
 

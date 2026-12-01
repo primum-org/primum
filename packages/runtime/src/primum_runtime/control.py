@@ -187,6 +187,10 @@ class VariableState:
     max: float | None = None
     setting: bool = False
     persistent: bool = False  # kept across a restart
+    # For whoever shows it: what to call it instead of its name, and how much to change a
+    # number at a time. The controller takes any value within the limits.
+    label: str | None = None
+    step: float | None = None
 
 
 @dataclass(frozen=True)
@@ -242,6 +246,9 @@ class State:
     # The values of persistent variables could not be kept the last time it was tried: a
     # restart now would lose what changed since they last were.
     variables_unsaved: bool = False
+    # The hash of the package that runs, if one does: whoever shows the packages of the
+    # board reads them again when it is another.
+    package: str | None = None
     # Which of two states is the later one: each has a number above the one reported
     # before it, across the controllers of one service. It says nothing of what the state
     # holds, and two states that hold the same are equal whatever their numbers.
@@ -324,6 +331,7 @@ class Controller:
         # The numbers of the states it reports: the service's, so that they go on rising
         # when a package is activated and another controller takes over.
         self._revisions = itertools.count(1) if revisions is None else revisions
+        self._package_hash = None if package is None else package.hash
         self._held: dict[str, _Held] = {}  # what a person asked of each output
         self._retry_at: dict[str, float] = {}  # outputs not where they should be: when next
         # The level each output was last taken to, while that is known: the claim left them
@@ -426,6 +434,8 @@ class Controller:
                 variable.max,
                 variable.setting,
                 variable.persistent,
+                variable.label,
+                variable.step,
             )
             for variable in self._variables.values()
         )
@@ -448,6 +458,7 @@ class Controller:
             schedules,
             self._open is not None,
             self._unsaved,
+            self._package_hash,
             next(self._revisions),
         )
 

@@ -7,9 +7,12 @@ handlers in a thread pool).
 
 import asyncio
 import contextlib
+import time
+from collections.abc import Callable
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request, WebSocket, WebSocketDisconnect
+from starlette.requests import HTTPConnection
 
 from primum_runtime.api.broadcast import StateBroadcaster, Subscription
 from primum_runtime.api.deploy import Deployment
@@ -22,7 +25,8 @@ from primum_runtime.api.models import (
     TraceBody,
     VariableValue,
 )
-from primum_runtime.api.pairing import WS_POLICY_VIOLATION, paired
+from primum_runtime.api.pairing import WS_POLICY_VIOLATION, paired, still_paired, unpairings
+from primum_runtime.api.projects import ProjectStore
 from primum_runtime.api.uploads import read_body
 from primum_runtime.control import Controller, State
 from primum_runtime.deployed import MAX_BYTES
@@ -34,6 +38,7 @@ router = APIRouter(prefix="/api", dependencies=[Depends(paired)], responses=ERRO
 # How long the WebSocket of the state stays silent at most. Whoever listens takes three of
 # these without a word for a board that is gone (docs/specs/events.md).
 BEAT_S = 2.0
+WS_NORMAL = 1000  # the close code of a WebSocket that ends as it should (RFC 6455)
 
 
 def _deployment(request: Request) -> Deployment:
@@ -52,66 +57,75 @@ type DeploymentDep = Annotated[Deployment, Depends(_deployment)]
 type ControllerDep = Annotated[Controller, Depends(_controller)]
 
 
+def _said(connection: HTTPConnection) -> Callable[[State], StateBody]:
+    """How a state is told to whoever asks: with what the service knows besides it."""
+    store: ProjectStore = connection.app.state.projects
+    return lambda state: StateBody.of(state, store.changes)
+
+
+type SaidDep = Annotated[Callable[[State], StateBody], Depends(_said)]
+
+
 @router.get("/status")
-async def status(controller: ControllerDep) -> StateBody:
-    return StateBody.of(controller.state())
+async def status(controller: ControllerDep, said: SaidDep) -> StateBody:
+    return said(controller.state())
 
 
 @router.put("/outputs/{output_id}")
 async def command_output(
-    output_id: str, command: OutputCommand, controller: ControllerDep
+    output_id: str, command: OutputCommand, controller: ControllerDep, said: SaidDep
 ) -> StateBody:
     """``output_id`` is the ``id`` the state gives the output."""
     controller.command(output_id, command.action, command.arguments, command.durationMs)
-    return StateBody.of(controller.state())
+    return said(controller.state())
 
 
 @router.delete("/outputs/{output_id}")
-async def release_output(output_id: str, controller: ControllerDep) -> StateBody:
+async def release_output(output_id: str, controller: ControllerDep, said: SaidDep) -> StateBody:
     """Let go of an output a person commanded: it goes back to what the sequences say."""
     controller.release(output_id)
-    return StateBody.of(controller.state())
+    return said(controller.state())
 
 
 @router.post("/sequences/{sequence_id}/start")
-async def start_sequence(sequence_id: str, controller: ControllerDep) -> StateBody:
+async def start_sequence(sequence_id: str, controller: ControllerDep, said: SaidDep) -> StateBody:
     controller.start_sequence(sequence_id)
-    return StateBody.of(controller.state())
+    return said(controller.state())
 
 
 @router.post("/sequences/{sequence_id}/stop")
-async def stop_sequence(sequence_id: str, controller: ControllerDep) -> StateBody:
+async def stop_sequence(sequence_id: str, controller: ControllerDep, said: SaidDep) -> StateBody:
     controller.stop_sequence(sequence_id)
-    return StateBody.of(controller.state())
+    return said(controller.state())
 
 
 @router.put("/variables/{variable_id}")
 async def set_variable(
-    variable_id: str, body: VariableValue, controller: ControllerDep
+    variable_id: str, body: VariableValue, controller: ControllerDep, said: SaidDep
 ) -> StateBody:
     """Give a variable of the package a value. Commands that start from now on read it."""
     controller.set_variable(variable_id, body.value)
-    return StateBody.of(controller.state())
+    return said(controller.state())
 
 
 @router.post("/events/{event_id}/fire")
-async def fire_event(event_id: str, controller: ControllerDep) -> StateBody:
+async def fire_event(event_id: str, controller: ControllerDep, said: SaidDep) -> StateBody:
     """Make an event of the package happen: one whose source is ``ui`` or ``api``. An event
     that listens to an element only happens when the element says so."""
     controller.fire_event(event_id)
-    return StateBody.of(controller.state())
+    return said(controller.state())
 
 
 @router.post("/panic")
-async def panic(controller: ControllerDep) -> StateBody:
+async def panic(controller: ControllerDep, said: SaidDep) -> StateBody:
     controller.panic()
-    return StateBody.of(controller.state())
+    return said(controller.state())
 
 
 @router.delete("/panic")
-async def release_panic(controller: ControllerDep) -> StateBody:
+async def release_panic(controller: ControllerDep, said: SaidDep) -> StateBody:
     controller.release_panic()
-    return StateBody.of(controller.state())
+    return said(controller.state())
 
 
 @router.get("/package")
@@ -171,16 +185,17 @@ async def trace_updates(websocket: WebSocket, after: int = 0) -> None:
     tasks = {
         asyncio.create_task(_send_trace(websocket, kept, news, after)),
         asyncio.create_task(_wait_for_disconnect(websocket)),
-        asyncio.create_task(_wait_for_stop(stopping)),
     }
+    ending = asyncio.create_task(_wait_for_the_end(websocket, stopping))
     try:
-        done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+        done, pending = await asyncio.wait({*tasks, ending}, return_when=asyncio.FIRST_COMPLETED)
         for task in pending:
             task.cancel()
         for task in done:
             task.result()  # re-raise what went wrong, if anything
+        code = ending.result() if ending in done else WS_NORMAL
         with contextlib.suppress(RuntimeError):  # the client is gone already
-            await websocket.close()
+            await websocket.close(code=code)
     finally:
         unsubscribe()
         stopping.close()
@@ -210,9 +225,40 @@ async def _send_trace(websocket: WebSocket, kept: Trace, news: asyncio.Event, af
         return
 
 
-async def _wait_for_stop(stopping: Subscription) -> None:
-    while await stopping.next() is not None:
-        pass
+async def _wait_for_the_end(websocket: WebSocket, stopping: Subscription) -> int:
+    """Wait until this connection must be closed, and say with which code: the service is
+    stopping, or its device was forgotten. A device forgotten here is noticed at once (a
+    state is published for it); one forgotten from outside, with ``primum-pairing
+    --renew``, within a beat, whether states are being said or not."""
+    beat_s: float = websocket.app.state.beat_s
+    watch = _PairingWatch(websocket)
+    while True:
+        # Woken by every state, and after a beat without one.
+        with contextlib.suppress(TimeoutError):
+            if await asyncio.wait_for(stopping.next(), beat_s) is None:
+                return WS_NORMAL
+        if watch.forgotten():
+            return WS_POLICY_VIOLATION
+
+
+class _PairingWatch:
+    """Whether the device of an open WebSocket has been forgotten, asked without reading
+    the devices each time something is sent: once the service says it forgot one, and
+    once every beat by the clock, however much is said meanwhile, since a code renewed
+    from the board is another process's doing and nothing here is told."""
+
+    def __init__(self, websocket: WebSocket) -> None:
+        self._websocket = websocket
+        self._seen = unpairings(websocket)
+        self._beat_s: float = websocket.app.state.beat_s
+        self._look_at = time.monotonic() + self._beat_s
+
+    def forgotten(self) -> bool:
+        count, now = unpairings(self._websocket), time.monotonic()
+        if count == self._seen and now < self._look_at:
+            return False
+        self._seen, self._look_at = count, now + self._beat_s
+        return not still_paired(self._websocket)
 
 
 @router.websocket("/ws")
@@ -244,9 +290,13 @@ async def _send_states(
 ) -> None:
     beat_s: float = websocket.app.state.beat_s
     state: State | None = deployment.controller.state()
+    watch = _PairingWatch(websocket)
     try:
         while state is not None:
-            await websocket.send_json(StateBody.of(state).model_dump())
+            if watch.forgotten():
+                await websocket.close(code=WS_POLICY_VIOLATION)
+                return
+            await websocket.send_json(_said(websocket)(state).model_dump())
             try:
                 state = await asyncio.wait_for(subscription.next(), beat_s)
             except TimeoutError:

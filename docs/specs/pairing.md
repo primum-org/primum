@@ -37,6 +37,10 @@ The service does not describe its API: FastAPI's `/docs`, `/redoc` and `/openapi
 off. An error never says where the board keeps its files: the path is logged, not answered.
 
 A token does not expire: a device stays paired until it is forgotten or the code is renewed.
+What a forgotten device has open is closed, with 1008: both WebSockets at once when it is
+forgotten through the API, and within 2 s (a beat of the state) when the code is renewed
+from the board, which this service only learns by looking: it looks every beat by the
+clock, however many states are said meanwhile.
 A board has no clock to trust for an expiry (the Pi 4 has no RTC), and an installation
 touched once a year should not ask for the code again.
 
@@ -93,8 +97,6 @@ run like that: `provision.sh` does not write it.
 
 ## Not yet
 
-- A WebSocket that is open stays open when its device is forgotten: it goes on receiving
-  states until it closes. Commands are refused at once.
 - The traffic is plain HTTP on the local network: whoever listens to it reads the code as it
   is typed and the token after. HTTPS on a board with no name of its own is not solved here.
 - Showing the code without a shell on the board (a screen, a label, the first-boot wizard):

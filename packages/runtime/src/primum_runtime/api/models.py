@@ -98,6 +98,8 @@ class VariableStateBody(_Body):
     max: float | None
     setting: bool
     persistent: bool  # kept across a restart
+    label: str | None  # what to call it instead of its name
+    step: float | None  # how much to change a number at a time; the board takes any value
 
 
 class StateBody(_Body):
@@ -112,12 +114,18 @@ class StateBody(_Body):
     timeKnown: bool  # noqa: N815 (until the board knows the time, no schedule happens)
     # The values of persistent variables could not be kept: a restart would lose changes.
     variablesUnsaved: bool  # noqa: N815
+    package: str | None  # the hash of the package that runs: another one, read the packages again
+    # A number that is another after any change to the projects the board keeps: read them
+    # again when it is not the one you had, and after connecting again (it starts over
+    # with the service).
+    projects: int
     # Above that of every state reported before, by a command's answer or the WebSocket:
     # of two states that crossed on their way, the one with the higher number is the later.
     revision: int
 
     @classmethod
-    def of(cls, state: State) -> "StateBody":
+    def of(cls, state: State, projects: int) -> "StateBody":
+        """``state``, and the number of the changes to the projects there have been."""
         outputs = [
             OutputStateBody(
                 id=output.id,
@@ -163,6 +171,8 @@ class StateBody(_Body):
                 max=item.max,
                 setting=item.setting,
                 persistent=item.persistent,
+                label=item.label,
+                step=item.step,
             )
             for item in state.variables
         ]
@@ -180,6 +190,8 @@ class StateBody(_Body):
             ],
             timeKnown=state.time_known,
             variablesUnsaved=state.variables_unsaved,
+            package=state.package,
+            projects=projects,
             revision=state.revision,
         )
 
@@ -261,6 +273,8 @@ class PackageChoice(_Body):
 class PackageBody(_Body):
     hash: str
     project: str | None  # its name; null for a package that is kept and no longer reads
+    # When it was stored (ISO 8601, UTC); null if the board did not know the time then.
+    storedAt: str | None  # noqa: N815 (the name in the JSON body)
 
 
 class PackagesBody(_Body):
@@ -283,7 +297,11 @@ class PackagesBody(_Body):
         return cls(
             running=None
             if running is None
-            else PackageBody(hash=running.hash, project=running.project.name),
+            else PackageBody(
+                hash=running.hash,
+                project=running.project.name,
+                storedAt=deployment.stored_at(running.hash),
+            ),
             active=_kept(deployment, pointers.active),
             previous=_kept(deployment, pointers.previous),
             staged=_kept(deployment, pointers.staged),
@@ -295,7 +313,11 @@ class PackagesBody(_Body):
 def _kept(deployment: "Deployment", package: str | None) -> PackageBody | None:
     if package is None:
         return None
-    return PackageBody(hash=package, project=deployment.project_of(package))
+    return PackageBody(
+        hash=package,
+        project=deployment.project_of(package),
+        storedAt=deployment.stored_at(package),
+    )
 
 
 class ErrorBody(_Body):
@@ -357,10 +379,15 @@ class KeptProjectBody(_Body):
     name: str | None  # null when its manifest has no name that can be read
     # What the project is now: said with every change asked of it, and another after one.
     revision: str
+    # When it was last given or changed (ISO 8601, UTC); null if the board did not know
+    # the time then.
+    changedAt: str | None  # noqa: N815 (the name in the JSON body)
 
     @classmethod
     def of(cls, kept: Kept) -> "KeptProjectBody":
-        return cls(id=str(kept.id), name=kept.name, revision=kept.revision)
+        return cls(
+            id=str(kept.id), name=kept.name, revision=kept.revision, changedAt=kept.changed_at
+        )
 
 
 class ProjectsBody(_Body):
@@ -381,6 +408,7 @@ class ProjectBody(KeptProjectBody):
             id=str(project.kept.id),
             name=project.kept.name,
             revision=project.kept.revision,
+            changedAt=project.kept.changed_at,
             valid=project.valid,
             files=[
                 ProjectFileBody(path=path.as_posix(), bytes=len(content), text=_text(content))

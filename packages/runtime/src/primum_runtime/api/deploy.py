@@ -185,6 +185,11 @@ class Deployment:
         stored: told without reading the package."""
         return self.pointers().projects.get(package)
 
+    def stored_at(self, package: str) -> str | None:
+        """When a package that is kept was stored (ISO 8601, UTC), if the board knew the
+        time then."""
+        return self.pointers().stored.get(package)
+
     def stop(self) -> None:
         self.running.close()
 
@@ -198,7 +203,7 @@ class Deployment:
         store = self._store()
         async with self._changing:
             loaded = await asyncio.to_thread(store.check, content)
-            await asyncio.to_thread(store.keep, loaded, content)
+            await asyncio.to_thread(store.keep, loaded, content, self._parts.wall())
         told = {"project": loaded.package.project.name, "package": loaded.package.hash}
         self.controller.note(Kind.PACKAGE_STORED, told)
         return loaded

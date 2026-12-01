@@ -1428,8 +1428,6 @@ control on the API there is · 5.4 the project on the board and the first edit o
     thread working with the lock released, and two threads wrote one temporary file
     (`project.unwritable` in a test). A change on a stale revision is told so without
     checking the project. Each with a test that failed before.
-  - First in b-2: the limit of the body of `POST …/operations`, which is parsed on the
-    event loop, where panic waits.
   - Noted in that review, not done: the body of `POST …/operations` has no limit of size
     (60 MB is read and parsed whole, 0.9 s and 171 MB on a laptop, before `schema.too_long`),
     and FastAPI parses a JSON body on the event loop, so panic would wait behind it: cap
@@ -1443,9 +1441,28 @@ control on the API there is · 5.4 the project on the board and the first edit o
     learns it when its own change is refused (b-2); every read checks the whole project
     again, nothing is cached; the archive download is named by id, not by the project's
     name; a file in `projects/` that no longer reads is only logged.
-  - Next, **b-2**: `label` and `step` into the package, the state and the phone's API; the
-    state says which package is active and that the projects changed; a "stored on…" date;
-    the WebSocket of a forgotten device is closed.
+  - **b-2, what the screens need of the runtime: code done** (decision 0039). Every JSON
+    body is cut at 64 KiB by a middleware (`request.too_large`), since FastAPI parses it on
+    the event loop; a body it cannot parse is `request.invalid`, not FastAPI's own 400.
+    `label` and `step` of a variable go into the package (optional, `schemaVersion` 1; the
+    reader checks the step as the project's is) and the state; the step is a hint, the
+    board holds no value to it. The state carries `package`, the hash of what runs, and
+    `projects`, a number that changes with every change to the projects, and says it to
+    whoever listens. `storedAt` of a package and `changedAt` of a project, only when the
+    clock is trusted. The WebSockets of a forgotten device are closed with 1008, at once
+    when forgotten through the API and within a beat after `primum-pairing --renew`.
+    Not tried on the Pi.
+  - After review of b-2: after `primum-pairing --renew` an open WebSocket was only looked
+    at after a whole beat without a state, so with states flowing (a show with fades) a
+    forgotten device listened for as long as the show ran; it is now looked at every beat
+    by the monotonic clock, on both WebSockets. A note of the date that could not be
+    written answered `project.unwritable` for a project that had been kept, and nobody
+    was told the projects changed; the change is now made, logged, and has no date. Each
+    with a test that failed before.
+  - Noted in b-2, not done: the package reader does not check `label` beyond its schema;
+    a package or project stored before the time is known never gets a date; the trace
+    WebSocket of a device forgotten from outside is closed within a beat, having been sent
+    what the trace noted meanwhile.
   - Noted for later: a variable whose `type` is not one cannot be fixed from the board, as
     no operation changes a type (5.5). A file with a number JSON does not have outside what
     an operation can set (a constant's value of `NaN`) takes no operation at all, since it

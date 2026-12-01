@@ -2,6 +2,8 @@
 nothing from anyone else."""
 
 import stat
+import threading
+import time
 from collections.abc import Generator, Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
@@ -11,6 +13,7 @@ from fastapi import APIRouter, FastAPI
 from fastapi.routing import APIRoute, APIWebSocketRoute
 from fastapi.testclient import TestClient
 from starlette.routing import BaseRoute, Mount
+from starlette.testclient import WebSocketTestSession
 from starlette.websockets import WebSocketDisconnect
 
 from primum_runtime import pairing_tool
@@ -418,6 +421,105 @@ def test_a_paired_device_lists_the_others_and_forgets_one(tmp_path: Path) -> Non
     assert [d["name"] for d in left] == ["laptop"]
     assert (unknown.status_code, unknown.json()["code"]) == (404, "pairing.device_unknown")
     assert with_lost.status_code == 401
+
+
+def _closed(listening: WebSocketTestSession) -> int:
+    """The code a WebSocket is closed with, past whatever it was still sent."""
+    with pytest.raises(WebSocketDisconnect) as closed:
+        while True:
+            listening.receive_json()
+    return closed.value.code
+
+
+@pytest.mark.parametrize("path", ["/api/ws", "/api/trace/ws"])
+def test_what_a_forgotten_device_has_open_is_closed_and_the_others_stay(
+    tmp_path: Path, path: str
+) -> None:
+    with _service(tmp_path) as client:
+        lost_token, lost = _pair(client, tmp_path, "lost phone")
+        client.cookies.clear()
+        laptop_token, _ = _pair(client, tmp_path, "laptop")
+        client.cookies.clear()
+        lost_header = {"Authorization": f"Bearer {lost_token}"}
+        laptop = {"Authorization": f"Bearer {laptop_token}"}
+        with (
+            client.websocket_connect(path, headers=lost_header) as of_the_lost,
+            client.websocket_connect(path, headers=laptop) as of_the_laptop,
+        ):
+            of_the_lost.receive_json()
+            of_the_laptop.receive_json()
+
+            client.delete(f"/api/pairing/devices/{lost}", headers=laptop)
+            code = _closed(of_the_lost)
+            client.post("/api/panic", headers=laptop)
+            still_told = of_the_laptop.receive_json()
+
+    assert code == 1008
+    assert still_told is not None
+
+
+def test_a_device_that_unpairs_itself_has_its_websocket_closed(tmp_path: Path) -> None:
+    with _service(tmp_path) as client:
+        token, _ = _pair(client, tmp_path)
+        client.cookies.clear()
+        header = {"Authorization": f"Bearer {token}"}
+        with client.websocket_connect("/api/ws", headers=header) as listening:
+            listening.receive_json()
+            client.delete("/api/pairing", headers=header)
+            code = _closed(listening)
+
+    assert code == 1008
+
+
+@pytest.mark.parametrize("path", ["/api/ws", "/api/trace/ws"])
+def test_a_code_renewed_from_the_board_closes_what_is_open_within_a_beat(
+    tmp_path: Path, path: str
+) -> None:
+    arguments = ["--simulate", "--pin", str(PIN), "--data-dir", str(tmp_path)]
+    with TestClient(create_app(parse_config(arguments, {}), beat_s=0.05)) as client:
+        _pair(client, tmp_path)
+        with client.websocket_connect(path) as listening:
+            listening.receive_json()
+            pairing_tool.main(["--data-dir", str(tmp_path), "--renew"])
+            code = _closed(listening)
+
+    assert code == 1008
+
+
+@pytest.mark.parametrize("path", ["/api/ws", "/api/trace/ws"])
+def test_a_code_renewed_from_the_board_closes_what_is_open_while_states_keep_coming(
+    tmp_path: Path, path: str
+) -> None:
+    """A show with fades says several states a second: looking only after a beat of
+    silence, a forgotten device went on listening for as long as the show ran."""
+    flow_s, beat_s = 3.0, 0.05
+    arguments = ["--simulate", "--pin", str(PIN), "--data-dir", str(tmp_path)]
+    with TestClient(create_app(parse_config(arguments, {}), beat_s=beat_s)) as client:
+        app, portal = client.app, client.portal
+        assert isinstance(app, FastAPI)
+        assert portal is not None
+        _pair(client, tmp_path)
+        stop = threading.Event()
+
+        def keep_saying_states() -> None:
+            until = time.monotonic() + flow_s
+            while not stop.is_set() and time.monotonic() < until:
+                portal.call(app.state.tell_the_state)
+                stop.wait(beat_s / 10)
+
+        with client.websocket_connect(path) as listening:
+            listening.receive_json()
+            flow = threading.Thread(target=keep_saying_states)
+            flow.start()
+            pairing_tool.main(["--data-dir", str(tmp_path), "--renew"])
+            renewed = time.monotonic()
+            code = _closed(listening)
+            took_s = time.monotonic() - renewed
+            stop.set()
+            flow.join()
+
+    assert code == 1008
+    assert took_s < flow_s / 2
 
 
 def test_a_code_renewed_from_the_board_unpairs_a_running_service(tmp_path: Path) -> None:

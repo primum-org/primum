@@ -209,6 +209,9 @@ running:
 | `schedules` | `id`, `name`, `open` (a window of it is open now; `null` while the time is not known) |
 | `timeKnown` | Whether the board knows the time |
 | `inputs` | also `lostEvents` |
+| `variables` | also `label` and `step` (`null` without one): what to call it and how much to change it at a time. For whoever shows it: the board takes any value within the limits |
+| `package` | The hash of the package that runs, `null` with none. Another than the one a device had: it reads the packages again (`GET /api/package`) |
+| `projects` | A number that is another after any change to the projects the board keeps (one given, an operation that changed one). Not the one a device had: it reads the projects again. It starts over with the service, so a device reads them after connecting again too |
 | `revision` | A number above that of every state the service reported before, by the answer to a command or by the WebSocket, whatever package runs. Two states may cross on their way to a device: the one with the higher number is the later. It starts over when the service restarts |
 
 When nothing changes for 2 s, `/api/ws` sends the state again, with a new `revision`: a

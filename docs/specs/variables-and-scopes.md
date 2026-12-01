@@ -27,8 +27,9 @@ A `.vars` file holds constants and variables for the folder it is in.
   range waits until `initial` is a number of its type and the limits are the right way round.
 - `label` is how the phone UI calls a variable, instead of its `name`, which is what conditions
   write. `step` is how much the UI changes a number at a time: only on a numeric variable,
-  above 0, and whole for an integer (`variable.step_invalid`). Neither reaches the package
-  yet (block 5.4b).
+  above 0, and whole for an integer (`variable.step_invalid`). Both go with the variable
+  into the package and the state of the API. The step is for whoever shows the variable:
+  the board, an automation or a program may give it any value within its limits.
 - A value an automation sets lies within the variable's limits
   (`variable.set_out_of_range`, with `name` and `value`, at the value). An increment cannot
   be judged here: the engine holds every assignment to the limits while running (phase 4).

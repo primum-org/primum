@@ -38,7 +38,7 @@ Both are reported at `project.json`.
 | `timeZone` | The time zone of the project's schedules, when it has any |
 | `board` | `id`, `name`, `model` |
 | `elements` | Every element: `id`, `name`, `type`, its wiring (`pin`, `activeLow`, `bus`, `address`) and `config` with **every** option of its driver, the defaults of the ones its file does not give |
-| `variables` | Every variable: `id`, `name`, `type`, `initial`, `min`, `max`, `persistent`, `setting` |
+| `variables` | Every variable: `id`, `name`, `type`, `initial`, `min`, `max`, `persistent`, `setting`, and `label` and `step` when it has them (optional since block 5.4b, with no new `schemaVersion`: a package without them is as it was, hash included) |
 | `sequences` | Every sequence without parameters (below) |
 | `events`, `schedules` | As the project has them, references by id |
 | `automations` | `id`, `name`, `enabled`, `when`, `during` (schedules, by id), `if`, `do`; an action names its `sequence` and its `variable` by **id**; `if` is the condition compiled to a program (`expressions.md`): constants are values, variables go by id |
@@ -128,7 +128,7 @@ it**, and takes others through its API. It is how a board is meant to run.
 
 | Request | Does | Refused |
 |---|---|---|
-| `GET /api/package` | `{running, active, previous, staged, problem, fixed}`: each package as `{hash, project}` | |
+| `GET /api/package` | `{running, active, previous, staged, problem, fixed}`: each package as `{hash, project, storedAt}`; `storedAt` is when it was stored (ISO 8601, UTC), `null` if the board did not know the time then | |
 | `PUT /api/package`, the body the `.package.json` | Checks it against this board (*Running one*, below) and keeps it as the **staged** one, replacing the one staged before. Nothing that runs changes, and nothing waits: the check is off the event loop (a second for a show of 3000 clips) | What is wrong with it (422: `package.invalid`, `element.*`, `event.not_listenable`, `package.board_unsupported` for another board than this service's…); `package.too_large` (413, over 8 MiB); `package.unwritable`; `package.fixed` (409) |
 | `POST /api/package/activate` with `{"hash": "sha256:…"}` | Runs a package that is kept: the staged one, or the previous one. The one that ran becomes the previous one | `package.not_stored` (404); `panic.active` (409); `package.fixed` (409); what is wrong with it, read again; `package.unwritable` (500) when the board cannot write which package is active: that is written first, and then nothing is touched; `package.activation_failed` (500: `hash`, `problem`); `package.stop_failed` (500, the same) |
 | `POST /api/package/rollback` | Activates the previous one: the two swap, so it can be undone | `package.no_previous` (409); the rest as activating |
@@ -161,8 +161,9 @@ it**, and takes others through its API. It is how a board is meant to run.
 - **Not while panic is on**: release it first.
 - **At most three packages are kept**, in `packages/` under the data directory, each in a
   file named by its hash, with a `state.json` that says which is active, previous and
-  staged, and the name of the project of each: `GET /api/package` reads that file and no
-  package. A kept package is read and checked again each time it is activated or started.
+  staged, the name of the project of each, and when each was stored if the board knew
+  the time (a clock set from the network, or `--trust-clock`): `GET /api/package` reads
+  that file and no package. A kept package is read and checked again each time it is activated or started.
 - **A service with nothing it can run starts empty**: no package activated yet, or the
   active one no longer reads, no longer fits, or cannot be claimed (a line another program
   holds, a PWM controller that is missing). Nothing moves, `running` is `null`, and

@@ -20,11 +20,13 @@ from whatever thread they are asked.
 """
 
 import hashlib
+import json
 import logging
 import threading
 import zoneinfo
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from uuid import UUID
 
@@ -32,7 +34,7 @@ from primum_core.archive import read_archive, write_archive
 from primum_core.errors import CoreErrorCode, Issue, Location, Severity
 from primum_core.formats import decode, file_id, read_manifest
 from primum_core.generated.model import BoardProfile, Driver
-from primum_core.json_values import is_object
+from primum_core.json_values import as_object, is_object
 from primum_core.operations import apply_operation
 from primum_core.workspace import MANIFEST, load_workspace
 from primum_runtime.board import available_boards, load_profile
@@ -44,6 +46,7 @@ log = logging.getLogger(__name__)
 
 DIRECTORY = "projects"
 SUFFIX = ".primum"
+NOTE_SUFFIX = ".changed"  # beside the file of a project: when it became the one it is
 # What is taken of an upload before it is even read. Reading a zip costs time and memory in
 # proportion to its list of entries, whatever they hold, so the size is what bounds it. The
 # same as a package; projects with audio will ask for more.
@@ -73,6 +76,8 @@ class Kept:
     id: UUID
     name: str | None  # none when its manifest has no name that can be read
     revision: str
+    # When it was last given or changed (ISO 8601, UTC), if the board knew the time then.
+    changed_at: str | None = None
 
 
 @dataclass(frozen=True)
@@ -132,7 +137,9 @@ class Projects:
         """The ``.primum`` file of a project kept, as it is on the card."""
         return self._content(self._path(project))
 
-    def store(self, content: bytes, replace: str | None = None) -> Project:
+    def store(
+        self, content: bytes, replace: str | None = None, at: datetime | None = None
+    ) -> Project:
         """Keep the project of a ``.primum`` file. It may have problems: a project is kept to
         be worked on. Nothing that runs changes.
 
@@ -155,9 +162,11 @@ class Projects:
                 if replace != current:
                     params = {"id": str(project), "revision": current}
                     raise PrimumError(ErrorCode.PROJECT_EXISTS, params)
-            return self._write(path, project, read.value, ErrorCode.PROJECT_ARCHIVE_REFUSED)
+            return self._write(path, project, read.value, ErrorCode.PROJECT_ARCHIVE_REFUSED, at)
 
-    def apply(self, project: UUID, revision: str, operation: object) -> Project:
+    def apply(
+        self, project: UUID, revision: str, operation: object, at: datetime | None = None
+    ) -> Project:
         """Apply an operation (``docs/specs/operations.md``) to a project kept, and keep the
         result. An operation that changes nothing writes nothing, and the revision stays.
 
@@ -176,33 +185,39 @@ class Projects:
             if applied.value is None:
                 raise Refused(ErrorCode.PROJECT_OPERATION_REFUSED, applied.issues)
             if applied.value is files:
-                return self._checked(project, before.revision, files)
-            return self._write(path, project, applied.value, ErrorCode.PROJECT_OPERATION_REFUSED)
+                return self._checked(before, files)
+            refusal = ErrorCode.PROJECT_OPERATION_REFUSED
+            return self._write(path, project, applied.value, refusal, at)
 
     def settle(self) -> None:
         """Drop what a power cut left half written."""
         for file in self._directory.glob("*" + TEMPORARY_SUFFIX):
             file.unlink(missing_ok=True)
 
-    def _write(self, path: Path, project: UUID, files: Files, refusal: ErrorCode) -> Project:
+    def _write(
+        self, path: Path, project: UUID, files: Files, refusal: ErrorCode, at: datetime | None
+    ) -> Project:
         """Keep ``files`` as the project, or refuse (``refusal``) what could not be read back
-        from the card: written and read with the same limits, so nothing kept is lost."""
+        from the card: written and read with the same limits, so nothing kept is lost.
+        ``at`` is the time, when the board knows it."""
         written = write_archive(files, MAX_UNPACKED_BYTES)
         if written.value is None:
             raise Refused(refusal, written.issues)
         # Checked before it is written: a project that cannot be checked is never kept.
-        checked = self._checked(project, _revision(written.value), files)
+        revision = _revision(written.value)
+        checked = self._checked(Kept(project, _name(files), revision), files)
         try:
             self._directory.mkdir(parents=True, exist_ok=True)
             write_whole(path, written.value)
         except OSError as error:
             params = {"path": str(path), "detail": error.strerror or str(error)}
             raise PrimumError(ErrorCode.PROJECT_UNWRITABLE, params) from error
-        return checked
+        changed_at = self._note(path, revision, at)
+        return replace(checked, kept=replace(checked.kept, changed_at=changed_at))
 
     def _read(self, path: Path) -> Project:
         kept, files = self._unpacked(path)
-        return self._checked(kept.id, kept.revision, files)
+        return self._checked(kept, files)
 
     def _unpacked(self, path: Path) -> tuple[Kept, Files]:
         """What a file kept says it is, and its files, not checked as a project."""
@@ -213,7 +228,38 @@ class Projects:
         if read.value is None or project is None or path != self._path(project):
             codes = ", ".join(issue.code for issue in read.issues) or "not the project it names"
             raise PrimumError(ErrorCode.PROJECT_UNREADABLE, {"path": str(path), "detail": codes})
-        return Kept(project, _name(read.value), _revision(content)), read.value
+        revision = _revision(content)
+        kept = Kept(project, _name(read.value), revision, self._noted(path, revision))
+        return kept, read.value
+
+    def _note(self, path: Path, revision: str, at: datetime | None) -> str | None:
+        """Write, beside the file of a project, when it became the one it is, and give that
+        back as it will be read. The file cannot say it: the same project is the same
+        bytes, whenever it was given.
+
+        The project is kept by now, and the note is no part of it: one that cannot be
+        written is logged, and the project has no date (the note there was is of another
+        revision, and says nothing)."""
+        changed_at = None if at is None else at.astimezone(UTC).isoformat()
+        note = {"revision": revision, "changedAt": changed_at}
+        try:
+            write_whole(path.with_suffix(NOTE_SUFFIX), json.dumps(note).encode())
+        except OSError as error:
+            log.warning("when project %s changed could not be noted: %s", path.stem, error)
+            return None
+        return changed_at
+
+    def _noted(self, path: Path, revision: str) -> str | None:
+        """When the project of ``revision`` was last changed, if its note says so. A note
+        of another revision (the power went between the two files) says nothing."""
+        try:
+            note = as_object(json.loads(path.with_suffix(NOTE_SUFFIX).read_bytes()))
+        except (OSError, ValueError, TypeError, RecursionError):
+            return None
+        changed_at = note.get("changedAt")
+        return (
+            changed_at if note.get("revision") == revision and isinstance(changed_at, str) else None
+        )
 
     def _content(self, path: Path) -> bytes:
         try:
@@ -224,9 +270,9 @@ class Projects:
             params = {"path": str(path), "detail": error.strerror or str(error)}
             raise PrimumError(ErrorCode.PROJECT_UNREADABLE, params) from error
 
-    def _checked(self, project: UUID, revision: str, files: Files) -> Project:
+    def _checked(self, kept: Kept, files: Files) -> Project:
         loaded = load_workspace(files, self._profiles, self._drivers, self._time_zones)
-        return Project(Kept(project, _name(files), revision), files, loaded.issues)
+        return Project(kept, files, loaded.issues)
 
     def _path(self, project: UUID) -> Path:
         # A UUID written by us: nothing a client sends becomes a file name as it came.
