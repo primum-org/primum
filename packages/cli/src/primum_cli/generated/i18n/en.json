@@ -1080,7 +1080,7 @@
     },
     "operation.path_unsafe": {
       "message": "A file cannot be called {path}.",
-      "hint": "Each name, of the file and of its folders, cannot be empty, start with a dot, end in a space or a dot, be longer than 255 bytes, have any of \\ : * ? \" < > |, or be a device name of Windows such as CON, NUL or COM1. A file can be at most 16 folders down."
+      "hint": "Each name, of the file and of its folders, cannot be empty, start with a dot, have a character that is not seen (or a space that is not the plain one), end in a space or a dot, be longer than 255 bytes, have any of \\ : * ? \" < > |, or be a device name of Windows such as CON, NUL or COM1. A file can be at most 16 folders down."
     },
     "operation.path_taken": {
       "message": "There is already something at {path}: a file, a folder, or a name that differs from it only in capitals or in how an accent is written.",

@@ -105,3 +105,25 @@ def _is_forbidden(char: str) -> bool:
 
 def unsafe(name: str) -> Issue:
     return Issue(CoreErrorCode.ARCHIVE_UNSAFE_PATH, {"path": name})
+
+
+# Unicode's categories of what is not drawn, or is drawn as nothing: controls, formatting
+# marks (zero width, direction), halves of a character, private use and unassigned.
+UNSEEN_CATEGORY = "C"
+LINE_BREAKS = frozenset({"Zl", "Zp"})
+SPACES = "Zs"
+SPACE = " "
+
+
+def has_unseen_characters(name: str) -> bool:
+    """Whether a path has a character a person would not see, or would take for a plain
+    space: with one, two names can look the same on a screen and be two files. A ``.primum``
+    file is still read with them (it comes written); a name a person gives is not taken."""
+    return any(_is_unseen(char) for char in name)
+
+
+def _is_unseen(char: str) -> bool:
+    category = unicodedata.category(char)
+    if category.startswith(UNSEEN_CATEGORY) or category in LINE_BREAKS:
+        return True
+    return category == SPACES and char != SPACE

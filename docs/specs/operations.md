@@ -66,15 +66,27 @@ What refuses them, besides not being an operation (below), each issue with no lo
 | `id.duplicate` (`id`) | Two files have the id named: it names neither. Or the `id` for a new file is already the id of anything in the project, at any depth of any file that reads as JSON |
 | `operation.path_not_a_project_file` (`path`) | `create_file`: the path does not end in `.hw`, `.vars`, `.sec`, `.evt`, `.sched` or `.auto` |
 | `operation.path_changes_type` (`path`, `extension`) | `move_file`: the path does not end in the extension the file has |
-| `operation.path_unsafe` (`path`) | A name of the path is one some system cannot hold, as in a `.primum` file (`workspace.md`: empty, `.` or `..`, ending in a space or a dot, over 255 bytes, with any of `\ : * ? " < > \|` or a control character, a device name of Windows), the file would be more than 16 folders down, or a name starts with a dot: hidden files and folders are no part of a project |
+| `operation.path_unsafe` (`path`) | A name of the path is one some system cannot hold, as in a `.primum` file (`workspace.md`: empty, `.` or `..`, ending in a space or a dot, over 255 bytes, with any of `\ : * ? " < > \|` or a control character, a device name of Windows), the file would be more than 16 folders down, a name starts with a dot (hidden files and folders are no part of a project), or the path has a character nobody sees or that looks like a plain space (a control, a zero width or direction mark, a no-break space, a private or unassigned one): two names would look the same and be two files. A `.primum` file is still read with such a name; an operation gives none |
 | `operation.path_taken` (`path`) | Something is there: a file, a folder (a file cannot be named as one), a file where the path needs a folder, or a name a disk would not tell from it (capitals, the two ways of writing an accent). A file's own place is free to it: `Show.sec` may become `show.sec` |
 | `schema.missing_field`, `schema.unexpected_field` (`field`: `name`) | `create_file` of a kind that needs a name without one, or of a `.vars` with one |
 
 What they mean for the rest of the project is not judged, as with every operation: a
 `.vars` file moved to another folder changes who sees its names (`variables-and-scopes.md`),
 and a file taken away leaves whoever referred to it, or to what it defined, with a problem
-`load_workspace` lists (`ref.unknown`). A file that is not JSON, or has no id, cannot be
-named: it is replaced by giving the project again.
+`load_workspace` lists (`ref.unknown`).
+
+What cannot be done with them yet:
+
+- A file that is not JSON, or has no id, cannot be named: it is replaced by giving the
+  project again.
+- Two files with one id (a file copied by hand on a laptop) are both stuck: neither can
+  be moved nor taken away, since the id names neither, and no operation gives a file
+  another id. The project is given again without the copy.
+- The operations work on the files they are given, hidden ones too. `load_workspace` is
+  never given a hidden file by the CLI, which does not read them from a folder, but a
+  `.primum` file may carry one (`.trash/old.sec`): it can be moved or taken away by its
+  id, and its ids count as used when a file is created, though the project's checks do not
+  read it. No operation makes one.
 
 ## What refuses an operation
 

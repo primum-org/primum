@@ -24,7 +24,8 @@ becomes of whoever uses a file that is deleted.
 - **A path is taken under the rules of the `.primum` file**, which moved to
   `primum_core.paths` to be shared: names every system can hold, sixteen folders at most,
   no two files a disk would make one. Besides: no name starting with a dot (a hidden file
-  is no part of a project), an extension of a project file, and, moved, the one it had.
+  is no part of a project), no character a person would not see (two names would look
+  the same), an extension of a project file, and, moved, the one it had.
 - **Deleting is never refused for what uses the file.** The project is left with the
   problems `load_workspace` lists at whoever referred to it, as decision 0037 has it for
   every operation. Whoever shows the project asks before, and says what it broke after.
@@ -45,7 +46,8 @@ becomes of whoever uses a file that is deleted.
   checks of the whole project until it is filled, and nothing can fill it yet.
 
 ## Consequences
-- A file that is not JSON, or has no id, cannot be moved or deleted by an operation.
+- A file that is not JSON, or has no id, cannot be moved or deleted by an operation; nor
+  can either of two files with the same id.
 - Moving a `.vars` file changes who sees its names; the project may be left with problems.
 - Deleting cannot be undone by `core`: whoever keeps the project decides what to keep of
   before (the board keeps nothing yet).

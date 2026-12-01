@@ -8,7 +8,8 @@ import pytest
 
 from primum_core import paths
 from primum_core.errors import CoreErrorCode, Issue, Severity
-from primum_core.formats import read_project_file
+from primum_core.formats import PROJECT_FILE_FORMATS, read_project_file
+from primum_core.generated.schemas import SCHEMAS
 from primum_core.json_values import as_object
 from primum_core.operations import apply_operation
 from project_builder import Ids, Project
@@ -188,6 +189,58 @@ def test_create_file_at_a_path_no_system_or_no_project_could_hold_is_refused(
     assert _refused(shop, _create(ids, path, name="Close")) == [
         (CoreErrorCode.OPERATION_PATH_UNSAFE, {"path": path})
     ]
+
+
+INVISIBLE = {
+    "delete": "\u007f",
+    "next line": "\u0085",
+    "zero width space": "\u200b",
+    "zero width joiner": "\u200d",
+    "right-to-left override": "\u202e",
+    "line separator": "\u2028",
+    "byte order mark": "\ufeff",
+    "no-break space": "\u00a0",
+    "private use": "\ue000",
+    "not a character": "\uffff",
+}
+
+
+@pytest.mark.parametrize("char", INVISIBLE.values(), ids=INVISIBLE.keys())
+@pytest.mark.parametrize("place", ["clo{}se.sec", "sce{}nes/close.sec"])
+def test_a_name_with_a_character_nobody_sees_is_refused_two_files_would_look_the_same(
+    shop: Project, ids: Ids, char: str, place: str
+) -> None:
+    path = place.format(char)
+
+    assert _refused(shop, _create(ids, path, name="Close")) == [
+        (CoreErrorCode.OPERATION_PATH_UNSAFE, {"path": path})
+    ]
+    assert _refused(shop, _move(ids, SCENE_ID, path)) == [
+        (CoreErrorCode.OPERATION_PATH_UNSAFE, {"path": path})
+    ]
+
+
+@pytest.mark.parametrize(
+    "name", ["señal de día.sec", "夜.sec", "close-2_final (1).sec", "été/nuit.sec"]
+)
+def test_a_name_in_any_script_with_spaces_and_signs_inside_is_taken(
+    shop: Project, ids: Ids, name: str
+) -> None:
+    assert PurePosixPath(name) in _applied(shop, _create(ids, name, name="Close"))
+
+
+@pytest.mark.parametrize("extension", [".hw", ".vars", ".sec", ".evt", ".sched"])
+def test_a_new_file_says_the_kind_and_the_version_its_schema_has(
+    shop: Project, ids: Ids, extension: str
+) -> None:
+    named = {} if extension == ".vars" else {"name": "New"}
+    schema = as_object(SCHEMAS[PROJECT_FILE_FORMATS[extension][0]]["properties"])
+
+    files = _applied(shop, _create(ids, f"new{extension}", **named))
+
+    document = as_object(json.loads(files[PurePosixPath(f"new{extension}")]))
+    assert document["kind"] == as_object(schema["kind"])["const"]
+    assert document["schemaVersion"] == as_object(schema["schemaVersion"])["const"]
 
 
 def test_create_file_as_deep_as_a_project_may_be_is_taken(shop: Project, ids: Ids) -> None:

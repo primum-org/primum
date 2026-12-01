@@ -22,12 +22,12 @@ from dataclasses import dataclass, replace
 from pathlib import PurePosixPath
 from uuid import UUID
 
+from primum_core.documents import ID_FIELD, Document, Files, is_id, json_object, written
 from primum_core.errors import CoreErrorCode, Issue, Location
 from primum_core.file_operations import create_file, delete_file, move_file
 from primum_core.formats import (
     MAX_DEPTH,
     Parsed,
-    decode,
     file_id,
     has_half_a_character,
     is_too_nested,
@@ -42,8 +42,6 @@ from primum_core.values import EXPECTED
 from primum_core.variants import VariableValues, check_variable_values
 from primum_core.workspace import MANIFEST
 
-type Files = Mapping[PurePosixPath, bytes]
-type Document = dict[str, object]
 type IssuesOf = Callable[[JsonObject], frozenset[Issue]]
 
 OPERATION_SCHEMA = "operation.schema.json"
@@ -52,10 +50,8 @@ VARIABLES_SCHEMA = "variables.schema.json"
 VARIABLE_DEFINITION = "variable"
 VARIABLES_SUFFIX = ".vars"
 VARIABLES_FIELD = "variables"
-ID_FIELD = "id"
 OP_FIELD = "op"
 CLEAR_FIELD = "clear"
-INDENT = 2
 # Issues of an operation point at no file: this place is only for reading it, and is dropped.
 NOWHERE = Location(PurePosixPath())
 
@@ -130,7 +126,7 @@ def apply_operation(files: Files, operation: object) -> Parsed[Files]:
     added = target.issues_of(after) - target.issues_of(before)
     if added:
         return Parsed(None, tuple(sorted(added, key=_by_place)))
-    return Parsed({**files, target.path: _written(after)})
+    return Parsed({**files, target.path: written(after)})
 
 
 def _operation_issues(operation: object) -> Iterator[Issue]:
@@ -196,7 +192,7 @@ def _manifest_target(files: Files) -> _Target | tuple[Issue, ...]:
     """The manifest, if it is a JSON object: one that does not validate can still be fixed."""
     if MANIFEST not in files:
         return (Issue(CoreErrorCode.PROJECT_MANIFEST_MISSING, {}, Location(MANIFEST)),)
-    document = _object(MANIFEST, files[MANIFEST])
+    document = json_object(MANIFEST, files[MANIFEST])
     if isinstance(document, Issue):
         return (document,)
     order = _field_order(SCHEMAS[PROJECT_SCHEMA])
@@ -204,7 +200,7 @@ def _manifest_target(files: Files) -> _Target | tuple[Issue, ...]:
 
 
 def _manifest_issues(document: JsonObject) -> frozenset[Issue]:
-    return frozenset(read_manifest(MANIFEST, _written(document)).issues)
+    return frozenset(read_manifest(MANIFEST, written(document)).issues)
 
 
 def _variable_target(files: Files, variable: UUID) -> _Target | tuple[Issue, ...]:
@@ -219,7 +215,7 @@ def _variable_target(files: Files, variable: UUID) -> _Target | tuple[Issue, ...
     for path in sorted(files):
         if path.suffix.lower() != VARIABLES_SUFFIX:
             continue
-        document = _object(path, files[path])
+        document = json_object(path, files[path])
         if isinstance(document, Issue):
             unsearched.append(document)
             continue
@@ -243,32 +239,12 @@ def _variables_problem(path: PurePosixPath, document: JsonObject) -> tuple[Issue
     return tuple(issue for issue in issues if issue.params.get("field") == VARIABLES_FIELD)
 
 
-def _object(path: PurePosixPath, content: bytes) -> Document | Issue:
-    """The JSON object a file holds, or the issue that says it holds none."""
-    location = Location(path)
-    document = decode(content, location)
-    if isinstance(document, Issue):
-        return document
-    if not is_object(document):
-        return Issue(CoreErrorCode.FILE_NOT_AN_OBJECT, location=location)
-    return document
-
-
 def _indices_with_id(items: object, wanted: UUID) -> Iterator[int]:
     if not is_array(items):
         return
     for index, item in enumerate(items):
-        if is_object(item) and _is_id(item.get(ID_FIELD), wanted):
+        if is_object(item) and is_id(item.get(ID_FIELD), wanted):
             yield index
-
-
-def _is_id(value: object, wanted: UUID) -> bool:
-    if not isinstance(value, str):
-        return False
-    try:
-        return UUID(value) == wanted
-    except ValueError:
-        return False
 
 
 def _variable_issues(path: PurePosixPath, steps: tuple[Step, ...]) -> IssuesOf:
@@ -416,11 +392,6 @@ def _dumped(document: JsonObject) -> str:
     """A document as text that does not depend on the order of its fields: two documents with
     the same text say the same, ``1``, ``1.0`` and ``true`` told apart."""
     return json.dumps(document, sort_keys=True, ensure_ascii=False)
-
-
-def _written(document: JsonObject) -> bytes:
-    """A file as Primum writes it: UTF-8, two spaces, a line end at the end."""
-    return (json.dumps(document, indent=INDENT, ensure_ascii=False) + "\n").encode()
 
 
 def _by_place(issue: Issue) -> tuple[str, str]:

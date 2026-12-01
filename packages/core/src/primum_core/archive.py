@@ -14,16 +14,15 @@ What the files say is for ``load_workspace``.
 
 import stat
 import zipfile
-from collections.abc import Generator, Iterator, Mapping
+from collections.abc import Generator, Iterator
 from contextlib import contextmanager
 from io import BytesIO
 from pathlib import PurePosixPath
 
+from primum_core.documents import Files
 from primum_core.errors import CoreErrorCode, Issue
 from primum_core.formats import Parsed
 from primum_core.paths import Taken, is_safe_name, unsafe
-
-type Files = Mapping[PurePosixPath, bytes]
 
 MANIFEST_NAME = "project.json"
 # What macOS adds to a zip made from the Finder, and to every folder it shows.

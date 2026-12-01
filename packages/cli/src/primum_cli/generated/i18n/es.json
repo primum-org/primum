@@ -1080,7 +1080,7 @@
     },
     "operation.path_unsafe": {
       "message": "Un fichero no se puede llamar {path}.",
-      "hint": "Cada nombre, del fichero y de sus carpetas, no puede estar vacío, empezar por un punto, acabar en espacio o punto, ocupar más de 255 bytes, llevar ninguno de \\ : * ? \" < > |, ni ser un nombre de dispositivo de Windows como CON, NUL o COM1. Un fichero puede estar como mucho 16 carpetas adentro."
+      "hint": "Cada nombre, del fichero y de sus carpetas, no puede estar vacío, empezar por un punto, llevar un carácter que no se ve (o un espacio que no sea el normal), acabar en espacio o punto, ocupar más de 255 bytes, llevar ninguno de \\ : * ? \" < > |, ni ser un nombre de dispositivo de Windows como CON, NUL o COM1. Un fichero puede estar como mucho 16 carpetas adentro."
     },
     "operation.path_taken": {
       "message": "Ya hay algo en {path}: un fichero, una carpeta, o un nombre que solo se distingue de él por las mayúsculas o por cómo se escribe un acento.",

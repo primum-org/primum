@@ -10,31 +10,30 @@ What a move or a deletion means for the rest of the project is not judged here (
 taken away leaves whoever referred to it with a problem ``load_workspace`` lists.
 """
 
-import json
 from collections.abc import Iterator, Mapping
 from dataclasses import replace
 from pathlib import PurePosixPath
 from uuid import UUID
 
+from primum_core.documents import ID_FIELD, Files, is_id, json_object, written
 from primum_core.errors import CoreErrorCode, Issue, Location
 from primum_core.formats import PROJECT_FILE_FORMATS, Parsed, decode, read_project_file
-from primum_core.json_values import JsonObject, is_array, is_object
-from primum_core.paths import Taken, is_safe_name
+from primum_core.generated.schemas import SCHEMAS
+from primum_core.json_values import JsonObject, as_object, is_array, is_object
+from primum_core.paths import Taken, has_unseen_characters, is_safe_name
 
-type Files = Mapping[PurePosixPath, bytes]
-
-FILE_FIELD, ID_FIELD, PATH_FIELD, NAME_FIELD = "file", "id", "path", "name"
+FILE_FIELD, PATH_FIELD, NAME_FIELD = "file", "path", "name"
 HIDDEN = "."
-INDENT = 2
-# What a new file of each kind holds besides its id, its kind and its name: the least its
-# schema takes. An automation has no least: it needs what starts it and what it does.
+# What a new file of each kind holds besides its id, its kind, its version and its name
+# (the first three as its schema has them): the least its schema takes. An automation has
+# no least: it needs what starts it and what it does.
 EMPTY: Mapping[str, JsonObject] = {
-    ".hw": {"kind": "hardware", "boards": [], "elements": []},
-    ".vars": {"kind": "variables", "constants": [], "variables": []},
-    ".sec": {"kind": "sequence", "tracks": []},
-    ".evt": {"kind": "event", "source": "ui"},
-    ".sched": {"kind": "schedule"},
-    ".auto": {"kind": "automation", "when": [], "do": []},
+    ".hw": {"boards": [], "elements": []},
+    ".vars": {"constants": [], "variables": []},
+    ".sec": {"tracks": []},
+    ".evt": {"source": "ui"},
+    ".sched": {},
+    ".auto": {"when": [], "do": []},
 }
 # The kinds that have a name, and whether they must: a `.vars` file has none.
 NAMED: Mapping[str, bool] = {
@@ -44,7 +43,7 @@ NAMED: Mapping[str, bool] = {
     ".sched": True,
     ".auto": True,
 }
-SCHEMA_VERSION = 1
+KIND_FIELD, VERSION_FIELD = "kind", "schemaVersion"
 
 
 def create_file(files: Files, operation: JsonObject) -> Parsed[Files]:
@@ -59,7 +58,7 @@ def create_file(files: Files, operation: JsonObject) -> Parsed[Files]:
     if any(_holds_id(document, id_) for document in _documents(files)):
         return _refused(CoreErrorCode.ID_DUPLICATE, id=str(id_))
     path = PurePosixPath(path_text)
-    content = _written(_new(extension, id_, operation.get(NAME_FIELD)))
+    content = written(_new(extension, id_, operation.get(NAME_FIELD)))
     unreadable = read_project_file(path, content).issues
     if unreadable:
         # They are of what was asked for: there is no file for them to point at.
@@ -115,9 +114,11 @@ def _name_issues(extension: str, operation: JsonObject) -> Iterator[Issue]:
 
 def _path_issues(files: Files, path: str) -> tuple[Issue, ...]:
     """Why a file cannot go to ``path`` among ``files``: no system could hold it, it would
-    not be read (a hidden file or folder is no part of a project), or the place is taken,
-    by a file, by a folder, or by a name a disk would not tell from it."""
-    if not is_safe_name(path) or any(part.startswith(HIDDEN) for part in path.split("/")):
+    not be read (a hidden file or folder is no part of a project), a person could not tell
+    it from another by eye, or the place is taken, by a file, by a folder, or by a name a
+    disk would not tell from it."""
+    hidden = any(part.startswith(HIDDEN) for part in path.split("/"))
+    if not is_safe_name(path) or hidden or has_unseen_characters(path):
         return (Issue(CoreErrorCode.OPERATION_PATH_UNSAFE, {"path": path}),)
     taken = Taken()
     for other in files:
@@ -130,20 +131,11 @@ def _path_issues(files: Files, path: str) -> tuple[Issue, ...]:
 def _new(extension: str, id_: UUID, name: object) -> JsonObject:
     """A new file's document, its fields in the order of every format: id, kind, version,
     name, and then what the kind holds."""
-    kind, *rest = EMPTY[extension].items()
+    schema, _ = PROJECT_FILE_FORMATS[extension]
+    fixed = as_object(SCHEMAS[schema]["properties"])
+    said = {field: as_object(fixed[field])["const"] for field in (KIND_FIELD, VERSION_FIELD)}
     named = {} if name is None else {NAME_FIELD: name}
-    return {
-        ID_FIELD: str(id_),
-        **dict([kind]),
-        "schemaVersion": SCHEMA_VERSION,
-        **named,
-        **dict(rest),
-    }
-
-
-def _written(document: JsonObject) -> bytes:
-    """A file as Primum writes it: UTF-8, two spaces, a line end at the end."""
-    return (json.dumps(document, indent=INDENT, ensure_ascii=False) + "\n").encode()
+    return {ID_FIELD: str(id_), **said, **named, **EMPTY[extension]}
 
 
 def _file(files: Files, wanted: UUID) -> PurePosixPath | tuple[Issue, ...]:
@@ -156,12 +148,10 @@ def _file(files: Files, wanted: UUID) -> PurePosixPath | tuple[Issue, ...]:
     for path in sorted(files):
         if path.suffix.lower() not in PROJECT_FILE_FORMATS:
             continue
-        document = decode(files[path], Location(path))
+        document = json_object(path, files[path])
         if isinstance(document, Issue):
             unsearched.append(document)
-        elif not is_object(document):
-            unsearched.append(Issue(CoreErrorCode.FILE_NOT_AN_OBJECT, location=Location(path)))
-        elif _is_id(document.get(ID_FIELD), wanted):
+        elif is_id(document.get(ID_FIELD), wanted):
             found.append(path)
     if not found:
         return (Issue(CoreErrorCode.OPERATION_UNKNOWN_FILE, {"id": str(wanted)}), *unsearched)
@@ -185,18 +175,9 @@ def _holds_id(document: object, wanted: UUID) -> bool:
     while left:
         value = left.pop()
         if is_object(value):
-            if _is_id(value.get(ID_FIELD), wanted):
+            if is_id(value.get(ID_FIELD), wanted):
                 return True
             left.extend(value.values())
         elif is_array(value):
             left.extend(value)
     return False
-
-
-def _is_id(value: object, wanted: UUID) -> bool:
-    if not isinstance(value, str):
-        return False
-    try:
-        return UUID(value) == wanted
-    except ValueError:
-        return False

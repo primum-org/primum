@@ -1540,7 +1540,17 @@ control on the API there is · 5.4 the project on the board and the first edit o
     taken. Deleting is not refused for what uses the file: the project is left with the
     problems of whoever referred to it. The board applies them as it is: tested through
     its store.
-  - Noted in a-1, not done: no operation on a whole folder (one per file, each a
+  - After review of a-1: a name with a character nobody sees (zero width, direction
+    marks, DEL, a no-break space) was taken, so two files could look the same in the
+    explorer; an operation now refuses it (`operation.path_unsafe`), with a test that
+    failed before. A `.primum` file is still read with such names. A new file takes its
+    `kind` and `schemaVersion` from its schema, not from a constant; what the two modules
+    of operations shared twice is in `primum_core.documents`.
+  - Noted in a-1, not done: two files with one id (a copy made by hand) can neither be
+    moved nor deleted, since the id names neither: the project is given again without the
+    copy; a hidden file a `.primum` carries is found by its id and its ids count as used,
+    though the checks do not read it; a name with an emoji joined by a zero width joiner
+    is refused with the rest of what is not seen; no operation on a whole folder (one per file, each a
     revision); a file that is not JSON or has no id cannot be named, so it cannot be
     moved or deleted; an automation cannot be created (it has no empty form) until 5.7;
     nothing is kept of a deleted file; `create_file` does not look at how many files the
