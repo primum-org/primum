@@ -3,7 +3,8 @@
 The local web interface the board serves (Vue 3 + TypeScript, mobile first, English and
 Spanish), and the only page it has. Being built through phase 5: it pairs a device and
 has daily control (outputs, sequences, events, the project's settings, inputs, panic, the
-board's alerts); the trace and packages come next, then the editors. The same UI will later run
+board's alerts), the trace, the packages, and the projects the board keeps with the first
+forms over them; the editors come next. The same UI will later run
 inside Primum Studio. Decision 0035.
 
 ```bash
@@ -20,6 +21,13 @@ uv run just ui-build     # build it into the runtime's package, which serves it 
 - **The API's types are generated.** `openapi.json` is written by `just gen` from the
   runtime's models and is in the repository; `src/generated/api.ts` is made from it at every
   build and check, and is not. `src/api/types.ts` gives the bodies their names.
+- **The formats' types are generated too.** `tools/gen-formats.mjs` writes
+  `src/generated/formats.ts` from `schemas/` with the API's types (`pnpm gen`): one
+  interface per object of a format. Its tests are `tools/*.test.mjs`, run by Node's own
+  runner in `pnpm test`. Decision 0040.
+- **A project is read, never written.** `src/project.ts` reads the files the board answers
+  field by field (a project is kept with its problems, so a file may be anything) and
+  builds the operation that makes a project what a form says; the board applies it.
 - **One place talks to the board**: `src/api/client.ts`. `src/session.ts` keeps what this
   device knows of it (paired, online, the last state) and comes back by itself when the
   connection is lost.

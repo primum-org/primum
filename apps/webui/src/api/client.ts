@@ -4,23 +4,30 @@
 import type {
   DeviceBody,
   ErrorBody,
+  IssueBody,
   PackagesBody,
   PairedBody,
   PairingBody,
+  ProjectBody,
+  ProjectsBody,
+  RefusalBody,
   StateBody,
   TraceBody,
 } from "@/api/types";
+import type { Operation } from "@/generated/formats";
 
 // The status of a request from a device that is not paired with the board.
 const UNPAIRED = 401;
 const JSON_HEADERS = { "Content-Type": "application/json" };
 
-/** What the board answered instead of what was asked: a code and its params, never text. */
+/** What the board answered instead of what was asked: a code and its params, never text.
+ * A project or a change of one that was refused comes with the issues that say why. */
 export class ApiError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
     readonly params: ErrorBody["params"],
+    readonly issues: readonly IssueBody[] = [],
   ) {
     super(code);
   }
@@ -44,6 +51,13 @@ export const COMMAND_TIMEOUT_MS = 5000;
 // about a second for a show of 3000 clips on a laptop, several on a Pi. Waited for longer,
 // so that a slow activation is not said as an order nobody knows the end of.
 export const ACTIVATION_TIMEOUT_MS = 30000;
+// A project file may be megabytes, sent over the Wi-Fi of a phone and then unpacked and
+// checked by the board.
+export const UPLOAD_TIMEOUT_MS = 60000;
+// The largest project file the board takes (docs/specs/projects-on-the-board.md). A larger
+// one is not sent: the board would cut the connection while it arrives, and all a phone
+// would know is that its request was lost.
+export const MAX_PROJECT_BYTES = 8 * 1024 * 1024;
 
 // The API is served next to the app, wherever the service puts both.
 const url = (path: string): URL => new URL(`api/${path}`, document.baseURI);
@@ -51,12 +65,16 @@ const url = (path: string): URL => new URL(`api/${path}`, document.baseURI);
 type Arguments = Readonly<Record<string, number | boolean | string>>;
 const id = encodeURIComponent;
 
-async function request<T>(method: string, path: string, body?: unknown, timeoutMs = COMMAND_TIMEOUT_MS): Promise<T> {
+function request<T>(method: string, path: string, body?: unknown, timeoutMs = COMMAND_TIMEOUT_MS): Promise<T> {
   const init: RequestInit = { method };
   if (body !== undefined) {
     init.headers = JSON_HEADERS;
     init.body = JSON.stringify(body);
   }
+  return send<T>(url(path), init, timeoutMs);
+}
+
+async function send<T>(address: URL, init: RequestInit, timeoutMs: number): Promise<T> {
   const waiting = new AbortController();
   let late = false;
   const timer = setTimeout(() => {
@@ -66,7 +84,7 @@ async function request<T>(method: string, path: string, body?: unknown, timeoutM
   init.signal = waiting.signal;
   let response: Response;
   try {
-    response = await fetch(url(path), init);
+    response = await fetch(address, init);
   } catch (cause) {
     if (late) throw new UnansweredError("the board did not answer in time", { cause });
     throw new OfflineError("the board did not answer", { cause });
@@ -76,8 +94,19 @@ async function request<T>(method: string, path: string, body?: unknown, timeoutM
   // An unexpected failure may not be JSON: its HTTP status stands in for the code.
   const payload: unknown = await response.json().catch(() => null);
   if (response.ok) return payload as T;
-  const error = payload as Partial<ErrorBody> | null;
-  throw new ApiError(response.status, error?.code ?? `http.${response.status}`, error?.params ?? {});
+  const error = payload as Partial<RefusalBody> | null;
+  throw new ApiError(
+    response.status,
+    error?.code ?? `http.${response.status}`,
+    error?.params ?? {},
+    error?.issues ?? [],
+  );
+}
+
+function projectsUrl(replace: string | null): URL {
+  const address = url("projects");
+  if (replace !== null) address.searchParams.set("replace", replace);
+  return address;
 }
 
 export const api = {
@@ -106,9 +135,22 @@ export const api = {
     request<StateBody>("PUT", `variables/${id(variable)}`, { value }),
   /** Make an event happen by hand: its automations act. */
   fireEvent: (event: string) => request<StateBody>("POST", `events/${id(event)}/fire`),
+  projects: () => request<ProjectsBody>("GET", "projects"),
+  project: (project: string) => request<ProjectBody>("GET", `projects/${id(project)}`),
+  /** Give the board a project file. One it already keeps is replaced only when `replace`
+   * is the revision it has now: the board refuses it otherwise, saying that revision. */
+  storeProject: (file: Blob, replace: string | null = null) =>
+    send<ProjectBody>(projectsUrl(replace), { method: "PUT", body: file }, UPLOAD_TIMEOUT_MS),
+  /** Change a project with an operation, made on the revision this device saw. */
+  operate: (project: string, revision: string, operation: Operation) =>
+    request<ProjectBody>("POST", `projects/${id(project)}/operations`, { revision, operation }),
   panic: () => request<StateBody>("POST", "panic"),
   releasePanic: () => request<StateBody>("DELETE", "panic"),
 };
+
+/** Where the board gives a project as its `.primum` file: the address of a link, which the
+ * browser downloads by itself. */
+export const projectArchive = (project: string): string => url(`projects/${id(project)}/archive`).href;
 
 /** The WebSocket of the board's state: the current one on connect, then every new one. */
 export function openStates(onState: (state: StateBody) => void, onClose: () => void): WebSocket {

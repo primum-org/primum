@@ -7,7 +7,8 @@ package, board profiles and driver manifests. They are the single source: `uv ru
 generates from them, into `packages/core/src/primum_core/generated/`, the schemas `core`
 validates against and a frozen dataclass, with its parser, for every object
 (`tools/gen_schemas.py`, [decision 0014](../docs/decisions/0014-generating-core-types-from-the-schemas.md)).
-TypeScript types follow in phase 5.
+The web UI generates its TypeScript types from them in its build
+(`apps/webui/tools/gen-formats.mjs`, [decision 0040](../docs/decisions/0040-the-web-ui-reads-a-project-leniently-and-changes-it-only-with-operations.md)).
 
 | Schema | Format |
 |---|---|

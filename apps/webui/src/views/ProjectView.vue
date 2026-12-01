@@ -1,0 +1,155 @@
+<script setup lang="ts">
+// One project the board keeps: what it says of itself and its variables, changed with
+// operations made on the revision this device saw. A change the project refuses says why
+// next to the form it came from; one made on a project that changed meanwhile is not made,
+// and the project is read again. Nothing here changes what the board runs.
+import { computed, ref, watch } from "vue";
+import { RouterLink } from "vue-router";
+
+import { api, ApiError, projectArchive } from "@/api/client";
+import type { ProjectBody } from "@/api/types";
+import AppIcon from "@/components/AppIcon.vue";
+import IssueList from "@/components/IssueList.vue";
+import ProblemNotice from "@/components/ProblemNotice.vue";
+import ProjectForm from "@/components/ProjectForm.vue";
+import VariableForm from "@/components/VariableForm.vue";
+import type { Operation } from "@/generated/formats";
+import { t } from "@/i18n";
+import { problemOfAsking, problemOfOrder, type Problem } from "@/problem";
+import { errorsOf, issuesAt, manifestOf, variablesOf } from "@/project";
+import type { Outcome } from "@/saving";
+import { forgotten, session } from "@/session";
+import { when } from "@/when";
+
+const STALE = "project.revision_stale";
+
+const props = defineProps<{ id: string }>();
+
+const project = ref<ProjectBody | null>(null);
+const problem = ref<Problem | null>(null);
+// How many times the project shown was replaced: an answer to a question asked before the
+// last one says what the project was, and is dropped.
+let replaced = 0;
+
+function show(answer: ProjectBody): void {
+  project.value = answer;
+  replaced += 1;
+}
+
+function forget(): void {
+  project.value = null;
+  problem.value = null;
+  replaced += 1;
+}
+
+async function load(): Promise<void> {
+  const asked = replaced;
+  try {
+    const answer = await api.project(props.id);
+    if (asked === replaced) show(answer);
+    problem.value = null;
+  } catch (failure) {
+    if (failure instanceof ApiError && failure.unpaired) {
+      await forgotten(false);
+      return;
+    }
+    // Out of reach is said above every screen already, and the project is asked for again
+    // when the board is back.
+    const asking = problemOfAsking(failure);
+    problem.value = asking === "offline" ? null : asking;
+  }
+}
+
+// Asked for when the board is there, when it is back, and whenever the board says its
+// projects changed: its count starts over with the service, so any other number is news.
+// Each is watched by itself: a state that says the same of the projects (a beat, a
+// variable, several a second during a show) asks for nothing.
+watch(
+  [() => session.online, () => session.state?.projects, () => props.id],
+  ([online, , id], [, , before]) => {
+    // Another project was asked for: the one shown goes at once, so that nothing typed
+    // over it is saved on the other while the board answers.
+    if (before !== undefined && id !== before) forget();
+    if (online) void load();
+  },
+  { immediate: true },
+);
+
+async function change(operation: Operation): Promise<Outcome> {
+  if (project.value === null) return { problem: null, issues: [] };
+  const asked = props.id;
+  try {
+    const answer = await api.operate(asked, project.value.revision, operation);
+    // Another project was opened meanwhile: the answer is of the one that was left.
+    if (asked === props.id) show(answer);
+    return { problem: null, issues: [] };
+  } catch (failure) {
+    if (failure instanceof ApiError && failure.unpaired) {
+      await forgotten();
+      return { problem: "forgotten", issues: [] };
+    }
+    const refused = failure instanceof ApiError ? failure.issues : [];
+    // Another device changed the project, or nobody knows whether this change was made:
+    // either way what is shown may be old.
+    if (!(failure instanceof ApiError) || failure.code === STALE) void load();
+    return { problem: problemOfOrder(failure), issues: refused };
+  }
+}
+
+const manifest = computed(() => (project.value === null ? null : manifestOf(project.value)));
+const variables = computed(() => (project.value === null ? [] : variablesOf(project.value)));
+const errors = computed(() => (project.value === null ? 0 : errorsOf(project.value)));
+const name = computed(() => project.value?.name ?? t("projects.unnamed"));
+</script>
+
+<template>
+  <RouterLink class="link" :to="{ name: 'projects' }">
+    <AppIcon name="u-back" />
+    <span>{{ t("editor.back") }}</span>
+  </RouterLink>
+  <ProblemNotice v-if="problem" :problem="problem" />
+  <p v-else-if="project === null" class="secondary">{{ t("editor.unknown") }}</p>
+
+  <template v-if="project">
+    <section class="panel" aria-labelledby="project-name">
+      <h2 id="project-name" class="title">{{ name }}</h2>
+      <p v-if="project.changedAt" class="secondary">
+        {{ t("projects.changed", { when: when(project.changedAt) }) }}
+      </p>
+      <p v-if="project.valid" class="stated">
+        <AppIcon name="s-ok" />
+        <span>{{ t("editor.valid") }}</span>
+      </p>
+      <p v-else class="notice notice-warning">
+        <AppIcon name="s-warn" />
+        <span class="notice-text">{{ t("editor.invalid", { count: errors }) }}</span>
+      </p>
+      <p class="secondary">{{ t("editor.not_running") }}</p>
+      <a class="button" :href="projectArchive(project.id)" download>
+        {{ t("editor.download") }}
+      </a>
+    </section>
+
+    <section class="list" aria-labelledby="project-heading">
+      <h2 id="project-heading">{{ t("editor.project") }}</h2>
+      <ProjectForm v-if="manifest" :manifest="manifest" :change="change" />
+      <p v-else class="secondary">{{ t("editor.manifest_unreadable") }}</p>
+    </section>
+
+    <section class="list" aria-labelledby="variables-heading">
+      <h2 id="variables-heading">{{ t("editor.variables") }}</h2>
+      <p v-if="variables.length === 0" class="secondary">{{ t("editor.no_variables") }}</p>
+      <div v-else class="folds">
+        <VariableForm
+          v-for="variable in variables" :key="variable.path + variable.pointer" :variable="variable"
+          :problems="issuesAt(project.problems, variable.path, variable.pointer)" :change="change"
+        />
+      </div>
+    </section>
+
+    <section v-if="project.problems.length > 0" class="list" aria-labelledby="problems-heading">
+      <h2 id="problems-heading">{{ t("editor.problems") }}</h2>
+      <IssueList :issues="project.problems" places />
+    </section>
+  </template>
+</template>

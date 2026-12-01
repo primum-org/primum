@@ -47,6 +47,7 @@ A decision is never edited to say something else: write a new one that supersede
 | [0037](0037-operations-edit-the-files-and-may-leave-a-draft.md) | An operation edits the project's files and may leave a project with problems; the `.primum` file is read and written in `core` | Accepted |
 | [0038](0038-the-board-keeps-projects-as-primum-files-with-a-revision.md) | The board keeps each project as one `.primum` file; its hash is the revision a change must state; projects are apart from packages | Accepted |
 | [0039](0039-the-state-says-what-changed-elsewhere-and-requests-have-a-size.md) | `label` and `step` in the package without a new version; the state carries the running package's hash and a number for the projects; dates only with a trusted clock; JSON bodies cut at 64 KiB; a forgotten device's WebSockets are closed | Accepted |
+| [0040](0040-the-web-ui-reads-a-project-leniently-and-changes-it-only-with-operations.md) | The web UI generates the formats' types from `schemas/` in its build, reads a project's files field by field, changes them only with operations (one Save per object), and confirms before a file replaces a project | Accepted |
 
 ## Template
 

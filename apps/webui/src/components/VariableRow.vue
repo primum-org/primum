@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// One variable the project exposes as a setting: a brightness, a time, a switch. Its
-// control follows its type: a slider for a number with both limits, a field for one
+// One variable the project exposes as a setting: a brightness, a time, a switch, called by
+// its label when the project gives it one. Its control follows its type: a slider for a number with both limits, a field for one
 // without or for a whole number with more values than a finger can pick, a switch for true
 // or false, a field for a text. A value is sent when the person lets go of the control or
 // leaves the field, never while it is being changed; what the board refuses, or what is no
@@ -18,8 +18,9 @@ import { t } from "@/i18n";
 import { command, session } from "@/session";
 
 // A slider has this many steps at most: on a phone, more would be more than a finger can
-// pick. A number with decimals moves in round steps to keep within them; a whole number
-// with more values than this is typed instead.
+// pick. A number moves by the step the project gives it; without one, a number with
+// decimals moves in round steps to keep within the most, and a whole number by one. A
+// number with more values than this is typed instead.
 const MAX_STEPS = 100;
 const ROUND_FACTORS = [1, 2, 5, 10];
 
@@ -36,7 +37,7 @@ function roundStep(range: number): number {
 
 const props = defineProps<{ variable: VariableState }>();
 
-const name = computed(() => props.variable.name);
+const name = computed(() => props.variable.label ?? props.variable.name);
 const set = (value: number | boolean | string) => command(api.setVariable(props.variable.id, value));
 
 const numeric = computed(() => props.variable.type === "integer" || props.variable.type === "number");
@@ -44,10 +45,10 @@ const whole = computed(() => props.variable.type === "integer");
 const min = computed(() => props.variable.min ?? null);
 const max = computed(() => props.variable.max ?? null);
 const range = computed(() => (min.value !== null && max.value !== null ? max.value - min.value : null));
+const step = computed(() => props.variable.step ?? (whole.value ? 1 : roundStep(range.value ?? 0)));
 const ranged = computed(
-  () => numeric.value && range.value !== null && (!whole.value || range.value <= MAX_STEPS),
+  () => numeric.value && range.value !== null && range.value / step.value <= MAX_STEPS,
 );
-const step = computed(() => (whole.value ? 1 : roundStep(range.value ?? 0)));
 const numberText = (value: number): string => (session.online ? String(value) : "");
 const askNumber = (value: number): Promise<boolean> => set(value);
 
@@ -117,7 +118,7 @@ const word = computed(() => {
     <div v-else-if="!ranged" class="row-controls">
       <input
         v-model="typed" class="field field-value" :type="numeric ? 'number' : 'text'"
-        :min="min ?? undefined" :max="max ?? undefined" :step="whole ? 1 : 'any'"
+        :min="min ?? undefined" :max="max ?? undefined" :step="variable.step ?? (whole ? 1 : 'any')"
         :disabled="!session.online" :aria-label="t('variable.value_of', { name })"
         @focus="typing = true" @change="leave" @blur="leave"
       >

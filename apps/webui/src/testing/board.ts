@@ -83,7 +83,7 @@ export function board(initial: StateBody, answer: () => Response = () => json(se
   const asked: Asked[] = [];
   vi.stubGlobal("fetch", async (url: URL, init: RequestInit) => {
     const body: unknown = typeof init.body === "string" ? JSON.parse(init.body) : undefined;
-    asked.push({ method: init.method ?? "GET", path: url.pathname, body });
+    asked.push({ method: init.method ?? "GET", path: url.pathname + url.search, body });
     return answer();
   });
   return asked;
