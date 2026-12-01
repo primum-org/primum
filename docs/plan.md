@@ -1474,6 +1474,14 @@ control on the API there is · 5.4 the project on the board and the first edit o
     its section "What the board runs"; a setting on the Control screen is called by its
     `label` and moves by its `step`. Tried by hand on a laptop against a simulated
     service, at the size of a phone; not tried on a phone or the Pi.
+  - After review of c: the form of the project's own data went back to what the project
+    has every time the project was read (a variable saved, another device, the Wi-Fi
+    back), losing what was being typed; it now does so only when the manifest itself
+    changed, as a variable's form does. With tests that failed before for both ways. Also:
+    another project asked for in the same view takes the one shown away at once; a text
+    or a yes or no whose initial value is none of its type says that saving gives it the
+    one shown; the generator of the formats' types has its own tests (`node --test`, in
+    `pnpm test`).
   - Noted in c, not done: a project cannot be deployed from the board (a package is still
     built on a computer), nor deleted; no file other than the manifest and the `.vars` is
     shown (5.5); a variable without an `id` or a known `type` is not shown; a form whose

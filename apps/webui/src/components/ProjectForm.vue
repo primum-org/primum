@@ -13,11 +13,12 @@ const props = defineProps<{ manifest: ManifestRead; change: Change }>();
 
 const draft = reactive<{ -readonly [K in keyof ManifestRead]: ManifestRead[K] }>({ ...props.manifest });
 const { working, saved, outcome, save } = useSaving(props.change);
-// What the project has replaces what the form holds when it changes: after a change made
-// here, or one made from another device.
+// What the project has replaces what the form holds when what it says of itself changes:
+// after a change made here, or one made from another device. The project read again and
+// found the same (a variable saved, the connection back) leaves what is being typed alone.
 watch(
-  () => props.manifest,
-  (manifest) => Object.assign(draft, manifest),
+  () => JSON.stringify(props.manifest),
+  () => Object.assign(draft, props.manifest),
 );
 
 const operation = computed(() => manifestOperation(props.manifest, draft));

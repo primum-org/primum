@@ -23,7 +23,8 @@ uv run just ui-build     # build it into the runtime's package, which serves it 
   build and check, and is not. `src/api/types.ts` gives the bodies their names.
 - **The formats' types are generated too.** `tools/gen-formats.mjs` writes
   `src/generated/formats.ts` from `schemas/` with the API's types (`pnpm gen`): one
-  interface per object of a format. Decision 0040.
+  interface per object of a format. Its tests are `tools/*.test.mjs`, run by Node's own
+  runner in `pnpm test`. Decision 0040.
 - **A project is read, never written.** `src/project.ts` reads the files the board answers
   field by field (a project is kept with its problems, so a file may be anything) and
   builds the operation that makes a project what a form says; the board applies it.

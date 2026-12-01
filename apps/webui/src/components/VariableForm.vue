@@ -46,6 +46,9 @@ watch(
 );
 
 const numeric = computed(() => isNumeric(props.variable));
+// A text or a yes or no whose value to start with is none of its type is shown with the
+// empty one of its type ("", No), which already differs from what the project has: Save is
+// there without touching anything, and the form says why.
 const initialGiven = computed(() => hasInitial(props.variable, draft));
 const operation = computed(() => (initialGiven.value ? variableOperation(props.variable, draft) : null));
 const able = computed(() => session.online && !working.value && operation.value !== null);
@@ -91,6 +94,9 @@ async function submit(): Promise<void> {
         >
         <span v-if="!initialGiven">{{ t("editor.initial_needed") }}</span>
       </label>
+      <p v-if="variable.initial === null && initialGiven" class="secondary">
+        {{ t("editor.initial_invalid") }}
+      </p>
 
       <template v-if="numeric">
         <label class="form-field">

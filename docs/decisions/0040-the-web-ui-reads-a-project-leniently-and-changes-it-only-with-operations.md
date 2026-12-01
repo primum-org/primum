@@ -20,7 +20,9 @@ over a file nobody promises is valid.
 - **A file is read field by field** (`src/project.ts`): a field is taken only if it is
   what its format says, and what is not is left out for the project's problems to say. A
   variable is shown when it has an `id` and a `type`, whatever else is wrong with it: it
-  can then be named by an operation and fixed.
+  can then be named by an operation and fixed. An initial value that is none of its type
+  is shown as the empty one of the type (an empty text, No, an empty field for a number)
+  and said: saving gives the variable the value shown.
 - **Nothing in the UI writes a file.** A form builds one operation with only what differs
   from what the project has (an optional field left empty is cleared), sends it with the
   revision it saw, and shows the project the board answers.
@@ -28,7 +30,8 @@ over a file nobody promises is valid.
   value only make sense together, and an operation is made whole or not at all.
 - **A change that is not made is said next to the form it came from**, with the issues
   `core` gave. A stale one reads the project again; a form goes back to what the project
-  has only when its own object changed, so a change elsewhere leaves what is being typed.
+  has only when its own object changed (compared by what it says, not by the object read),
+  so a change elsewhere, or the project read again, leaves what is being typed.
 - **A project that changed elsewhere is read again** when the state's `projects` number
   changes, and when the connection is back.
 - **A file of a project the board already keeps is confirmed before it replaces it**: the

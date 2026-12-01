@@ -238,3 +238,62 @@ test("offline nothing can be saved", async () => {
 
   expect(fold(view, "brightness").get("button[type=submit]").attributes("disabled")).toBeDefined();
 });
+
+test("a change to a variable leaves what is being typed of the project itself alone", async () => {
+  const after = project({ revision: "sha256:two" }, [brightness({ max: 255 }), greeting()]);
+  boardWith(json(project()), json(after));
+  const view = show();
+  await flushPromises();
+  const name = view.get<HTMLInputElement>("form input");
+
+  await name.setValue("Shop at night");
+  await field(fold(view, "brightness"), MAX).setValue("255");
+  await save(fold(view, "brightness"));
+
+  expect(name.element.value).toBe("Shop at night");
+});
+
+test("a project read again and found the same leaves what is being typed alone", async () => {
+  boardWith(json(project()), json(project()));
+  const view = show();
+  await flushPromises();
+  const name = view.get<HTMLInputElement>("form input");
+  await name.setValue("Shop at night");
+  await field(fold(view, "greeting"), INITIAL).setValue("Good evening");
+
+  // The connection went and came back: the project is asked for again.
+  session.online = false;
+  await flushPromises();
+  session.online = true;
+  await flushPromises();
+
+  expect(name.element.value).toBe("Shop at night");
+  expect(field(fold(view, "greeting"), INITIAL).element.value).toBe("Good evening");
+});
+
+test("another project asked for takes the one shown away at once: nothing of one is saved on the other", async () => {
+  boardWith(json(project()));
+  const view = show();
+  await flushPromises();
+  // The board takes its time to answer for the other one.
+  vi.stubGlobal("fetch", () => new Promise<Response>(() => undefined));
+
+  await view.setProps({ id: "another" });
+
+  expect(view.find(".title").exists()).toBe(false);
+  expect(view.find("form").exists()).toBe(false);
+  expect(view.text()).toContain("Asking the board for the project");
+});
+
+test("a value to start with that is none of the variable's type is said, and saving gives it the one shown", async () => {
+  const asked = boardWith(json(project({ valid: false }, [greeting({ initial: 7 }), brightness()])));
+  const view = show();
+  await flushPromises();
+  const form = fold(view, "greeting");
+
+  expect(form.text()).toContain("The value it starts with is not one of its type");
+  expect(fold(view, "brightness").text()).not.toContain("not one of its type");
+  await save(form);
+
+  expect(asked[1]?.body).toMatchObject({ operation: { op: "set_variable", initial: "" } });
+});

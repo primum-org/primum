@@ -196,7 +196,8 @@
     "editor.max": "Largest value",
     "editor.step": "Step of its control",
     "editor.setting": "Shown as a setting on the Control screen",
-    "editor.persistent": "Kept when the board restarts"
+    "editor.persistent": "Kept when the board restarts",
+    "editor.initial_invalid": "The value it starts with is not one of its type. Saving gives it the one shown here."
   },
   "cli": {
     "severity.error": "error",

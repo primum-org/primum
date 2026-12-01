@@ -36,6 +36,12 @@ function show(answer: ProjectBody): void {
   replaced += 1;
 }
 
+function forget(): void {
+  project.value = null;
+  problem.value = null;
+  replaced += 1;
+}
+
 async function load(): Promise<void> {
   const asked = replaced;
   try {
@@ -58,7 +64,10 @@ async function load(): Promise<void> {
 // projects changed: its count starts over with the service, so any other number is news.
 watch(
   () => [session.online, session.state?.projects, props.id] as const,
-  ([online]) => {
+  ([online, , id], before) => {
+    // Another project was asked for: the one shown goes at once, so that nothing typed
+    // over it is saved on the other while the board answers.
+    if (before !== undefined && id !== before[2]) forget();
     if (online) void load();
   },
   { immediate: true },

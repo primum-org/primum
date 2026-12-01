@@ -196,7 +196,8 @@
     "editor.max": "Valor máximo",
     "editor.step": "Paso de su control",
     "editor.setting": "Se muestra como ajuste en la pantalla Control",
-    "editor.persistent": "Se conserva cuando la placa se reinicia"
+    "editor.persistent": "Se conserva cuando la placa se reinicia",
+    "editor.initial_invalid": "El valor con el que empieza no es de su tipo. Al guardar se le da el que se ve aquí."
   },
   "cli": {
     "severity.error": "error",
