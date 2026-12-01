@@ -1546,11 +1546,20 @@ control on the API there is · 5.4 the project on the board and the first edit o
     failed before. A `.primum` file is still read with such names. A new file takes its
     `kind` and `schemaVersion` from its schema, not from a constant; what the two modules
     of operations shared twice is in `primum_core.documents`.
+  - After the second review of a-1: what is not seen is more than Unicode's categories
+    say. Variation selectors, the combining grapheme joiner, the hangul fillers, the khmer
+    inherent vowels (`Default_Ignorable_Code_Point` with a category of a mark or a letter)
+    and the blank braille pattern were taken; they are refused now, with tests that failed
+    before. `clear` in an operation on a file was taken when empty, and refused with the
+    fields of other operations when not; it is `schema.unexpected_field` now, with a test
+    that failed before. The spec says that which characters are unassigned depends on the
+    Unicode tables of the Python that runs it.
   - Noted in a-1, not done: two files with one id (a copy made by hand) can neither be
     moved nor deleted, since the id names neither: the project is given again without the
     copy; a hidden file a `.primum` carries is found by its id and its ids count as used,
-    though the checks do not read it; a name with an emoji joined by a zero width joiner
-    is refused with the rest of what is not seen; no operation on a whole folder (one per file, each a
+    though the checks do not read it; a name with an emoji that needs a zero width joiner or a variation
+    selector is refused with the rest of what is not seen; letters of two scripts that
+    look alike are not told apart; no operation on a whole folder (one per file, each a
     revision); a file that is not JSON or has no id cannot be named, so it cannot be
     moved or deleted; an automation cannot be created (it has no empty form) until 5.7;
     nothing is kept of a deleted file; `create_file` does not look at how many files the

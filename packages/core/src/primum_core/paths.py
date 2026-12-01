@@ -113,12 +113,31 @@ UNSEEN_CATEGORY = "C"
 LINE_BREAKS = frozenset({"Zl", "Zp"})
 SPACES = "Zs"
 SPACE = " "
+# What Unicode says is not drawn (``Default_Ignorable_Code_Point``) and has a category of
+# what is: a mark, a letter. ``unicodedata`` does not tell which they are, so they are
+# written here, first and last of each run.
+IGNORABLE_MARKS_AND_LETTERS = (
+    ("\u034f", "\u034f"),  # combining grapheme joiner
+    ("\u115f", "\u1160"),  # hangul fillers
+    ("\u17b4", "\u17b5"),  # khmer inherent vowels
+    ("\u180b", "\u180f"),  # mongolian variation selectors
+    ("\u3164", "\u3164"),  # hangul filler
+    ("\ufe00", "\ufe0f"),  # variation selectors
+    ("\uffa0", "\uffa0"),  # halfwidth hangul filler
+    ("\U000e0100", "\U000e01ef"),  # variation selectors of ideographs
+)
+# Drawn, as nothing: the braille pattern with no dot.
+BLANKS = frozenset({"\u2800"})
 
 
 def has_unseen_characters(name: str) -> bool:
     """Whether a path has a character a person would not see, or would take for a plain
     space: with one, two names can look the same on a screen and be two files. A ``.primum``
-    file is still read with them (it comes written); a name a person gives is not taken."""
+    file is still read with them (it comes written); a name a person gives is not taken.
+
+    Which characters are unassigned is what the Unicode tables of the Python that runs this
+    say: one Unicode has given a meaning since is refused by an older Python and taken by a
+    newer one."""
     return any(_is_unseen(char) for char in name)
 
 
@@ -126,4 +145,8 @@ def _is_unseen(char: str) -> bool:
     category = unicodedata.category(char)
     if category.startswith(UNSEEN_CATEGORY) or category in LINE_BREAKS:
         return True
-    return category == SPACES and char != SPACE
+    if category == SPACES:
+        return char != SPACE
+    return char in BLANKS or any(
+        first <= char <= last for first, last in IGNORABLE_MARKS_AND_LETTERS
+    )

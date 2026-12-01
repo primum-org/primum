@@ -26,6 +26,8 @@ the operation changed.
 ```
 
 - A field that is not given is left as it is. `clear` lists optional fields to take away.
+  An operation on a file has none to take away: `clear` is no field of it, even empty
+  (`schema.unexpected_field`).
 - An operation is whole: it is applied with everything it says, or not at all. Limits and the
   initial value that only make sense together go in one operation.
 - What a thing is called by others (a variable's `name`, which conditions write) and what it
@@ -66,7 +68,7 @@ What refuses them, besides not being an operation (below), each issue with no lo
 | `id.duplicate` (`id`) | Two files have the id named: it names neither. Or the `id` for a new file is already the id of anything in the project, at any depth of any file that reads as JSON |
 | `operation.path_not_a_project_file` (`path`) | `create_file`: the path does not end in `.hw`, `.vars`, `.sec`, `.evt`, `.sched` or `.auto` |
 | `operation.path_changes_type` (`path`, `extension`) | `move_file`: the path does not end in the extension the file has |
-| `operation.path_unsafe` (`path`) | A name of the path is one some system cannot hold, as in a `.primum` file (`workspace.md`: empty, `.` or `..`, ending in a space or a dot, over 255 bytes, with any of `\ : * ? " < > \|` or a control character, a device name of Windows), the file would be more than 16 folders down, a name starts with a dot (hidden files and folders are no part of a project), or the path has a character nobody sees or that looks like a plain space (a control, a zero width or direction mark, a no-break space, a private or unassigned one): two names would look the same and be two files. A `.primum` file is still read with such a name; an operation gives none |
+| `operation.path_unsafe` (`path`) | A name of the path is one some system cannot hold, as in a `.primum` file (`workspace.md`: empty, `.` or `..`, ending in a space or a dot, over 255 bytes, with any of `\ : * ? " < > \|` or a control character, a device name of Windows), the file would be more than 16 folders down, a name starts with a dot (hidden files and folders are no part of a project), or the path has a character nobody sees or that looks like a plain space: two names would look the same and be two files (below). A `.primum` file is still read with such a name; an operation gives none |
 | `operation.path_taken` (`path`) | Something is there: a file, a folder (a file cannot be named as one), a file where the path needs a folder, or a name a disk would not tell from it (capitals, the two ways of writing an accent). A file's own place is free to it: `Show.sec` may become `show.sec` |
 | `schema.missing_field`, `schema.unexpected_field` (`field`: `name`) | `create_file` of a kind that needs a name without one, or of a `.vars` with one |
 
@@ -74,6 +76,20 @@ What they mean for the rest of the project is not judged, as with every operatio
 `.vars` file moved to another folder changes who sees its names (`variables-and-scopes.md`),
 and a file taken away leaves whoever referred to it, or to what it defined, with a problem
 `load_workspace` lists (`ref.unknown`).
+
+A character nobody sees is: a control, a formatting mark (zero width, direction), a private
+use or unassigned one, a line or paragraph break (Unicode's categories `C*`, `Zl`, `Zp`);
+any space but the plain one (`Zs`: no-break, ideographic); what Unicode says is not drawn
+though it is a mark or a letter (`Default_Ignorable_Code_Point`: variation selectors, the
+combining grapheme joiner, the hangul fillers, the khmer inherent vowels); and the blank
+braille pattern. So an emoji that needs a joiner or a variation selector to be drawn
+(`❤️`, `👩‍🚀`) is refused in a name. Two names can still look alike with letters that are
+drawn (a Latin `a` and a Cyrillic `а`): that is not looked at.
+
+Which characters are unassigned is what the Unicode tables of the Python that runs
+`primum-core` say (15.1 in Python 3.13): a character Unicode has given a meaning since is
+refused by an older Python and taken by a newer one. The rest of the rule is the same on
+any.
 
 What cannot be done with them yet:
 

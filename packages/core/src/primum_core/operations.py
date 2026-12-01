@@ -141,6 +141,9 @@ def _operation_issues(operation: object) -> Iterator[Issue]:
     if not_numbers:
         yield from not_numbers
         return
+    if _clears_where_nothing_can_be(operation):
+        yield Issue(CoreErrorCode.SCHEMA_UNEXPECTED_FIELD, {"field": CLEAR_FIELD})
+        return
     malformed = validate(OPERATION_SCHEMA, operation, NOWHERE)
     if malformed:
         yield from (replace(issue, location=None) for issue in malformed)
@@ -160,6 +163,15 @@ def _operation_issues(operation: object) -> Iterator[Issue]:
             yield Issue(CoreErrorCode.SCHEMA_UNEXPECTED_FIELD, {"field": field})
         elif name in document:
             yield Issue(CoreErrorCode.OPERATION_SET_AND_CLEARED, {"field": name})
+
+
+def _clears_where_nothing_can_be(operation: object) -> bool:
+    """Whether ``operation`` has ``clear`` and its ``op`` has no field to take away. Said
+    before the schema is asked: it would answer with the fields other operations clear."""
+    if not is_object(operation) or CLEAR_FIELD not in operation:
+        return False
+    op = operation.get(OP_FIELD)
+    return isinstance(op, str) and op in KINDS and not KINDS[op].clearable
 
 
 def _not_a_number_issues(operation: object) -> Iterator[Issue]:

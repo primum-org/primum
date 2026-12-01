@@ -202,6 +202,15 @@ INVISIBLE = {
     "no-break space": "\u00a0",
     "private use": "\ue000",
     "not a character": "\uffff",
+    "variation selector": "\ufe0f",
+    "variation selector of an ideograph": "\U000e0100",
+    "mongolian variation selector": "\u180b",
+    "combining grapheme joiner": "\u034f",
+    "khmer inherent vowel": "\u17b4",
+    "hangul filler": "\u3164",
+    "halfwidth hangul filler": "\uffa0",
+    "hangul first sound filler": "\u115f",
+    "blank braille": "\u2800",
 }
 
 
@@ -221,12 +230,37 @@ def test_a_name_with_a_character_nobody_sees_is_refused_two_files_would_look_the
 
 
 @pytest.mark.parametrize(
-    "name", ["señal de día.sec", "夜.sec", "close-2_final (1).sec", "été/nuit.sec"]
+    "name",
+    [
+        "señal de día.sec",
+        "夜.sec",
+        "close-2_final (1).sec",
+        "été/nuit.sec",
+        "cafe\u0301.sec",  # an accent written apart is a mark, and is seen
+        "한글.sec",
+        "⠓⠊.sec",
+    ],
 )
 def test_a_name_in_any_script_with_spaces_and_signs_inside_is_taken(
     shop: Project, ids: Ids, name: str
 ) -> None:
     assert PurePosixPath(name) in _applied(shop, _create(ids, name, name="Close"))
+
+
+@pytest.mark.parametrize("clear", [[], ["path"], ["description"]])
+def test_clear_means_nothing_to_an_operation_on_a_file_and_is_refused(
+    shop: Project, ids: Ids, clear: list[str]
+) -> None:
+    operations = [
+        _create(ids, "close.sec", name="Close"),
+        _move(ids, SCENE_ID, "night.sec"),
+        {"op": "delete_file", "file": ids(SCENE_ID)},
+    ]
+
+    for operation in operations:
+        assert _refused(shop, {**operation, "clear": clear}) == [
+            (CoreErrorCode.SCHEMA_UNEXPECTED_FIELD, {"field": "clear"})
+        ]
 
 
 @pytest.mark.parametrize("extension", [".hw", ".vars", ".sec", ".evt", ".sched"])
