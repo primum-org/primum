@@ -26,6 +26,9 @@ const deletions = computed(() => folderDeletions(props.files, props.folder.path)
 const fixed = computed(() => inside.value.length - deletions.value.length);
 const able = computed(() => session.online && !series.working.value);
 const stopped = computed(() => series.outcome.value !== null);
+// Nobody knows whether the change that stopped it was made: the board did not answer.
+const unknown = computed(() => series.outcome.value?.problem === "unanswered");
+const progress = computed(() => ({ made: series.made.value, total: series.total.value }));
 
 // Deleting was asked for once, and waits for the person to say it again.
 const confirming = ref(false);
@@ -63,7 +66,7 @@ async function remove(): Promise<void> {
 <template>
   <details class="fold">
     <summary>
-      <span class="secondary">{{ t("files.folder_change") }}</span>
+      <span class="secondary">{{ t("files.folder_change", { name }) }}</span>
     </summary>
     <div class="form form-wide">
       <p v-if="fixed > 0" class="secondary">{{ t("files.folder_fixed", { count: fixed }) }}</p>
@@ -75,6 +78,7 @@ async function remove(): Promise<void> {
             autocomplete="off" spellcheck="false" :disabled="!session.online"
           >
           <span>{{ t("files.folder_each", { count: deletions.length }) }}</span>
+          <span v-if="moves.length > 0">{{ t("files.folder_scope") }}</span>
         </label>
         <button
           class="button" type="submit" :disabled="!able || moves.length === 0"
@@ -104,7 +108,7 @@ async function remove(): Promise<void> {
 
       <p v-if="stopped" class="notice notice-warning" role="status">
         <span class="notice-text">
-          {{ t("files.folder_partial", { made: series.made.value, total: series.total.value }) }}
+          {{ unknown ? t("files.folder_unknown", progress) : t("files.folder_partial", progress) }}
         </span>
       </p>
       <SaveOutcome :saved="false" :outcome="series.outcome.value" />

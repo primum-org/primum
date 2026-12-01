@@ -29,7 +29,8 @@ const SEPARATOR = "/";
 const HIDDEN = ".";
 
 /** A file of a project. `kind` is null for one that is no project file (a sound, a note),
- * and `id` for one no operation can name: it is not one, or its id cannot be read. */
+ * and `id` for one no operation can name: it is not one, its id cannot be read, or another
+ * file has it too (`twin`): an id two files have names neither. */
 export interface FileRead {
   readonly path: string;
   readonly folder: string;
@@ -38,6 +39,7 @@ export interface FileRead {
   readonly extension: string;
   readonly kind: Kind | null;
   readonly id: string | null;
+  readonly twin: boolean;
 }
 
 export interface Folder {
@@ -65,6 +67,7 @@ function read(project: ProjectBody, file: ProjectFile): FileRead {
     extension,
     kind,
     id: typeof id === "string" ? id : null,
+    twin: false,
   };
 }
 
@@ -73,11 +76,19 @@ const isHidden = (path: string): boolean => path.split(SEPARATOR).some((part) =>
 /** The files the explorer shows, by path: not the project's own file, which the project's
  * form changes, nor hidden ones, which are no part of a project. */
 export function filesOf(project: ProjectBody): FileRead[] {
-  return project.files
+  const files = project.files
     .filter((file) => file.path !== MANIFEST_PATH && !isHidden(file.path))
     .map((file) => read(project, file))
     .sort((one, other) => one.path.localeCompare(other.path));
+  const times = new Map<string, number>();
+  for (const file of files) if (file.id !== null) times.set(same(file.id), (times.get(same(file.id)) ?? 0) + 1);
+  return files.map((file) =>
+    file.id !== null && (times.get(same(file.id)) ?? 0) > 1 ? { ...file, id: null, twin: true } : file,
+  );
 }
+
+// An id is the same however its letters are written, as the board compares them.
+const same = (id: string): string => id.toLowerCase();
 
 /** The folders `files` are in, and the ones above them, by path. */
 export function foldersOf(files: readonly FileRead[]): string[] {
@@ -129,8 +140,8 @@ export function newId(): string {
 
 // --- From what a form holds to the operation that makes it so ----------------------------
 
-// A folder as typed, without the bars a person may put around it: "scenes/" is "scenes".
-const tidy = (folder: string): string => folder.trim().replace(/^\/+|\/+$/g, "");
+/** A folder as typed, without the bars a person may put around it: "scenes/" is "scenes". */
+export const tidy = (folder: string): string => folder.trim().replace(/^\/+|\/+$/g, "");
 
 const pathOf = (folder: string, stem: string, extension: string): string => {
   const above = tidy(folder);
@@ -169,10 +180,16 @@ export function folderMoves(files: readonly FileRead[], folder: string, to: stri
   const target = tidy(to);
   if (target === folder) return [];
   const inside = (path: string): string => (target === "" ? "" : target + SEPARATOR) + path.slice(folder.length + 1);
+  // No file goes where one of the folder still is: taken deeper inside itself, the deepest
+  // go first and leave their place; taken anywhere else, the least deep do.
+  const deeper = target.startsWith(folder + SEPARATOR) ? -1 : 1;
   return filesIn(files, folder)
     .filter(named)
+    .sort((one, other) => deeper * (depth(one) - depth(other)))
     .map((file) => ({ op: "move_file", file: file.id, path: inside(file.path) }));
 }
+
+const depth = (file: FileRead): number => file.path.split(SEPARATOR).length;
 
 /** The operations that take away the files of `folder`. A file no operation can name stays. */
 export const folderDeletions = (files: readonly FileRead[], folder: string): Operation[] =>
@@ -194,12 +211,14 @@ function idsIn(value: unknown): string[] {
 
 /** The files that name something `file` defines, by path: they would be left with a problem
  * were it taken away. Found by the ids in their text, so a file that only happens to hold
- * one is listed too: it is a warning before deleting, not what the board will say. */
+ * one is listed too: it is a warning before deleting, not what the board will say. Only
+ * among the files the explorer shows: a path the person cannot find there tells nothing. */
 export function usersOf(project: ProjectBody, file: FileRead): string[] {
   const ids = idsIn(objectAt(project, file.path));
   if (ids.length === 0) return [];
+  const shown = new Set(filesOf(project).map((other) => other.path));
   return project.files
-    .filter((other) => other.path !== file.path && typeof other.text === "string")
+    .filter((other) => other.path !== file.path && shown.has(other.path))
     .filter((other) => ids.some((id) => other.text?.includes(id)))
     .map((other) => other.path)
     .sort((one, other) => one.localeCompare(other));

@@ -29,7 +29,14 @@ told before deleting something others use.
 - **A whole folder is renamed, moved or deleted file by file**, one operation each, on the
   revision the one before left. It is not one change: the first the board refuses stops
   the rest, the ones before it stay made, and the form says how many of how many were done
-  and why it stopped. A file no operation can name stays, and the form says how many will.
+  and why it stopped; when the board did not answer, that nobody knows whether the
+  next one was made. A file no operation can name stays, and the form says how many will.
+- **The files of a folder go in the order that leaves each a free place**: taken deeper
+  inside itself, the deepest first; taken anywhere else, the least deep first.
+- **The changes a project's page asks for are made one at a time**, each on the revision
+  the one before left: two forms saved at once do not find each other's revision stale.
+- **Two files with one id are two rows with nothing to do**: the id names neither
+  (decision 0041), so the screen offers neither what the board would refuse.
 - **Deleting is asked for twice and says nothing is kept.** Deleting a file also lists
   the files that hold an id it defines: found in their text, so it is a warning that may
   name a file that only happens to hold it, not what the board will say.

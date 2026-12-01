@@ -63,12 +63,12 @@ test("the files as a tree: each with its kind, a folder with what is inside it",
     "hardware.hwHardware",
     "scenes/",
     "close.secSequence",
-    "Rename, move or delete this folder",
+    "Rename, move or delete scenes/",
     "New file",
   ]);
   expect(view.get(".folder").findAll(".fold").map((each) => each.get("summary").text())).toEqual([
     "close.secSequence",
-    "Rename, move or delete this folder",
+    "Rename, move or delete scenes/",
   ]);
   expect(view.text()).not.toContain("project.json");
 });
@@ -294,4 +294,78 @@ test("with the board out of reach nothing can be created, moved or deleted", asy
   const controls = view.findAll("input, select, button");
   expect(controls.length).toBeGreaterThan(0);
   expect(controls.every((each) => each.attributes("disabled") !== undefined)).toBe(true);
+});
+
+test("a name emptied after a rename does not say it was saved", async () => {
+  const { view } = show();
+  const form = row(view, "close.sec");
+  const name = form.findAll("input")[0];
+  await name?.setValue("bye");
+  await submit(form);
+  await view.setProps({
+    project: shop({ files: [file("project.json", { id: "p" }), file("scenes/bye.sec", { id: SCENE, tracks: [] })] }),
+  });
+  expect(row(view, "bye.sec").text()).toContain("Saved in the project.");
+
+  await row(view, "bye.sec").findAll("input")[0]?.setValue("");
+
+  expect(row(view, "bye.sec").text()).not.toContain("Saved in the project.");
+});
+
+test("a name typed and emptied again after creating a file does not say it was saved", async () => {
+  const { view } = show();
+  const form = row(view, "New file");
+  const name = form.findAll("input")[0];
+  await name?.setValue("open");
+  await submit(form);
+  expect(form.text()).toContain("Saved in the project.");
+
+  await name?.setValue("x");
+  await name?.setValue("");
+
+  expect(form.text()).not.toContain("Saved in the project.");
+});
+
+test("two files with one id are two rows, and neither offers what the board would refuse", () => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  const { view } = show(shop({}, file("scenes/copy.sec", { id: SCENE.toUpperCase(), tracks: [] })));
+
+  expect(warn).not.toHaveBeenCalled();
+  for (const name of ["close.sec", "copy.sec"]) {
+    expect(row(view, name).text()).toContain("Another file has the same id");
+    expect(row(view, name).find("button").exists()).toBe(false);
+  }
+  expect(folderForm(view, "scenes/").text()).toContain("2 of its files cannot be moved or deleted from here");
+  warn.mockRestore();
+});
+
+test("a folder stopped by an order nobody knows the end of does not say the rest is as it was", async () => {
+  board(state());
+  const answers: Outcome[] = [MADE, { problem: "unanswered", issues: [] }];
+  const change = () => Promise.resolve(answers.shift() ?? MADE);
+  const view = mount(FileExplorer, { props: { project: scenes(), change } });
+  const form = folderForm(view, "scenes/");
+  await form.get("input").setValue("shows");
+  await submit(form);
+
+  expect(form.text()).not.toContain("The rest are as they were");
+  expect(form.text()).toContain("1 of 2 files were done, and nobody knows whether the next one was");
+});
+
+test("each folder's form says which folder it is of", () => {
+  const { view } = show(scenes());
+
+  const forms = view.findAll(".folder-form > summary").map((each) => each.text());
+  expect(forms).toEqual(["Rename, move or delete night/", "Rename, move or delete scenes/"]);
+});
+
+test("a file about to go to another folder says that changes the names it sees", async () => {
+  const { view } = show();
+  const form = row(view, "close.sec");
+  const [name, folder] = form.findAll("input");
+
+  await name?.setValue("bye");
+  expect(form.text()).not.toContain("it may see other variables");
+  await folder?.setValue("night");
+  expect(form.text()).toContain("it may see other variables");
 });

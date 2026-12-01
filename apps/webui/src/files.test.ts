@@ -47,6 +47,7 @@ test("the files of a project: where each is, its kind by its extension in any ca
     extension: ".sec",
     kind: "sequence",
     id: SCENE,
+    twin: false,
   });
   expect(at(files, "scenes/Welcome.SEC")).toMatchObject({ stem: "Welcome", extension: ".SEC", kind: "sequence" });
   expect(at(files, "hardware.hw")).toMatchObject({ folder: "", kind: "hardware", id: "h" });
@@ -149,8 +150,8 @@ test("moving a folder moves each file that can be named, as deep inside as it wa
   const files = filesOf(shop(file("scenes/bell.wav", "RIFF")));
 
   expect(folderMoves(files, "scenes", " shows/2026/ ")).toEqual([
-    { op: "move_file", file: SCENE, path: "shows/2026/night/close.sec" },
     { op: "move_file", file: "w", path: "shows/2026/Welcome.SEC" },
+    { op: "move_file", file: SCENE, path: "shows/2026/night/close.sec" },
   ]);
   expect(folderMoves(files, "scenes/night", "")).toEqual([{ op: "move_file", file: SCENE, path: "close.sec" }]);
 });
@@ -166,4 +167,44 @@ test("deleting a folder deletes each file that can be named", () => {
     { op: "delete_file", file: SCENE },
     { op: "delete_file", file: "w" },
   ]);
+});
+
+test("a folder taken a level up moves first what is least deep, so that no file goes where one still is", () => {
+  const nested = project({
+    files: [file("a/a/x.sec", { id: "deep" }), file("a/x.sec", { id: "shallow" })],
+  });
+
+  expect(folderMoves(filesOf(nested), "a", "")).toEqual([
+    { op: "move_file", file: "shallow", path: "x.sec" },
+    { op: "move_file", file: "deep", path: "a/x.sec" },
+  ]);
+});
+
+test("a folder taken inside itself moves first what is deepest", () => {
+  const nested = project({
+    files: [file("a/a/x.sec", { id: "deep" }), file("a/x.sec", { id: "shallow" })],
+  });
+
+  expect(folderMoves(filesOf(nested), "a", "a/a")).toEqual([
+    { op: "move_file", file: "deep", path: "a/a/a/x.sec" },
+    { op: "move_file", file: "shallow", path: "a/a/x.sec" },
+  ]);
+});
+
+test("an id two project files have names neither: both are left with none, and say so", () => {
+  const files = filesOf(shop(file("copy.sec", { id: SCENE.toUpperCase(), tracks: [] })));
+
+  expect(at(files, "copy.sec")).toMatchObject({ id: null, twin: true });
+  expect(at(files, "scenes/night/close.sec")).toMatchObject({ id: null, twin: true });
+  expect(at(files, "hardware.hw")).toMatchObject({ id: "h", twin: false });
+});
+
+test("who uses a file is told only among the files the explorer shows", () => {
+  const hidden = shop(file(".trash/old.sec", { id: "o", tracks: [{ element: LAMP }] }), file("project.json2", "x"));
+  const withManifest = project({
+    files: [file("project.json", { id: "p", note: LAMP }), file("hardware.hw", { id: "h", elements: [{ id: LAMP }] })],
+  });
+
+  expect(usersOf(hidden, at(filesOf(hidden), "hardware.hw"))).toEqual(["scenes/night/close.sec"]);
+  expect(usersOf(withManifest, at(filesOf(withManifest), "hardware.hw"))).toEqual([]);
 });

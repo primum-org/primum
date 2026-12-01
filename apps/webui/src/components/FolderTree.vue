@@ -19,7 +19,7 @@ defineProps<{
 
 <template>
   <div class="folds">
-    <!-- By its id where it has one: a file renamed is the same row, and stays open. -->
+    <!-- By its id where it has one of its own: a file renamed is the same row, and stays open. -->
     <FileRow
       v-for="file in folder.files" :key="file.id ?? file.path" :file="file" :project="project"
       :problems="issuesAt(project.problems, file.path)" :change="change"

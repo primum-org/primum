@@ -9,7 +9,7 @@ import type { IssueBody, ProjectBody } from "@/api/types";
 import IssueList from "@/components/IssueList.vue";
 import SaveOutcome from "@/components/SaveOutcome.vue";
 import { kindName } from "@/fileKinds";
-import { deleteOperation, moveOperation, usersOf, type FileRead } from "@/files";
+import { deleteOperation, moveOperation, tidy, usersOf, type FileRead } from "@/files";
 import { t } from "@/i18n";
 import { useSaving, type Change } from "@/saving";
 import { session } from "@/session";
@@ -33,9 +33,11 @@ watch(
 );
 
 const name = computed(() => props.file.stem + props.file.extension);
-const operation = computed(() =>
-  draft.stem.trim() === "" ? null : moveOperation(props.file, draft.folder, draft.stem),
-);
+const named = computed(() => draft.stem.trim() !== "");
+const operation = computed(() => (named.value ? moveOperation(props.file, draft.folder, draft.stem) : null));
+// Another folder is other names in sight: said before the move, not only by the problems
+// the file has after it.
+const leaves = computed(() => tidy(draft.folder) !== props.file.folder);
 const busy = computed(() => moving.working.value || deleting.working.value);
 const able = computed(() => session.online && !busy.value && operation.value !== null);
 
@@ -80,7 +82,8 @@ async function remove(): Promise<void> {
     </summary>
     <div class="form form-wide">
       <IssueList v-if="problems.length > 0" :issues="problems" />
-      <p v-if="file.id === null" class="secondary">{{ t("files.unnamed") }}</p>
+      <p v-if="file.twin" class="secondary">{{ t("files.twin") }}</p>
+      <p v-else-if="file.id === null" class="secondary">{{ t("files.unnamed") }}</p>
       <template v-else>
         <form class="form form-wide" @submit.prevent="move">
           <label class="form-field">
@@ -96,13 +99,14 @@ async function remove(): Promise<void> {
               v-model="draft.folder" class="field" type="text" list="file-folders" autocapitalize="off"
               autocomplete="off" spellcheck="false" :disabled="!session.online"
             >
+            <span v-if="leaves">{{ t("files.folder_scope") }}</span>
           </label>
           <button
             class="button" type="submit" :disabled="!able" :aria-label="t('editor.save_of', { name })"
           >
             {{ moving.working.value ? t("editor.saving") : t("editor.save") }}
           </button>
-          <SaveOutcome :saved="moving.saved.value && operation === null" :outcome="moving.outcome.value" />
+          <SaveOutcome :saved="moving.saved.value && named && operation === null" :outcome="moving.outcome.value" />
         </form>
 
         <div v-if="confirming" class="confirm">

@@ -1561,6 +1561,14 @@ control on the API there is · 5.4 the project on the board and the first edit o
     made in the browser without `crypto.randomUUID`. A whole folder is renamed, moved or
     deleted file by file, and says how far it got if the board stops it. Tried on the
     simulator with a phone-sized browser, not on a Pi or a real phone.
+  - After review of b: "Saved" came back when the name of a file was emptied after a
+    rename or after creating one; two files with one id were two rows with one key, each
+    offering what the board refuses; a folder taken a level up over a folder of its own
+    name stopped at the first file (the order is now by depth); a folder stopped by an
+    order nobody knows the end of said the rest was as it was. Each with a test that
+    failed before. Also: the changes of a page are made one at a time, who uses a file
+    is told only among the files shown, each folder's form says its folder, and a file
+    or a folder about to change folder says that changes the names in sight.
   - Noted in b, not done: a folder changed is not one change (it needs an operation of
     `core`); an empty folder cannot be made; no drag and drop; no icons for the kinds
     (not drawn yet); deleting a folder does not list who uses its files; a file moved to

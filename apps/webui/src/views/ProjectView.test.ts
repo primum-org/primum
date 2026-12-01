@@ -363,3 +363,21 @@ test("a folder renamed sends one operation for each file, each on the revision t
   ]);
   expect(view.findAll(".folder > summary").map((each) => each.text())).toEqual(["shows/"]);
 });
+
+test("two changes asked at once are made one after the other, the second on the revision the first left", async () => {
+  const asked = boardWith(
+    json(project()),
+    json(project({ revision: "sha256:two" }, [brightness({ label: "Light" }), greeting()])),
+    json(project({ revision: "sha256:three" }, [brightness({ label: "Light" }), greeting({ label: "Hello" })])),
+  );
+  const view = show();
+  await flushPromises();
+  await field(fold(view, "brightness"), LABEL).setValue("Light");
+  await field(fold(view, "greeting"), LABEL).setValue("Hello");
+
+  void fold(view, "brightness").get("form").trigger("submit");
+  void fold(view, "greeting").get("form").trigger("submit");
+  await flushPromises();
+
+  expect(asked.slice(1).map((each) => (each.body as { revision: string }).revision)).toEqual(["sha256:one", "sha256:two"]);
+});

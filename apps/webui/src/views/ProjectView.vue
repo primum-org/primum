@@ -76,7 +76,19 @@ watch(
   { immediate: true },
 );
 
-async function change(operation: Operation): Promise<Outcome> {
+// The changes asked for are made one at a time, each on the revision the one before left:
+// two forms saved at once (a file while a folder is being moved) would both name the same
+// revision, and the second would be told another device changed the project.
+let last: Promise<unknown> = Promise.resolve();
+
+function change(operation: Operation): Promise<Outcome> {
+  const made = last.then(() => apply(operation));
+  // One that fails for a reason of ours is raised to whoever asked, and holds up none.
+  last = made.catch(() => undefined);
+  return made;
+}
+
+async function apply(operation: Operation): Promise<Outcome> {
   if (project.value === null) return { problem: null, issues: [] };
   const asked = props.id;
   try {

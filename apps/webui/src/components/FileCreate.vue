@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // A new, empty file for a project: its kind, its name and the folder it goes in. Its id is
 // made here; the board says whether the name can be one.
-import { computed, reactive } from "vue";
+import { computed, reactive, ref } from "vue";
 
 import SaveOutcome from "@/components/SaveOutcome.vue";
 import { CREATABLE, createOperation, type Kind } from "@/files";
@@ -17,11 +17,15 @@ const { working, saved, outcome, save } = useSaving(props.change);
 const named = computed(() => draft.stem.trim() !== "");
 const able = computed(() => session.online && !working.value && named.value);
 
+// The file last asked for was made and nothing was typed since: the form says so until then.
+const fresh = ref(false);
+
 async function submit(): Promise<void> {
   if (!named.value) return;
   await save(createOperation(draft.kind, draft.folder, draft.stem));
   // Made: the form is ready for another, in the same folder.
   if (saved.value) draft.stem = "";
+  fresh.value = saved.value;
 }
 </script>
 
@@ -30,7 +34,7 @@ async function submit(): Promise<void> {
     <summary>
       <span>{{ t("files.new") }}</span>
     </summary>
-    <form class="form form-wide" @submit.prevent="submit">
+    <form class="form form-wide" @submit.prevent="submit" @input="fresh = false">
       <label class="form-field">
         <span>{{ t("files.kind") }}</span>
         <select v-model="draft.kind" class="field" :disabled="!session.online">
@@ -55,7 +59,7 @@ async function submit(): Promise<void> {
       <button class="button" type="submit" :disabled="!able">
         {{ working ? t("files.creating") : t("files.create") }}
       </button>
-      <SaveOutcome :saved="saved && !named" :outcome="outcome" />
+      <SaveOutcome :saved="fresh" :outcome="outcome" />
     </form>
   </details>
 </template>
