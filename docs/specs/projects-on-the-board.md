@@ -104,3 +104,8 @@ the state's `projects` changes. A file of a project the board keeps is sent firs
 revision the board said. A form sends one operation with only what it changes, on the
 revision it saw; on `project.revision_stale` it reads the project again and says the
 change was not made. A file over 8 MiB is not sent.
+
+The project's page lists its files as a tree (decision 0042). Creating, renaming, moving
+and deleting a file is one operation each, the new file's id made by the browser. A whole
+folder is one operation for each of its files, each on the revision the one before left:
+the first that is refused stops the rest and leaves the ones before it made.

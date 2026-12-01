@@ -34,7 +34,7 @@ export const greeting = (over: object = {}): object => ({
   ...over,
 });
 
-const file = (path: string, content: unknown) => {
+export const file = (path: string, content: unknown) => {
   const text = typeof content === "string" ? content : JSON.stringify(content);
   return { path, bytes: text.length, text };
 };

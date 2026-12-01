@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// One project the board keeps: what it says of itself and its variables, changed with
+// One project the board keeps: what it says of itself, its files and its variables, changed with
 // operations made on the revision this device saw. A change the project refuses says why
 // next to the form it came from; one made on a project that changed meanwhile is not made,
 // and the project is read again. Nothing here changes what the board runs.
@@ -9,6 +9,7 @@ import { RouterLink } from "vue-router";
 import { api, ApiError, projectArchive } from "@/api/client";
 import type { ProjectBody } from "@/api/types";
 import AppIcon from "@/components/AppIcon.vue";
+import FileExplorer from "@/components/FileExplorer.vue";
 import IssueList from "@/components/IssueList.vue";
 import ProblemNotice from "@/components/ProblemNotice.vue";
 import ProjectForm from "@/components/ProjectForm.vue";
@@ -75,7 +76,19 @@ watch(
   { immediate: true },
 );
 
-async function change(operation: Operation): Promise<Outcome> {
+// The changes asked for are made one at a time, each on the revision the one before left:
+// two forms saved at once (a file while a folder is being moved) would both name the same
+// revision, and the second would be told another device changed the project.
+let last: Promise<unknown> = Promise.resolve();
+
+function change(operation: Operation): Promise<Outcome> {
+  const made = last.then(() => apply(operation));
+  // One that fails for a reason of ours is raised to whoever asked, and holds up none.
+  last = made.catch(() => undefined);
+  return made;
+}
+
+async function apply(operation: Operation): Promise<Outcome> {
   if (project.value === null) return { problem: null, issues: [] };
   const asked = props.id;
   try {
@@ -135,6 +148,8 @@ const name = computed(() => project.value?.name ?? t("projects.unnamed"));
       <ProjectForm v-if="manifest" :manifest="manifest" :change="change" />
       <p v-else class="secondary">{{ t("editor.manifest_unreadable") }}</p>
     </section>
+
+    <FileExplorer :project="project" :change="change" />
 
     <section class="list" aria-labelledby="variables-heading">
       <h2 id="variables-heading">{{ t("editor.variables") }}</h2>

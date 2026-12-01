@@ -49,6 +49,7 @@ A decision is never edited to say something else: write a new one that supersede
 | [0039](0039-the-state-says-what-changed-elsewhere-and-requests-have-a-size.md) | `label` and `step` in the package without a new version; the state carries the running package's hash and a number for the projects; dates only with a trusted clock; JSON bodies cut at 64 KiB; a forgotten device's WebSockets are closed | Accepted |
 | [0040](0040-the-web-ui-reads-a-project-leniently-and-changes-it-only-with-operations.md) | The web UI generates the formats' types from `schemas/` in its build, reads a project's files field by field, changes them only with operations (one Save per object), and confirms before a file replaces a project | Accepted |
 | [0041](0041-files-are-created-moved-and-deleted-by-operations-that-name-them-by-id.md) | `create_file`, `move_file` and `delete_file`: files named by id, no operations on folders, the asker makes the new id, paths under the rules of the `.primum` file, and deleting never refused for what uses the file | Accepted |
+| [0042](0042-the-explorer-shows-the-files-as-a-tree-and-changes-a-folder-file-by-file.md) | The file explorer of the web UI: a section of the project's page, a row a file with its form to rename, move and delete; the browser makes the id of a new file; a whole folder is changed file by file and may stop part of the way | Accepted |
 
 ## Template
 

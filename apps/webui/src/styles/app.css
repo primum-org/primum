@@ -222,6 +222,11 @@ main {
   cursor: pointer;
 }
 .fold-problems { flex-basis: 100%; padding-bottom: var(--space-2); }
+/* A folder of a project: what is inside it stands a level in, under its name. */
+.folder > .folds, .folder > .folder-form { margin-left: var(--space-4); border-top: 0; }
+.folder > .folder-form { border-bottom: 0; }
+/* Paths of files, one a line. */
+.paths { margin: 0; padding-left: var(--space-4); font-family: var(--font-family-mono); overflow-wrap: anywhere; }
 
 /* The problems of a project: each with its icon and the word that says how bad it is. */
 .issues { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--space-3); }

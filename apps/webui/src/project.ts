@@ -38,16 +38,16 @@ export interface VariableRead {
   readonly setting: boolean;
 }
 
-type Json = Readonly<Record<string, unknown>>;
+export type Json = Readonly<Record<string, unknown>>;
 
-const isObject = (value: unknown): value is Json =>
+export const isObject = (value: unknown): value is Json =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const text = (value: unknown): string | null => (typeof value === "string" ? value : null);
 const number = (value: unknown): number | null =>
   typeof value === "number" && Number.isFinite(value) ? value : null;
 
 // The JSON object a file holds; null for a file that is missing, is no text or no object.
-function objectAt(project: ProjectBody, path: string): Json | null {
+export function objectAt(project: ProjectBody, path: string): Json | null {
   const content = project.files.find((file) => file.path === path)?.text;
   if (typeof content !== "string") return null;
   try {
