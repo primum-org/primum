@@ -7,6 +7,7 @@ handlers in a thread pool).
 
 import asyncio
 import contextlib
+import time
 from collections.abc import Callable
 from typing import Annotated
 
@@ -228,37 +229,35 @@ async def _wait_for_the_end(websocket: WebSocket, stopping: Subscription) -> int
     """Wait until this connection must be closed, and say with which code: the service is
     stopping, or its device was forgotten. A device forgotten here is noticed at once (a
     state is published for it); one forgotten from outside, with ``primum-pairing
-    --renew``, within a beat."""
+    --renew``, within a beat, whether states are being said or not."""
     beat_s: float = websocket.app.state.beat_s
     watch = _PairingWatch(websocket)
     while True:
-        try:
+        # Woken by every state, and after a beat without one.
+        with contextlib.suppress(TimeoutError):
             if await asyncio.wait_for(stopping.next(), beat_s) is None:
                 return WS_NORMAL
-        except TimeoutError:
-            watch.look_again()
         if watch.forgotten():
             return WS_POLICY_VIOLATION
 
 
 class _PairingWatch:
     """Whether the device of an open WebSocket has been forgotten, asked without reading
-    the devices each time something is sent: only once the service says it forgot one, or
-    when told to ``look_again``."""
+    the devices each time something is sent: once the service says it forgot one, and
+    once every beat by the clock, however much is said meanwhile, since a code renewed
+    from the board is another process's doing and nothing here is told."""
 
     def __init__(self, websocket: WebSocket) -> None:
         self._websocket = websocket
         self._seen = unpairings(websocket)
-        self._look = False
-
-    def look_again(self) -> None:
-        self._look = True
+        self._beat_s: float = websocket.app.state.beat_s
+        self._look_at = time.monotonic() + self._beat_s
 
     def forgotten(self) -> bool:
-        count = unpairings(self._websocket)
-        if count == self._seen and not self._look:
+        count, now = unpairings(self._websocket), time.monotonic()
+        if count == self._seen and now < self._look_at:
             return False
-        self._seen, self._look = count, False
+        self._seen, self._look_at = count, now + self._beat_s
         return not still_paired(self._websocket)
 
 
@@ -302,10 +301,8 @@ async def _send_states(
                 state = await asyncio.wait_for(subscription.next(), beat_s)
             except TimeoutError:
                 # Nothing changed: the state is said again. Asked of what runs now, which
-                # may be another controller than when this connection opened. And its
-                # device may have been forgotten from outside this service.
+                # may be another controller than when this connection opened.
                 state = deployment.controller.state()
-                watch.look_again()
     except WebSocketDisconnect:
         return  # the client left while a state was being sent
     await websocket.close()  # the service is stopping

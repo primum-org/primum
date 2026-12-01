@@ -2,6 +2,8 @@
 nothing from anyone else."""
 
 import stat
+import threading
+import time
 from collections.abc import Generator, Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
@@ -482,6 +484,42 @@ def test_a_code_renewed_from_the_board_closes_what_is_open_within_a_beat(
             code = _closed(listening)
 
     assert code == 1008
+
+
+@pytest.mark.parametrize("path", ["/api/ws", "/api/trace/ws"])
+def test_a_code_renewed_from_the_board_closes_what_is_open_while_states_keep_coming(
+    tmp_path: Path, path: str
+) -> None:
+    """A show with fades says several states a second: looking only after a beat of
+    silence, a forgotten device went on listening for as long as the show ran."""
+    flow_s, beat_s = 3.0, 0.05
+    arguments = ["--simulate", "--pin", str(PIN), "--data-dir", str(tmp_path)]
+    with TestClient(create_app(parse_config(arguments, {}), beat_s=beat_s)) as client:
+        app, portal = client.app, client.portal
+        assert isinstance(app, FastAPI)
+        assert portal is not None
+        _pair(client, tmp_path)
+        stop = threading.Event()
+
+        def keep_saying_states() -> None:
+            until = time.monotonic() + flow_s
+            while not stop.is_set() and time.monotonic() < until:
+                portal.call(app.state.tell_the_state)
+                stop.wait(beat_s / 10)
+
+        with client.websocket_connect(path) as listening:
+            listening.receive_json()
+            flow = threading.Thread(target=keep_saying_states)
+            flow.start()
+            pairing_tool.main(["--data-dir", str(tmp_path), "--renew"])
+            renewed = time.monotonic()
+            code = _closed(listening)
+            took_s = time.monotonic() - renewed
+            stop.set()
+            flow.join()
+
+    assert code == 1008
+    assert took_s < flow_s / 2
 
 
 def test_a_code_renewed_from_the_board_unpairs_a_running_service(tmp_path: Path) -> None:

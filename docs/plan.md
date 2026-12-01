@@ -1452,6 +1452,13 @@ control on the API there is · 5.4 the project on the board and the first edit o
     clock is trusted. The WebSockets of a forgotten device are closed with 1008, at once
     when forgotten through the API and within a beat after `primum-pairing --renew`.
     Not tried on the Pi.
+  - After review of b-2: after `primum-pairing --renew` an open WebSocket was only looked
+    at after a whole beat without a state, so with states flowing (a show with fades) a
+    forgotten device listened for as long as the show ran; it is now looked at every beat
+    by the monotonic clock, on both WebSockets. A note of the date that could not be
+    written answered `project.unwritable` for a project that had been kept, and nobody
+    was told the projects changed; the change is now made, logged, and has no date. Each
+    with a test that failed before.
   - Noted in b-2, not done: the package reader does not check `label` beyond its schema;
     a package or project stored before the time is known never gets a date; the trace
     WebSocket of a device forgotten from outside is closed within a beat, having been sent

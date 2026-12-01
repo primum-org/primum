@@ -31,7 +31,9 @@ Decision 0038.
   the reading of it is left out and logged, never the whole list.
 - Beside each file, `<id>.changed` says when the project became the one it is (ISO 8601,
   UTC), if the board knew the time: the file cannot, being the same bytes whenever it was
-  given. A note of another revision (the power went between the two) says nothing.
+  given. A note of another revision (the power went between the two) says nothing. The
+  note is no part of the project: if it cannot be written the change is made all the
+  same, it is logged, and the project has no date.
 - There is no deleting a project yet.
 
 ## What is taken

@@ -22,7 +22,7 @@ from primum_runtime.api import create_app
 from primum_runtime.api.limits import MAX_JSON_BYTES
 from primum_runtime.api.models import MAX_TEXT_BYTES
 from primum_runtime.config import parse_config
-from primum_runtime.deployed import TEMPORARY_SUFFIX
+from primum_runtime.deployed import TEMPORARY_SUFFIX, write_whole
 from primum_runtime.errors import ErrorCode, PrimumError
 from primum_runtime.projects import (
     DIRECTORY,
@@ -390,6 +390,33 @@ def test_a_note_that_is_not_of_the_project_as_it_is_says_no_date(
 
     assert read.kept.changed_at is None
     assert read.files == stored.files
+
+
+def test_a_change_whose_date_cannot_be_noted_is_made_all_the_same(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The project was kept and the answer said it was not, so nobody was told of it."""
+
+    def no_room_for_notes(path: Path, content: bytes) -> None:
+        if path.suffix == NOTE_SUFFIX:
+            raise OSError(28, "No space left on device")
+        write_whole(path, content)
+
+    config = parse_config(["--simulate", "--no-pairing", "--data-dir", str(tmp_path)], {})
+    with TestClient(create_app(config, wall=lambda: NOON)) as client:
+        stored = client.put("/api/projects", content=_primum(_files())).json()
+        before = client.get("/api/status").json()["projects"]
+        monkeypatch.setattr(projects, "write_whole", no_room_for_notes)
+        url = f"/api/projects/{SHOP}/operations"
+        asked = {"revision": stored["revision"], "operation": _rename("Window")}
+        changed = client.post(url, json=asked)
+        read = client.get(f"/api/projects/{SHOP}").json()
+        after = client.get("/api/status").json()["projects"]
+
+    assert changed.status_code == 200, changed.text
+    assert (changed.json()["name"], changed.json()["changedAt"]) == ("Window", None)
+    assert read == changed.json()
+    assert after == before + 1
 
 
 def test_the_api_says_when_a_project_was_changed(tmp_path: Path) -> None:

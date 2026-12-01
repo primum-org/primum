@@ -25,7 +25,7 @@ import logging
 import threading
 import zoneinfo
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from uuid import UUID
@@ -205,16 +205,15 @@ class Projects:
             raise Refused(refusal, written.issues)
         # Checked before it is written: a project that cannot be checked is never kept.
         revision = _revision(written.value)
-        changed_at = None if at is None else at.astimezone(UTC).isoformat()
-        checked = self._checked(Kept(project, _name(files), revision, changed_at), files)
+        checked = self._checked(Kept(project, _name(files), revision), files)
         try:
             self._directory.mkdir(parents=True, exist_ok=True)
             write_whole(path, written.value)
-            self._note(path, revision, changed_at)
         except OSError as error:
             params = {"path": str(path), "detail": error.strerror or str(error)}
             raise PrimumError(ErrorCode.PROJECT_UNWRITABLE, params) from error
-        return checked
+        changed_at = self._note(path, revision, at)
+        return replace(checked, kept=replace(checked.kept, changed_at=changed_at))
 
     def _read(self, path: Path) -> Project:
         kept, files = self._unpacked(path)
@@ -233,11 +232,22 @@ class Projects:
         kept = Kept(project, _name(read.value), revision, self._noted(path, revision))
         return kept, read.value
 
-    def _note(self, path: Path, revision: str, changed_at: str | None) -> None:
-        """Write, beside the file of a project, when it became the one it is. The file
-        cannot say it: the same project is the same bytes, whenever it was given."""
+    def _note(self, path: Path, revision: str, at: datetime | None) -> str | None:
+        """Write, beside the file of a project, when it became the one it is, and give that
+        back as it will be read. The file cannot say it: the same project is the same
+        bytes, whenever it was given.
+
+        The project is kept by now, and the note is no part of it: one that cannot be
+        written is logged, and the project has no date (the note there was is of another
+        revision, and says nothing)."""
+        changed_at = None if at is None else at.astimezone(UTC).isoformat()
         note = {"revision": revision, "changedAt": changed_at}
-        write_whole(path.with_suffix(NOTE_SUFFIX), json.dumps(note).encode())
+        try:
+            write_whole(path.with_suffix(NOTE_SUFFIX), json.dumps(note).encode())
+        except OSError as error:
+            log.warning("when project %s changed could not be noted: %s", path.stem, error)
+            return None
+        return changed_at
 
     def _noted(self, path: Path, revision: str) -> str | None:
         """When the project of ``revision`` was last changed, if its note says so. A note
