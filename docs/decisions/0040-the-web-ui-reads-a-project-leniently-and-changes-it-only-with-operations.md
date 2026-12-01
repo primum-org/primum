@@ -33,7 +33,8 @@ over a file nobody promises is valid.
   has only when its own object changed (compared by what it says, not by the object read),
   so a change elsewhere, or the project read again, leaves what is being typed.
 - **A project that changed elsewhere is read again** when the state's `projects` number
-  changes, and when the connection is back.
+  changes, and when the connection is back; never for a state that says the same number,
+  of which a show says several a second.
 - **A file of a project the board already keeps is confirmed before it replaces it**: the
   board says the revision it keeps, and the second request names it.
 

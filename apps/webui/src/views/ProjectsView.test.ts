@@ -178,3 +178,24 @@ test("offline, no file can be given", async () => {
 
   expect(view.get(".panel button").attributes("disabled")).toBeDefined();
 });
+
+test("a state that says nothing new of the projects asks for nothing: a show says several a second", async () => {
+  const asked = boardWith(listed(SHOP));
+  show();
+  await flushPromises();
+
+  for (let beat = 0; beat < 5; beat += 1) {
+    session.state = state({ panic: beat % 2 === 0 });
+    await flushPromises();
+  }
+
+  expect(asked).toHaveLength(1);
+});
+
+test("any file can be chosen: a phone knows no type for .primum and would grey it out", async () => {
+  boardWith(listed());
+  const view = show();
+  await flushPromises();
+
+  expect(view.get("input[type=file]").attributes("accept")).toBeUndefined();
+});

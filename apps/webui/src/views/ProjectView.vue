@@ -62,12 +62,14 @@ async function load(): Promise<void> {
 
 // Asked for when the board is there, when it is back, and whenever the board says its
 // projects changed: its count starts over with the service, so any other number is news.
+// Each is watched by itself: a state that says the same of the projects (a beat, a
+// variable, several a second during a show) asks for nothing.
 watch(
-  () => [session.online, session.state?.projects, props.id] as const,
-  ([online, , id], before) => {
+  [() => session.online, () => session.state?.projects, () => props.id],
+  ([online, , id], [, , before]) => {
     // Another project was asked for: the one shown goes at once, so that nothing typed
     // over it is saved on the other while the board answers.
-    if (before !== undefined && id !== before[2]) forget();
+    if (before !== undefined && id !== before) forget();
     if (online) void load();
   },
   { immediate: true },
@@ -75,8 +77,11 @@ watch(
 
 async function change(operation: Operation): Promise<Outcome> {
   if (project.value === null) return { problem: null, issues: [] };
+  const asked = props.id;
   try {
-    show(await api.operate(props.id, project.value.revision, operation));
+    const answer = await api.operate(asked, project.value.revision, operation);
+    // Another project was opened meanwhile: the answer is of the one that was left.
+    if (asked === props.id) show(answer);
     return { problem: null, issues: [] };
   } catch (failure) {
     if (failure instanceof ApiError && failure.unpaired) {

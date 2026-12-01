@@ -28,6 +28,8 @@ const working = ref(false);
 // A file of a project the board already keeps, waiting for the person to say it replaces
 // the one there: the revision it would replace, as the board said it.
 const replacing = ref<{ file: File; revision: string; name: string } | null>(null);
+// It offers every file: a phone tells files apart by a type, knows none for `.primum`, and
+// would not let one be chosen. The board says whether what it is given is a project.
 const picker = ref<HTMLInputElement | null>(null);
 const confirmButton = ref<HTMLButtonElement | null>(null);
 const heading = ref<HTMLElement | null>(null);
@@ -52,8 +54,10 @@ async function load(): Promise<void> {
 
 // Asked for when the board is there, when it is back, and whenever the board says its
 // projects changed: its count starts over with the service, so any other number is news.
+// Each is watched by itself: a state that says the same of the projects (a beat, a
+// variable, several a second during a show) asks for nothing.
 watch(
-  () => [session.online, session.state?.projects] as const,
+  [() => session.online, () => session.state?.projects],
   ([online]) => {
     if (online) void load();
   },
@@ -138,7 +142,7 @@ async function callOff(): Promise<void> {
     <h2 id="give-heading">{{ t("projects.give_heading") }}</h2>
     <p class="secondary">{{ t("projects.give_about") }}</p>
     <input
-      ref="picker" type="file" accept=".primum,.zip,application/zip" hidden
+      ref="picker" type="file" hidden
       :aria-label="t('projects.give')" @change="picked"
     >
     <button

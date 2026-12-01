@@ -1482,6 +1482,13 @@ control on the API there is · 5.4 the project on the board and the first edit o
     or a yes or no whose initial value is none of its type says that saving gives it the
     one shown; the generator of the formats' types has its own tests (`node --test`, in
     `pnpm test`).
+  - After a second review of c: the list and an open project were asked for again with
+    every state, not only when `projects` changed (the watcher compared a list made anew
+    each time), so a phone asked for the whole project several times a second during a
+    show; each source is now watched by itself. With a test in each view that failed
+    before. Also: the answer to a change is not shown under another project opened
+    meanwhile, and the file picker no longer filters by type, which a phone, knowing none
+    for `.primum`, may answer by letting no project be chosen (not tried on a phone).
   - Noted in c, not done: a project cannot be deployed from the board (a package is still
     built on a computer), nor deleted; no file other than the manifest and the `.vars` is
     shown (5.5); a variable without an `id` or a known `type` is not shown; a form whose

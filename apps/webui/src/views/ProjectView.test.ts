@@ -297,3 +297,41 @@ test("a value to start with that is none of the variable's type is said, and sav
 
   expect(asked[1]?.body).toMatchObject({ operation: { op: "set_variable", initial: "" } });
 });
+
+test("a state that says nothing new of the projects asks for nothing: a show says several a second", async () => {
+  const asked = boardWith(json(project()));
+  show();
+  await flushPromises();
+
+  for (let beat = 0; beat < 5; beat += 1) {
+    session.state = state({ panic: beat % 2 === 0 });
+    await flushPromises();
+  }
+
+  expect(asked).toHaveLength(1);
+});
+
+test("the answer to a change of one project is not shown as another, opened meanwhile", async () => {
+  boardWith(json(project()));
+  const view = show();
+  await flushPromises();
+  const other = project({ id: "another", name: "Evening lights", revision: "sha256:theirs" });
+  let answerChange: (answer: Response) => void = () => undefined;
+  vi.stubGlobal("fetch", (_: URL, init: RequestInit) =>
+    init.method === "POST"
+      ? new Promise<Response>((resolve) => {
+          answerChange = resolve;
+        })
+      : Promise.resolve(json(other)),
+  );
+  const form = fold(view, "brightness");
+  await field(form, MAX).setValue("255");
+  await form.get("form").trigger("submit");
+
+  await view.setProps({ id: "another" });
+  await flushPromises();
+  answerChange(json(project({ revision: "sha256:two" })));
+  await flushPromises();
+
+  expect(view.get(".title").text()).toBe("Evening lights");
+});
