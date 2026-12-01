@@ -171,7 +171,16 @@ WRONG_SHAPES: list[tuple[object, tuple[CoreErrorCode, dict[str, object], None]]]
         {"op": "delete_everything"},
         (
             CoreErrorCode.SCHEMA_NOT_ALLOWED,
-            {"field": "op", "allowed": ("set_project", "set_variable")},
+            {
+                "field": "op",
+                "allowed": (
+                    "set_project",
+                    "set_variable",
+                    "create_file",
+                    "move_file",
+                    "delete_file",
+                ),
+            },
             None,
         ),
     ),

@@ -23,6 +23,7 @@ from pathlib import PurePosixPath
 from uuid import UUID
 
 from primum_core.errors import CoreErrorCode, Issue, Location
+from primum_core.file_operations import create_file, delete_file, move_file
 from primum_core.formats import (
     MAX_DEPTH,
     Parsed,
@@ -61,16 +62,17 @@ NOWHERE = Location(PurePosixPath())
 
 @dataclass(frozen=True)
 class _Kind:
-    """What an ``op`` takes: the field that names what it changes, if it is not the project
-    itself, the fields it may set and the ones it may take away."""
+    """What an ``op`` takes: the field that names what it changes, if it names something
+    there is, the fields it may give, the ones it may take away and the ones it must give."""
 
     target: str | None
     settable: frozenset[str]
-    clearable: frozenset[str]
+    clearable: frozenset[str] = frozenset()
+    required: frozenset[str] = frozenset()
 
 
-def _kind(target: str | None, settable: str, clearable: str) -> _Kind:
-    return _Kind(target, frozenset(settable.split()), frozenset(clearable.split()))
+def _kind(target: str | None, settable: str, clearable: str = "", required: str = "") -> _Kind:
+    return _Kind(target, *(frozenset(names.split()) for names in (settable, clearable, required)))
 
 
 KINDS: Mapping[str, _Kind] = {
@@ -78,6 +80,15 @@ KINDS: Mapping[str, _Kind] = {
     "set_variable": _kind(
         "variable", "label initial min max step persistent setting", "label min max step"
     ),
+    "create_file": _kind(None, "id path name", required="id path"),
+    "move_file": _kind("file", "path", required="path"),
+    "delete_file": _kind("file", ""),
+}
+# The operations on whole files: each takes the project's files and the operation, checked.
+FILE_OPERATIONS: Mapping[str, Callable[[Files, JsonObject], Parsed[Files]]] = {
+    "create_file": create_file,
+    "move_file": move_file,
+    "delete_file": delete_file,
 }
 
 
@@ -103,7 +114,10 @@ def apply_operation(files: Files, operation: object) -> Parsed[Files]:
     if issues:
         return Parsed(None, issues)
     document = as_object(operation)
-    kind = KINDS[parse_operation(document).op]
+    op = parse_operation(document).op
+    if op in FILE_OPERATIONS:
+        return FILE_OPERATIONS[op](files, document)
+    kind = KINDS[op]
     target = _target(files, kind, document)
     if not isinstance(target, _Target):
         return Parsed(None, target)
@@ -138,8 +152,9 @@ def _operation_issues(operation: object) -> Iterator[Issue]:
     document = as_object(operation)
     kind = KINDS[parse_operation(document).op]
     cleared = [str(name) for name in as_list(document.get(CLEAR_FIELD, []))]
-    if kind.target is not None and kind.target not in document:
-        yield Issue(CoreErrorCode.SCHEMA_MISSING_FIELD, {"field": kind.target})
+    for name in (kind.target, *sorted(kind.required)):
+        if name is not None and name not in document:
+            yield Issue(CoreErrorCode.SCHEMA_MISSING_FIELD, {"field": name})
     for name in document:
         if name not in {OP_FIELD, CLEAR_FIELD, kind.target} | kind.settable:
             yield Issue(CoreErrorCode.SCHEMA_UNEXPECTED_FIELD, {"field": name})

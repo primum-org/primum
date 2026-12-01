@@ -1528,6 +1528,24 @@ control on the API there is · 5.4 the project on the board and the first edit o
     and changing its type, which touch whoever uses it (5.5); the CLI does not read or write
     `.primum` yet.
 
+- [ ] **5.5 File explorer and elements**, in four pull requests: a-1, the operations of
+  `core` on files; b, the explorer in the web UI; a-2, the operations on hardware and the
+  ones variables and constants lack; c, their screens.
+  - **a-1, `core`, operations on files: code done** (decision 0041,
+    `docs/specs/operations.md`). `create_file` (an empty file of the kind its path says,
+    with the id the asker gives), `move_file` (a rename too; the same bytes at another
+    path) and `delete_file`, the file named by its id. A path is taken under the rules of
+    the `.primum` file, now in `primum_core.paths`, with no hidden names and the extension
+    of its kind; a place a file, a folder or a name a disk would not tell apart has is
+    taken. Deleting is not refused for what uses the file: the project is left with the
+    problems of whoever referred to it. The board applies them as it is: tested through
+    its store.
+  - Noted in a-1, not done: no operation on a whole folder (one per file, each a
+    revision); a file that is not JSON or has no id cannot be named, so it cannot be
+    moved or deleted; an automation cannot be created (it has no empty form) until 5.7;
+    nothing is kept of a deleted file; `create_file` does not look at how many files the
+    project has (the board's writer refuses past 2000).
+
 ## Phase 6 · Hardware manager
 
 Managed block in `config.txt` (I2C, 1-Wire, PWM overlays, I2C speed, `gpio=` safe boot

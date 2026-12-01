@@ -177,6 +177,8 @@ All notable changes to this project are documented here. The format follows
   the projects changed. A device that is forgotten is disconnected at once.
 - A request larger than 64 KiB is refused (`request.too_large`), except a package or a
   project being given to the board.
+- Operations to create a file in a project, to move or rename one and to delete one, in
+  `primum-core`; a board that keeps the project applies them. No screen uses them yet.
 - A *Projects* tab in the web interface: the projects the board keeps, a `.primum` file
   given to the board or downloaded from it, and a project opened to see its problems and
   to change its name, description and time zone and, for each variable, its label,

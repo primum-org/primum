@@ -20,7 +20,7 @@ _DRIVER_PARAMETER_TYPE: Final[tuple[Literal["number", "integer", "boolean", "tex
 _EVENT_SOURCE: Final[tuple[Literal["element", "ui", "api"], ...]] = ("element", "ui", "api")
 _EVENT_TRIGGER: Final[tuple[Literal["on", "off"], ...]] = ("on", "off")
 _ELEMENT_TYPE: Final[tuple[Literal["digital_output", "digital_input", "pwm_output", "i2c_device"], ...]] = ("digital_output", "digital_input", "pwm_output", "i2c_device")
-_OPERATION_OP: Final[tuple[Literal["set_project", "set_variable"], ...]] = ("set_project", "set_variable")
+_OPERATION_OP: Final[tuple[Literal["set_project", "set_variable", "create_file", "move_file", "delete_file"], ...]] = ("set_project", "set_variable", "create_file", "move_file", "delete_file")
 _OPERATION_CLEAR: Final[tuple[Literal["description", "timeZone", "label", "min", "max", "step"], ...]] = ("description", "timeZone", "label", "min", "max", "step")
 _PACKAGE_VARIABLE_TYPE: Final[tuple[Literal["number", "integer", "boolean", "text"], ...]] = ("number", "integer", "boolean", "text")
 _PACKAGE_SEQUENCE_WHEN_DONE: Final[tuple[Literal["end", "hold"], ...]] = ("end", "hold")
@@ -245,8 +245,11 @@ class Element:
 class Operation:
     """One edit of a project (docs/specs/operations.md). Not a file: the web UI, the MCP server and Primum Studio send it, and core applies it. Which fields go with each op is checked by core."""
 
-    op: Literal["set_project", "set_variable"]
+    op: Literal["set_project", "set_variable", "create_file", "move_file", "delete_file"]
     variable: UUID | None = None
+    file: UUID | None = None
+    id: UUID | None = None
+    path: str | None = None
     name: str | None = None
     description: str | None = None
     time_zone: str | None = None
@@ -798,6 +801,9 @@ def parse_operation(data: JsonObject) -> Operation:
     return Operation(
         op=as_choice(data["op"], _OPERATION_OP),
         variable=as_uuid(data["variable"]) if "variable" in data else None,
+        file=as_uuid(data["file"]) if "file" in data else None,
+        id=as_uuid(data["id"]) if "id" in data else None,
+        path=as_str(data["path"]) if "path" in data else None,
         name=as_str(data["name"]) if "name" in data else None,
         description=as_str(data["description"]) if "description" in data else None,
         time_zone=as_str(data["timeZone"]) if "timeZone" in data else None,

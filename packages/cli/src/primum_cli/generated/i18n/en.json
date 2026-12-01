@@ -1073,6 +1073,26 @@
     "operation.unknown_variable": {
       "message": "The project has no variable {id} that can be changed.",
       "hint": "It may have been deleted, or its file cannot be read. Load the project again."
+    },
+    "operation.unknown_file": {
+      "message": "The project has no file {id} that can be moved or taken away.",
+      "hint": "It may have been taken away already, or it cannot be read. Load the project again."
+    },
+    "operation.path_unsafe": {
+      "message": "A file cannot be called {path}.",
+      "hint": "Each name, of the file and of its folders, cannot be empty, start with a dot, end in a space or a dot, be longer than 255 bytes, have any of \\ : * ? \" < > |, or be a device name of Windows such as CON, NUL or COM1. A file can be at most 16 folders down."
+    },
+    "operation.path_taken": {
+      "message": "There is already something at {path}: a file, a folder, or a name that differs from it only in capitals or in how an accent is written.",
+      "hint": "Choose another name."
+    },
+    "operation.path_not_a_project_file": {
+      "message": "{path} is not the name of a project file.",
+      "hint": "The name must end in .hw, .vars, .sec, .evt, .sched or .auto: that says what kind of file it is."
+    },
+    "operation.path_changes_type": {
+      "message": "A file keeps its kind: {path} does not end in {extension}.",
+      "hint": "Give it a name that ends in {extension}."
     }
   }
 }
