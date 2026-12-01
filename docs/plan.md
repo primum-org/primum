@@ -1528,6 +1528,43 @@ control on the API there is · 5.4 the project on the board and the first edit o
     and changing its type, which touch whoever uses it (5.5); the CLI does not read or write
     `.primum` yet.
 
+- [ ] **5.5 File explorer and elements**, in four pull requests: a-1, the operations of
+  `core` on files; b, the explorer in the web UI; a-2, the operations on hardware and the
+  ones variables and constants lack; c, their screens.
+  - **a-1, `core`, operations on files: code done** (decision 0041,
+    `docs/specs/operations.md`). `create_file` (an empty file of the kind its path says,
+    with the id the asker gives), `move_file` (a rename too; the same bytes at another
+    path) and `delete_file`, the file named by its id. A path is taken under the rules of
+    the `.primum` file, now in `primum_core.paths`, with no hidden names and the extension
+    of its kind; a place a file, a folder or a name a disk would not tell apart has is
+    taken. Deleting is not refused for what uses the file: the project is left with the
+    problems of whoever referred to it. The board applies them as it is: tested through
+    its store.
+  - After review of a-1: a name with a character nobody sees (zero width, direction
+    marks, DEL, a no-break space) was taken, so two files could look the same in the
+    explorer; an operation now refuses it (`operation.path_unsafe`), with a test that
+    failed before. A `.primum` file is still read with such names. A new file takes its
+    `kind` and `schemaVersion` from its schema, not from a constant; what the two modules
+    of operations shared twice is in `primum_core.documents`.
+  - After the second review of a-1: what is not seen is more than Unicode's categories
+    say. Variation selectors, the combining grapheme joiner, the hangul fillers, the khmer
+    inherent vowels (`Default_Ignorable_Code_Point` with a category of a mark or a letter)
+    and the blank braille pattern were taken; they are refused now, with tests that failed
+    before. `clear` in an operation on a file was taken when empty, and refused with the
+    fields of other operations when not; it is `schema.unexpected_field` now, with a test
+    that failed before. The spec says that which characters are unassigned depends on the
+    Unicode tables of the Python that runs it.
+  - Noted in a-1, not done: two files with one id (a copy made by hand) can neither be
+    moved nor deleted, since the id names neither: the project is given again without the
+    copy; a hidden file a `.primum` carries is found by its id and its ids count as used,
+    though the checks do not read it; a name with an emoji that needs a zero width joiner or a variation
+    selector is refused with the rest of what is not seen; letters of two scripts that
+    look alike are not told apart; no operation on a whole folder (one per file, each a
+    revision); a file that is not JSON or has no id cannot be named, so it cannot be
+    moved or deleted; an automation cannot be created (it has no empty form) until 5.7;
+    nothing is kept of a deleted file; `create_file` does not look at how many files the
+    project has (the board's writer refuses past 2000).
+
 ## Phase 6 · Hardware manager
 
 Managed block in `config.txt` (I2C, 1-Wire, PWM overlays, I2C speed, `gpio=` safe boot

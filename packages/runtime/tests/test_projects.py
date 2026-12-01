@@ -278,6 +278,35 @@ def test_an_operation_may_leave_the_project_with_the_problems_it_had(kept: Proje
     assert changed.problems == stored.problems
 
 
+def test_operations_on_files_change_which_files_the_project_kept_has(
+    kept: Projects, tmp_path: Path
+) -> None:
+    stored = kept.store(_primum(_files()))
+    create = {"op": "create_file", "id": make_id(70), "path": "night/close.sec", "name": "Close"}
+    move = {"op": "move_file", "file": make_id(70), "path": "scenes/close.sec"}
+
+    created = kept.apply(SHOP, stored.kept.revision, create)
+    moved = kept.apply(SHOP, created.kept.revision, move)
+    deleted = kept.apply(SHOP, moved.kept.revision, {"op": "delete_file", "file": make_id(70)})
+
+    assert set(created.files) - set(stored.files) == {PurePosixPath("night/close.sec")}
+    assert set(moved.files) - set(stored.files) == {PurePosixPath("scenes/close.sec")}
+    assert open_projects(tmp_path).get(SHOP) == deleted
+    assert deleted.files == stored.files
+    assert deleted.kept.revision == stored.kept.revision
+
+
+def test_a_file_operation_core_refuses_changes_nothing_and_says_why(kept: Projects) -> None:
+    stored = kept.store(_primum(_files()))
+    create = {"op": "create_file", "id": make_id(70), "path": "../close.sec", "name": "Close"}
+
+    with pytest.raises(Refused) as refusal:
+        kept.apply(SHOP, stored.kept.revision, create)
+
+    assert _codes(refusal) == ["operation.path_unsafe"]
+    assert kept.get(SHOP) == stored
+
+
 # --- what the card may do to them --------------------------------------------------------------
 
 

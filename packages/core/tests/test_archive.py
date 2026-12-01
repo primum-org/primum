@@ -10,7 +10,7 @@ from pathlib import PurePosixPath
 
 import pytest
 
-from primum_core import archive
+from primum_core import archive, paths
 from primum_core.archive import read_archive, write_archive
 from primum_core.errors import CoreErrorCode
 
@@ -121,7 +121,7 @@ def test_a_mistake_of_ours_while_reading_is_not_taken_for_a_damaged_archive(
     def broken(_: object) -> bool:
         raise RuntimeError("a bug")
 
-    monkeypatch.setattr(archive, "_is_a_name", broken)
+    monkeypatch.setattr(paths, "_is_a_name", broken)
 
     with pytest.raises(RuntimeError):
         read_archive(_archive(FILES))
@@ -279,13 +279,13 @@ def _down(folders: int) -> str:
 
 
 def test_a_file_as_many_folders_down_as_the_limit_is_read_and_written() -> None:
-    files = {PurePosixPath(_down(archive.MAX_FOLDERS)): b"{}"}
+    files = {PurePosixPath(_down(paths.MAX_FOLDERS)): b"{}"}
 
-    assert read_archive(_zip({_down(archive.MAX_FOLDERS): b"{}"})).value == files
+    assert read_archive(_zip({_down(paths.MAX_FOLDERS): b"{}"})).value == files
     assert write_archive(files).value is not None
 
 
-@pytest.mark.parametrize("folders", [archive.MAX_FOLDERS + 1, 8000])
+@pytest.mark.parametrize("folders", [paths.MAX_FOLDERS + 1, 8000])
 def test_a_file_more_folders_down_than_the_limit_is_an_unsafe_path(folders: int) -> None:
     """Every folder above every file was kept as its whole path to tell duplicates apart: a
     path 8000 folders down cost a second and 388 MB to read, and was taken."""

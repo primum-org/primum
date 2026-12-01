@@ -69,6 +69,6 @@ test("the real schemas give one interface for every class of primum-core, by the
   const names = (text, pattern) => [...text.matchAll(pattern)].map((match) => match[1]).sort();
 
   assert.deepEqual(names(module, /^export interface (\w+) /gm), names(model, /^class (\w+)[(:]/gm));
-  assert.ok(module.includes('  readonly op: "set_project" | "set_variable";'));
+  assert.ok(module.includes('  readonly op: "set_project" | "set_variable" | '));
   assert.ok(module.includes('  readonly type: "number" | "integer" | "boolean" | "text";'));
 });

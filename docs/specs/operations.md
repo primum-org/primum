@@ -16,6 +16,9 @@ the operation changed.
 |---|---|---|---|---|
 | `set_project` | the manifest, `project.json` | nothing: a project has one | `name`, `description`, `timeZone` | `description`, `timeZone` |
 | `set_variable` | one variable of a `.vars` file | `variable`, its id | `label`, `initial`, `min`, `max`, `step`, `persistent`, `setting` | `label`, `min`, `max`, `step` |
+| `create_file` | which files there are: a new one | nothing: it gives the new file its `id` | `id`, `path` (both needed), `name` | |
+| `move_file` | where a file is | `file`, its id | `path` (needed) | |
+| `delete_file` | which files there are: one fewer | `file`, its id | | |
 
 ```json
 { "op": "set_variable", "variable": "334b5eab-ff76-40b9-aafe-c7155710ff8e",
@@ -23,17 +26,89 @@ the operation changed.
 ```
 
 - A field that is not given is left as it is. `clear` lists optional fields to take away.
+  An operation on a file has none to take away: `clear` is no field of it, even empty
+  (`schema.unexpected_field`).
 - An operation is whole: it is applied with everything it says, or not at all. Limits and the
   initial value that only make sense together go in one operation.
 - What a thing is called by others (a variable's `name`, which conditions write) and what it
   is (`type`) are not changed by these: that touches every file that uses it, and comes with
   the operations of block 5.5, as do creating, moving and deleting.
 
+## Operations on files
+
+A project is its files, by path; it has no folders of its own: a folder is there while a
+file is inside it, so there is nothing to create, move or delete but files. A file is
+named by its `id`, and only where it goes is a path, `/` between folders (decision 0041).
+Code: `primum_core.file_operations`.
+
+```json
+{ "op": "create_file", "id": "0b6f…", "path": "scenes/close.sec", "name": "Close" }
+{ "op": "move_file", "file": "0b6f…", "path": "night/close.sec" }
+{ "op": "delete_file", "file": "0b6f…" }
+```
+
+- **`create_file`** adds an empty file of the kind the extension of `path` says, with the
+  `id` given: whoever asks makes the id, `core` makes none. What it holds is the least its
+  schema takes: no boards or elements (`.hw`, its `name` optional), no constants or
+  variables (`.vars`, which has no `name`), no tracks (`.sec`), an event of the phone
+  (`.evt`, `source: "ui"`), a schedule with no times (`.sched`); these three need a `name`.
+  An automation has no empty form (it needs what starts it and what it does), so creating
+  one is refused, with what its schema misses, until `create_file` can be given them (5.7).
+- **`move_file`** puts the same bytes at another path: another name, another folder, or
+  both. Nothing that refers to the file changes, since references are by id. The extension
+  stays, in any case of letters: it is what says the kind. Moved to where it is, nothing
+  changes.
+- **`delete_file`** takes the file away, whatever uses it.
+
+What refuses them, besides not being an operation (below), each issue with no location:
+
+| Code | When |
+|---|---|
+| `operation.unknown_file` (`id`) | No project file has that id. Looked for in the JSON of every file of a project type, whatever problems it has; one that is not a JSON object cannot be looked in, and its problem comes with this one. The manifest is no file to move or take away |
+| `id.duplicate` (`id`) | Two files have the id named: it names neither. Or the `id` for a new file is already the id of anything in the project, at any depth of any file that reads as JSON |
+| `operation.path_not_a_project_file` (`path`) | `create_file`: the path does not end in `.hw`, `.vars`, `.sec`, `.evt`, `.sched` or `.auto` |
+| `operation.path_changes_type` (`path`, `extension`) | `move_file`: the path does not end in the extension the file has |
+| `operation.path_unsafe` (`path`) | A name of the path is one some system cannot hold, as in a `.primum` file (`workspace.md`: empty, `.` or `..`, ending in a space or a dot, over 255 bytes, with any of `\ : * ? " < > \|` or a control character, a device name of Windows), the file would be more than 16 folders down, a name starts with a dot (hidden files and folders are no part of a project), or the path has a character nobody sees or that looks like a plain space: two names would look the same and be two files (below). A `.primum` file is still read with such a name; an operation gives none |
+| `operation.path_taken` (`path`) | Something is there: a file, a folder (a file cannot be named as one), a file where the path needs a folder, or a name a disk would not tell from it (capitals, the two ways of writing an accent). A file's own place is free to it: `Show.sec` may become `show.sec` |
+| `schema.missing_field`, `schema.unexpected_field` (`field`: `name`) | `create_file` of a kind that needs a name without one, or of a `.vars` with one |
+
+What they mean for the rest of the project is not judged, as with every operation: a
+`.vars` file moved to another folder changes who sees its names (`variables-and-scopes.md`),
+and a file taken away leaves whoever referred to it, or to what it defined, with a problem
+`load_workspace` lists (`ref.unknown`).
+
+A character nobody sees is: a control, a formatting mark (zero width, direction), a private
+use or unassigned one, a line or paragraph break (Unicode's categories `C*`, `Zl`, `Zp`);
+any space but the plain one (`Zs`: no-break, ideographic); what Unicode says is not drawn
+though it is a mark or a letter (`Default_Ignorable_Code_Point`: variation selectors, the
+combining grapheme joiner, the hangul fillers, the khmer inherent vowels); and the blank
+braille pattern. So an emoji that needs a joiner or a variation selector to be drawn
+(`❤️`, `👩‍🚀`) is refused in a name. Two names can still look alike with letters that are
+drawn (a Latin `a` and a Cyrillic `а`): that is not looked at.
+
+Which characters are unassigned is what the Unicode tables of the Python that runs
+`primum-core` say (15.1 in Python 3.13): a character Unicode has given a meaning since is
+refused by an older Python and taken by a newer one. The rest of the rule is the same on
+any.
+
+What cannot be done with them yet:
+
+- A file that is not JSON, or has no id, cannot be named: it is replaced by giving the
+  project again.
+- Two files with one id (a file copied by hand on a laptop) are both stuck: neither can
+  be moved nor taken away, since the id names neither, and no operation gives a file
+  another id. The project is given again without the copy.
+- The operations work on the files they are given, hidden ones too. `load_workspace` is
+  never given a hidden file by the CLI, which does not read them from a folder, but a
+  `.primum` file may carry one (`.trash/old.sec`): it can be moved or taken away by its
+  id, and its ids count as used when a file is created, though the project's checks do not
+  read it. No operation makes one.
+
 ## What refuses an operation
 
 1. **It is not an operation.** Its shape against the schema (`schema.*`, with the `field`),
-   a field that belongs to another `op` (`schema.unexpected_field`), the id missing
-   (`schema.missing_field`), a field both set and cleared (`operation.set_and_cleared`), a
+   a field that belongs to another `op` (`schema.unexpected_field`), the id of what it
+   changes or a field its `op` needs missing (`schema.missing_field`), a field both set and cleared (`operation.set_and_cleared`), a
    text with half a character (`operation.invalid_text`), lists and objects more than 64
    deep inside one another (`operation.too_nested`), a number that is none (`NaN`, an
    infinity, an integer too large for any float: `schema.expected_number`). These issues have
@@ -101,5 +176,6 @@ operation changes it.
 
 Taking away a field the schema does not know: `clear` takes only the fields an `op` may
 clear, so such a field stays until a new operation, or a hand, removes it. Undoing (operations are pure, so it is keeping the files of before); who may apply one and
-on which revision of the project (the board's API, block 5.4b); operations on files,
-elements, sequences and automations (5.5 to 5.7).
+on which revision of the project (the board's API, block 5.4b); operations on a whole
+folder (each of its files is moved or taken away, one operation each); naming a file that
+has no id; operations on elements, sequences and automations (5.5 to 5.7).

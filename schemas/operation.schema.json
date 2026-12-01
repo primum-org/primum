@@ -8,10 +8,20 @@
   "required": ["op"],
   "properties": {
     "op": {
-      "description": "set_project changes the manifest; set_variable changes one variable, named by its id.",
-      "enum": ["set_project", "set_variable"]
+      "description": "set_project changes the manifest; set_variable changes one variable, named by its id; create_file adds a file to the project, move_file gives one another path and delete_file takes one away, each named by its id.",
+      "enum": ["set_project", "set_variable", "create_file", "move_file", "delete_file"]
     },
     "variable": { "$ref": "common.schema.json#/$defs/reference" },
+    "file": { "$ref": "common.schema.json#/$defs/reference" },
+    "id": {
+      "description": "The id of what the operation creates: whoever asks makes it, core makes none.",
+      "$ref": "common.schema.json#/$defs/id"
+    },
+    "path": {
+      "description": "Where a file is, inside the project's folder, with / between folders. Its extension says what kind of file it is.",
+      "type": "string",
+      "minLength": 1
+    },
     "name": { "$ref": "common.schema.json#/$defs/name" },
     "description": { "$ref": "common.schema.json#/$defs/description" },
     "timeZone": { "$ref": "common.schema.json#/$defs/timeZone" },

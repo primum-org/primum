@@ -22,11 +22,12 @@ from dataclasses import dataclass, replace
 from pathlib import PurePosixPath
 from uuid import UUID
 
+from primum_core.documents import ID_FIELD, Document, Files, is_id, json_object, written
 from primum_core.errors import CoreErrorCode, Issue, Location
+from primum_core.file_operations import create_file, delete_file, move_file
 from primum_core.formats import (
     MAX_DEPTH,
     Parsed,
-    decode,
     file_id,
     has_half_a_character,
     is_too_nested,
@@ -41,8 +42,6 @@ from primum_core.values import EXPECTED
 from primum_core.variants import VariableValues, check_variable_values
 from primum_core.workspace import MANIFEST
 
-type Files = Mapping[PurePosixPath, bytes]
-type Document = dict[str, object]
 type IssuesOf = Callable[[JsonObject], frozenset[Issue]]
 
 OPERATION_SCHEMA = "operation.schema.json"
@@ -51,26 +50,25 @@ VARIABLES_SCHEMA = "variables.schema.json"
 VARIABLE_DEFINITION = "variable"
 VARIABLES_SUFFIX = ".vars"
 VARIABLES_FIELD = "variables"
-ID_FIELD = "id"
 OP_FIELD = "op"
 CLEAR_FIELD = "clear"
-INDENT = 2
 # Issues of an operation point at no file: this place is only for reading it, and is dropped.
 NOWHERE = Location(PurePosixPath())
 
 
 @dataclass(frozen=True)
 class _Kind:
-    """What an ``op`` takes: the field that names what it changes, if it is not the project
-    itself, the fields it may set and the ones it may take away."""
+    """What an ``op`` takes: the field that names what it changes, if it names something
+    there is, the fields it may give, the ones it may take away and the ones it must give."""
 
     target: str | None
     settable: frozenset[str]
-    clearable: frozenset[str]
+    clearable: frozenset[str] = frozenset()
+    required: frozenset[str] = frozenset()
 
 
-def _kind(target: str | None, settable: str, clearable: str) -> _Kind:
-    return _Kind(target, frozenset(settable.split()), frozenset(clearable.split()))
+def _kind(target: str | None, settable: str, clearable: str = "", required: str = "") -> _Kind:
+    return _Kind(target, *(frozenset(names.split()) for names in (settable, clearable, required)))
 
 
 KINDS: Mapping[str, _Kind] = {
@@ -78,6 +76,15 @@ KINDS: Mapping[str, _Kind] = {
     "set_variable": _kind(
         "variable", "label initial min max step persistent setting", "label min max step"
     ),
+    "create_file": _kind(None, "id path name", required="id path"),
+    "move_file": _kind("file", "path", required="path"),
+    "delete_file": _kind("file", ""),
+}
+# The operations on whole files: each takes the project's files and the operation, checked.
+FILE_OPERATIONS: Mapping[str, Callable[[Files, JsonObject], Parsed[Files]]] = {
+    "create_file": create_file,
+    "move_file": move_file,
+    "delete_file": delete_file,
 }
 
 
@@ -103,7 +110,10 @@ def apply_operation(files: Files, operation: object) -> Parsed[Files]:
     if issues:
         return Parsed(None, issues)
     document = as_object(operation)
-    kind = KINDS[parse_operation(document).op]
+    op = parse_operation(document).op
+    if op in FILE_OPERATIONS:
+        return FILE_OPERATIONS[op](files, document)
+    kind = KINDS[op]
     target = _target(files, kind, document)
     if not isinstance(target, _Target):
         return Parsed(None, target)
@@ -116,7 +126,7 @@ def apply_operation(files: Files, operation: object) -> Parsed[Files]:
     added = target.issues_of(after) - target.issues_of(before)
     if added:
         return Parsed(None, tuple(sorted(added, key=_by_place)))
-    return Parsed({**files, target.path: _written(after)})
+    return Parsed({**files, target.path: written(after)})
 
 
 def _operation_issues(operation: object) -> Iterator[Issue]:
@@ -131,6 +141,9 @@ def _operation_issues(operation: object) -> Iterator[Issue]:
     if not_numbers:
         yield from not_numbers
         return
+    if _clears_where_nothing_can_be(operation):
+        yield Issue(CoreErrorCode.SCHEMA_UNEXPECTED_FIELD, {"field": CLEAR_FIELD})
+        return
     malformed = validate(OPERATION_SCHEMA, operation, NOWHERE)
     if malformed:
         yield from (replace(issue, location=None) for issue in malformed)
@@ -138,8 +151,9 @@ def _operation_issues(operation: object) -> Iterator[Issue]:
     document = as_object(operation)
     kind = KINDS[parse_operation(document).op]
     cleared = [str(name) for name in as_list(document.get(CLEAR_FIELD, []))]
-    if kind.target is not None and kind.target not in document:
-        yield Issue(CoreErrorCode.SCHEMA_MISSING_FIELD, {"field": kind.target})
+    for name in (kind.target, *sorted(kind.required)):
+        if name is not None and name not in document:
+            yield Issue(CoreErrorCode.SCHEMA_MISSING_FIELD, {"field": name})
     for name in document:
         if name not in {OP_FIELD, CLEAR_FIELD, kind.target} | kind.settable:
             yield Issue(CoreErrorCode.SCHEMA_UNEXPECTED_FIELD, {"field": name})
@@ -149,6 +163,15 @@ def _operation_issues(operation: object) -> Iterator[Issue]:
             yield Issue(CoreErrorCode.SCHEMA_UNEXPECTED_FIELD, {"field": field})
         elif name in document:
             yield Issue(CoreErrorCode.OPERATION_SET_AND_CLEARED, {"field": name})
+
+
+def _clears_where_nothing_can_be(operation: object) -> bool:
+    """Whether ``operation`` has ``clear`` and its ``op`` has no field to take away. Said
+    before the schema is asked: it would answer with the fields other operations clear."""
+    if not is_object(operation) or CLEAR_FIELD not in operation:
+        return False
+    op = operation.get(OP_FIELD)
+    return isinstance(op, str) and op in KINDS and not KINDS[op].clearable
 
 
 def _not_a_number_issues(operation: object) -> Iterator[Issue]:
@@ -181,7 +204,7 @@ def _manifest_target(files: Files) -> _Target | tuple[Issue, ...]:
     """The manifest, if it is a JSON object: one that does not validate can still be fixed."""
     if MANIFEST not in files:
         return (Issue(CoreErrorCode.PROJECT_MANIFEST_MISSING, {}, Location(MANIFEST)),)
-    document = _object(MANIFEST, files[MANIFEST])
+    document = json_object(MANIFEST, files[MANIFEST])
     if isinstance(document, Issue):
         return (document,)
     order = _field_order(SCHEMAS[PROJECT_SCHEMA])
@@ -189,7 +212,7 @@ def _manifest_target(files: Files) -> _Target | tuple[Issue, ...]:
 
 
 def _manifest_issues(document: JsonObject) -> frozenset[Issue]:
-    return frozenset(read_manifest(MANIFEST, _written(document)).issues)
+    return frozenset(read_manifest(MANIFEST, written(document)).issues)
 
 
 def _variable_target(files: Files, variable: UUID) -> _Target | tuple[Issue, ...]:
@@ -204,7 +227,7 @@ def _variable_target(files: Files, variable: UUID) -> _Target | tuple[Issue, ...
     for path in sorted(files):
         if path.suffix.lower() != VARIABLES_SUFFIX:
             continue
-        document = _object(path, files[path])
+        document = json_object(path, files[path])
         if isinstance(document, Issue):
             unsearched.append(document)
             continue
@@ -228,32 +251,12 @@ def _variables_problem(path: PurePosixPath, document: JsonObject) -> tuple[Issue
     return tuple(issue for issue in issues if issue.params.get("field") == VARIABLES_FIELD)
 
 
-def _object(path: PurePosixPath, content: bytes) -> Document | Issue:
-    """The JSON object a file holds, or the issue that says it holds none."""
-    location = Location(path)
-    document = decode(content, location)
-    if isinstance(document, Issue):
-        return document
-    if not is_object(document):
-        return Issue(CoreErrorCode.FILE_NOT_AN_OBJECT, location=location)
-    return document
-
-
 def _indices_with_id(items: object, wanted: UUID) -> Iterator[int]:
     if not is_array(items):
         return
     for index, item in enumerate(items):
-        if is_object(item) and _is_id(item.get(ID_FIELD), wanted):
+        if is_object(item) and is_id(item.get(ID_FIELD), wanted):
             yield index
-
-
-def _is_id(value: object, wanted: UUID) -> bool:
-    if not isinstance(value, str):
-        return False
-    try:
-        return UUID(value) == wanted
-    except ValueError:
-        return False
 
 
 def _variable_issues(path: PurePosixPath, steps: tuple[Step, ...]) -> IssuesOf:
@@ -401,11 +404,6 @@ def _dumped(document: JsonObject) -> str:
     """A document as text that does not depend on the order of its fields: two documents with
     the same text say the same, ``1``, ``1.0`` and ``true`` told apart."""
     return json.dumps(document, sort_keys=True, ensure_ascii=False)
-
-
-def _written(document: JsonObject) -> bytes:
-    """A file as Primum writes it: UTF-8, two spaces, a line end at the end."""
-    return (json.dumps(document, indent=INDENT, ensure_ascii=False) + "\n").encode()
 
 
 def _by_place(issue: Issue) -> tuple[str, str]:
