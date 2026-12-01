@@ -49,7 +49,8 @@ test("a project: its name, that it has no problems, where to download it, and it
   expect(view.text()).toContain("It has no problems.");
   const download = view.get("a[download]");
   expect(download.attributes("href")).toContain(`/api/projects/${PROJECT_ID}/archive`);
-  expect(view.findAll(".fold summary").map((each) => each.text())).toEqual(["brightnessWhole number", "greetingText"]);
+  const sections = view.findAll("section").map((each) => each.findAll(".fold summary").map((fold) => fold.text()));
+  expect(sections).toEqual([[], [], ["shop.varsVariables", "New file"], ["brightnessWhole number", "greetingText"]]);
 });
 
 test("a project with problems says how many keep it from running, and lists them all with their file", async () => {
@@ -334,4 +335,31 @@ test("the answer to a change of one project is not shown as another, opened mean
   await flushPromises();
 
   expect(view.get(".title").text()).toBe("Evening lights");
+});
+
+test("a folder renamed sends one operation for each file, each on the revision the one before left", async () => {
+  const [first, second] = ["0b6f7d2e-58a0-4d0f-9a36-4a1d7c0a1e11", "5a0e7c1d-2b3f-4c6a-8d9e-1f2a3b4c5d6e"];
+  const files = (one: string, other: string) => [
+    { path: "project.json", bytes: 2, text: JSON.stringify(manifest()) },
+    { path: one, bytes: 2, text: JSON.stringify({ id: first }) },
+    { path: other, bytes: 2, text: JSON.stringify({ id: second }) },
+  ];
+  const asked = boardWith(
+    json(project({ files: files("scenes/a.sec", "scenes/b.sec") })),
+    json(project({ revision: "sha256:two", files: files("shows/a.sec", "scenes/b.sec") })),
+    json(project({ revision: "sha256:three", files: files("shows/a.sec", "shows/b.sec") })),
+  );
+  const view = show();
+  await flushPromises();
+  const form = view.get(".folder > .folder-form");
+
+  await form.get("input").setValue("shows");
+  await form.get("form").trigger("submit");
+  await flushPromises();
+
+  expect(asked.slice(1)).toEqual([
+    { method: "POST", path: OPERATIONS, body: { revision: "sha256:one", operation: { op: "move_file", file: first, path: "shows/a.sec" } } },
+    { method: "POST", path: OPERATIONS, body: { revision: "sha256:two", operation: { op: "move_file", file: second, path: "shows/b.sec" } } },
+  ]);
+  expect(view.findAll(".folder > summary").map((each) => each.text())).toEqual(["shows/"]);
 });

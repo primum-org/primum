@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// One project the board keeps: what it says of itself and its variables, changed with
+// One project the board keeps: what it says of itself, its files and its variables, changed with
 // operations made on the revision this device saw. A change the project refuses says why
 // next to the form it came from; one made on a project that changed meanwhile is not made,
 // and the project is read again. Nothing here changes what the board runs.
@@ -9,6 +9,7 @@ import { RouterLink } from "vue-router";
 import { api, ApiError, projectArchive } from "@/api/client";
 import type { ProjectBody } from "@/api/types";
 import AppIcon from "@/components/AppIcon.vue";
+import FileExplorer from "@/components/FileExplorer.vue";
 import IssueList from "@/components/IssueList.vue";
 import ProblemNotice from "@/components/ProblemNotice.vue";
 import ProjectForm from "@/components/ProjectForm.vue";
@@ -135,6 +136,8 @@ const name = computed(() => project.value?.name ?? t("projects.unnamed"));
       <ProjectForm v-if="manifest" :manifest="manifest" :change="change" />
       <p v-else class="secondary">{{ t("editor.manifest_unreadable") }}</p>
     </section>
+
+    <FileExplorer :project="project" :change="change" />
 
     <section class="list" aria-labelledby="variables-heading">
       <h2 id="variables-heading">{{ t("editor.variables") }}</h2>

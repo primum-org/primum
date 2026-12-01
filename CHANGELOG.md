@@ -179,6 +179,10 @@ All notable changes to this project are documented here. The format follows
   project being given to the board.
 - Operations to create a file in a project, to move or rename one and to delete one, in
   `primum-core`; a board that keeps the project applies them. No screen uses them yet.
+- A project opened in the web interface shows its files as a tree of folders. A file can
+  be created (hardware, variables, a sequence, an event, a schedule), renamed, moved to
+  another folder and deleted, and so can a whole folder, file by file. Deleting asks
+  twice: nothing is kept of a deleted file.
 - A *Projects* tab in the web interface: the projects the board keeps, a `.primum` file
   given to the board or downloaded from it, and a project opened to see its problems and
   to change its name, description and time zone and, for each variable, its label,
