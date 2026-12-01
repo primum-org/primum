@@ -15,7 +15,12 @@ the operation changed.
 | `op` | Changes | Names it by | May set | May clear |
 |---|---|---|---|---|
 | `set_project` | the manifest, `project.json` | nothing: a project has one | `name`, `description`, `timeZone` | `description`, `timeZone` |
-| `set_variable` | one variable of a `.vars` file | `variable`, its id | `label`, `initial`, `min`, `max`, `step`, `persistent`, `setting` | `label`, `min`, `max`, `step` |
+| `create_variable` | the variables of a `.vars` file: a new one, last | `file`, the id of the `.vars` file | `id`, `name`, `type`, `initial` (all needed), `label`, `min`, `max`, `step`, `persistent`, `setting` | |
+| `set_variable` | one variable of a `.vars` file | `variable`, its id | `name`, `type`, `label`, `initial`, `min`, `max`, `step`, `persistent`, `setting` | `label`, `min`, `max`, `step` |
+| `delete_variable` | the variables of a `.vars` file: one fewer | `variable`, its id | | |
+| `create_constant` | the constants of a `.vars` file: a new one, last | `file`, the id of the `.vars` file | `id`, `name`, `type`, `value` (all needed) | |
+| `set_constant` | one constant of a `.vars` file | `constant`, its id | `name`, `type`, `value` | |
+| `delete_constant` | the constants of a `.vars` file: one fewer | `constant`, its id | | |
 | `create_file` | which files there are: a new one | nothing: it gives the new file its `id` | `id`, `path` (both needed), `name` | |
 | `move_file` | where a file is | `file`, its id | `path` (needed) | |
 | `delete_file` | which files there are: one fewer | `file`, its id | | |
@@ -30,9 +35,22 @@ the operation changed.
   (`schema.unexpected_field`).
 - An operation is whole: it is applied with everything it says, or not at all. Limits and the
   initial value that only make sense together go in one operation.
-- What a thing is called by others (a variable's `name`, which conditions write) and what it
-  is (`type`) are not changed by these: that touches every file that uses it, and comes with
-  the operations of block 5.5, as do creating, moving and deleting.
+- **A name or a type changed changes that variable or constant alone** (decision 0043).
+  Conditions and actions write a variable by its name: whoever wrote the old one is left
+  with a problem `load_workspace` lists, as whoever used a deleted file is. No operation
+  rewrites them.
+- **A type is changed with what makes sense of it, in the same operation.** No rule of its
+  own: the variable must not be left with a problem it did not have, so a type its value
+  to start with is not of needs an `initial` that is, and a text or a yes or no takes
+  `clear` of the limits and the step the variable had.
+- **Whoever asks makes the id of a new variable or constant**, as of a new file. It is
+  refused (`id.duplicate`) if anything in the project has it, at any depth of any file.
+- **A new variable or constant must have no problem of its own**: there is no state before
+  it to have had it. Its issues have no location, there being no place in a file for them
+  to point at yet; their `field` says where it would be (`variables[2].initial`). A name
+  another already has is not a problem of its own: it is created, and the project says so.
+- **Deleting is never refused for what uses it**, nor for what the variable or constant is:
+  one with problems is deleted all the same.
 
 ## Operations on files
 
@@ -114,10 +132,14 @@ What cannot be done with them yet:
    infinity, an integer too large for any float: `schema.expected_number`). These issues have
    no location: they are about the operation, not about a file. An integer a float holds but
    not exactly (above 2^53) is taken, as reading a file takes it; see the plan.
-2. **What it names is not there.** `operation.unknown_variable`, with the `id`: no `.vars`
-   file has that variable. Files are looked in as the JSON they hold, whatever problems they
+2. **What it names is not there.** `operation.unknown_variable` or
+   `operation.unknown_constant`, with the `id`: no `.vars` file has that variable or that
+   constant (a constant's id names no variable, nor the other way round). For
+   `create_variable` and `create_constant`, `operation.unknown_file` when no project file
+   has the id of `file`, and `operation.wrong_file_kind` (`path`, `extension`) when the
+   file that has it is not a `.vars` file. Files are looked in as the JSON they hold, whatever problems they
    have; a `.vars` file that is not a JSON object cannot be looked in, and its problem comes
-   with `operation.unknown_variable`, as does one whose `variables` is missing or no list. An
+   with the answer, as does one whose `variables` (or `constants`) is missing or no list. An
    id that two variables have names neither
    (`id.duplicate`): nothing is changed until the project has it once. A project without a
    manifest, or with one that is not a JSON object, takes no `set_project` (its problem).
@@ -178,4 +200,6 @@ Taking away a field the schema does not know: `clear` takes only the fields an `
 clear, so such a field stays until a new operation, or a hand, removes it. Undoing (operations are pure, so it is keeping the files of before); who may apply one and
 on which revision of the project (the board's API, block 5.4b); operations on a whole
 folder (each of its files is moved or taken away, one operation each); naming a file that
-has no id; operations on elements, sequences and automations (5.5 to 5.7).
+has no id; a variable or a constant renamed in every file that writes it; moving one to
+another `.vars` file or to another place in its list; what a `.vars` file exports and
+imports; operations on elements, sequences and automations (5.5 to 5.7).

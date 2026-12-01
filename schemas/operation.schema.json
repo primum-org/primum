@@ -8,10 +8,22 @@
   "required": ["op"],
   "properties": {
     "op": {
-      "description": "set_project changes the manifest; set_variable changes one variable, named by its id; create_file adds a file to the project, move_file gives one another path and delete_file takes one away, each named by its id.",
-      "enum": ["set_project", "set_variable", "create_file", "move_file", "delete_file"]
+      "description": "set_project changes the manifest; create_variable and create_constant add one to a .vars file, named by its id; set_variable, set_constant, delete_variable and delete_constant change one or take it away, named by its id; create_file adds a file to the project, move_file gives one another path and delete_file takes one away, each named by its id.",
+      "enum": [
+        "set_project",
+        "create_variable",
+        "set_variable",
+        "delete_variable",
+        "create_constant",
+        "set_constant",
+        "delete_constant",
+        "create_file",
+        "move_file",
+        "delete_file"
+      ]
     },
     "variable": { "$ref": "common.schema.json#/$defs/reference" },
+    "constant": { "$ref": "common.schema.json#/$defs/reference" },
     "file": { "$ref": "common.schema.json#/$defs/reference" },
     "id": {
       "description": "The id of what the operation creates: whoever asks makes it, core makes none.",
@@ -26,6 +38,8 @@
     "description": { "$ref": "common.schema.json#/$defs/description" },
     "timeZone": { "$ref": "common.schema.json#/$defs/timeZone" },
     "label": { "$ref": "common.schema.json#/$defs/name" },
+    "type": { "$ref": "common.schema.json#/$defs/valueType" },
+    "value": { "$ref": "common.schema.json#/$defs/value" },
     "initial": { "$ref": "common.schema.json#/$defs/value" },
     "min": { "type": "number" },
     "max": { "type": "number" },

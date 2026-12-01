@@ -176,6 +176,8 @@ class CoreErrorCode(StrEnum):
     OPERATION_TOO_NESTED = "operation.too_nested"  # max
     OPERATION_SET_AND_CLEARED = "operation.set_and_cleared"  # field
     OPERATION_UNKNOWN_VARIABLE = "operation.unknown_variable"  # id
+    OPERATION_UNKNOWN_CONSTANT = "operation.unknown_constant"  # id
+    OPERATION_WRONG_FILE_KIND = "operation.wrong_file_kind"  # path, extension
     OPERATION_UNKNOWN_FILE = "operation.unknown_file"  # id
     OPERATION_PATH_UNSAFE = "operation.path_unsafe"  # path
     OPERATION_PATH_TAKEN = "operation.path_taken"  # path

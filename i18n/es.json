@@ -1104,6 +1104,14 @@
       "message": "El proyecto no tiene ninguna variable {id} que se pueda cambiar.",
       "hint": "Puede que se haya borrado, o que su archivo no se pueda leer. Carga el proyecto de nuevo."
     },
+    "operation.unknown_constant": {
+      "message": "El proyecto no tiene ninguna constante {id} que se pueda cambiar.",
+      "hint": "Puede que se haya borrado, o que su archivo no se pueda leer. Carga el proyecto de nuevo."
+    },
+    "operation.wrong_file_kind": {
+      "message": "{path} no es un fichero {extension}, y esto va en uno.",
+      "hint": "Elige un fichero {extension} del proyecto, o crea uno."
+    },
     "operation.unknown_file": {
       "message": "El proyecto no tiene ningún fichero {id} que se pueda mover o quitar.",
       "hint": "Puede que ya se haya quitado, o que no se pueda leer. Carga el proyecto de nuevo."

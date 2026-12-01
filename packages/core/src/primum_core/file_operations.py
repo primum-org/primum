@@ -15,11 +15,18 @@ from dataclasses import replace
 from pathlib import PurePosixPath
 from uuid import UUID
 
-from primum_core.documents import ID_FIELD, Files, is_id, json_object, written
-from primum_core.errors import CoreErrorCode, Issue, Location
-from primum_core.formats import PROJECT_FILE_FORMATS, Parsed, decode, read_project_file
+from primum_core.documents import (
+    ID_FIELD,
+    Files,
+    documents,
+    file_with_id,
+    holds_id,
+    written,
+)
+from primum_core.errors import CoreErrorCode, Issue
+from primum_core.formats import PROJECT_FILE_FORMATS, Parsed, read_project_file
 from primum_core.generated.schemas import SCHEMAS
-from primum_core.json_values import JsonObject, as_object, is_array, is_object
+from primum_core.json_values import JsonObject, as_object
 from primum_core.paths import Taken, has_unseen_characters, is_safe_name
 
 FILE_FIELD, PATH_FIELD, NAME_FIELD = "file", "path", "name"
@@ -55,7 +62,7 @@ def create_file(files: Files, operation: JsonObject) -> Parsed[Files]:
     issues = (*_name_issues(extension, operation), *_path_issues(files, path_text))
     if issues:
         return Parsed(None, issues)
-    if any(_holds_id(document, id_) for document in _documents(files)):
+    if any(holds_id(document, id_) for document in documents(files)):
         return _refused(CoreErrorCode.ID_DUPLICATE, id=str(id_))
     path = PurePosixPath(path_text)
     content = written(_new(extension, id_, operation.get(NAME_FIELD)))
@@ -69,7 +76,7 @@ def create_file(files: Files, operation: JsonObject) -> Parsed[Files]:
 def move_file(files: Files, operation: JsonObject) -> Parsed[Files]:
     """The project with a file at another path: another name, another folder or both. The
     file is the same bytes; it keeps its extension, which is what says its kind."""
-    found = _file(files, UUID(str(operation[FILE_FIELD])))
+    found = file_with_id(files, UUID(str(operation[FILE_FIELD])))
     if not isinstance(found, PurePosixPath):
         return Parsed(None, found)
     path_text = str(operation[PATH_FIELD])
@@ -89,7 +96,7 @@ def move_file(files: Files, operation: JsonObject) -> Parsed[Files]:
 def delete_file(files: Files, operation: JsonObject) -> Parsed[Files]:
     """The project without a file. Whoever referred to it, or to what it defined, is left
     with a problem to show."""
-    found = _file(files, UUID(str(operation[FILE_FIELD])))
+    found = file_with_id(files, UUID(str(operation[FILE_FIELD])))
     if not isinstance(found, PurePosixPath):
         return Parsed(None, found)
     return Parsed({path: content for path, content in files.items() if path != found})
@@ -136,48 +143,3 @@ def _new(extension: str, id_: UUID, name: object) -> JsonObject:
     said = {field: as_object(fixed[field])["const"] for field in (KIND_FIELD, VERSION_FIELD)}
     named = {} if name is None else {NAME_FIELD: name}
     return {ID_FIELD: str(id_), **said, **named, **EMPTY[extension]}
-
-
-def _file(files: Files, wanted: UUID) -> PurePosixPath | tuple[Issue, ...]:
-    """Where the project file with that id is, looked for in the JSON of every project file,
-    whatever problems it has. One that is not a JSON object cannot be looked in: when the
-    file is not found, its problem comes with the answer. An id that two files have names
-    neither. The manifest is no file to move or take away: it is not looked in."""
-    found: list[PurePosixPath] = []
-    unsearched: list[Issue] = []
-    for path in sorted(files):
-        if path.suffix.lower() not in PROJECT_FILE_FORMATS:
-            continue
-        document = json_object(path, files[path])
-        if isinstance(document, Issue):
-            unsearched.append(document)
-        elif is_id(document.get(ID_FIELD), wanted):
-            found.append(path)
-    if not found:
-        return (Issue(CoreErrorCode.OPERATION_UNKNOWN_FILE, {"id": str(wanted)}), *unsearched)
-    if len(found) > 1:
-        return (Issue(CoreErrorCode.ID_DUPLICATE, {"id": str(wanted)}),)
-    return found[0]
-
-
-def _documents(files: Files) -> Iterator[object]:
-    """What every file of the project that reads as JSON holds, the manifest too."""
-    for path in sorted(files):
-        document = decode(files[path], Location(path))
-        if not isinstance(document, Issue):
-            yield document
-
-
-def _holds_id(document: object, wanted: UUID) -> bool:
-    """Whether anything in ``document`` has that id, at any depth: a file, an element, a
-    variable, a clip. Walked with a list of what is left: a file may be nested deep."""
-    left = [document]
-    while left:
-        value = left.pop()
-        if is_object(value):
-            if is_id(value.get(ID_FIELD), wanted):
-                return True
-            left.extend(value.values())
-        elif is_array(value):
-            left.extend(value)
-    return False

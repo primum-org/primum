@@ -1104,6 +1104,14 @@
       "message": "The project has no variable {id} that can be changed.",
       "hint": "It may have been deleted, or its file cannot be read. Load the project again."
     },
+    "operation.unknown_constant": {
+      "message": "The project has no constant {id} that can be changed.",
+      "hint": "It may have been deleted, or its file cannot be read. Load the project again."
+    },
+    "operation.wrong_file_kind": {
+      "message": "{path} is not a {extension} file, and this goes in one.",
+      "hint": "Choose a {extension} file of the project, or create one."
+    },
     "operation.unknown_file": {
       "message": "The project has no file {id} that can be moved or taken away.",
       "hint": "It may have been taken away already, or it cannot be read. Load the project again."

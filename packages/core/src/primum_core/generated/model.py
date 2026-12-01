@@ -20,7 +20,8 @@ _DRIVER_PARAMETER_TYPE: Final[tuple[Literal["number", "integer", "boolean", "tex
 _EVENT_SOURCE: Final[tuple[Literal["element", "ui", "api"], ...]] = ("element", "ui", "api")
 _EVENT_TRIGGER: Final[tuple[Literal["on", "off"], ...]] = ("on", "off")
 _ELEMENT_TYPE: Final[tuple[Literal["digital_output", "digital_input", "pwm_output", "i2c_device"], ...]] = ("digital_output", "digital_input", "pwm_output", "i2c_device")
-_OPERATION_OP: Final[tuple[Literal["set_project", "set_variable", "create_file", "move_file", "delete_file"], ...]] = ("set_project", "set_variable", "create_file", "move_file", "delete_file")
+_OPERATION_OP: Final[tuple[Literal["set_project", "create_variable", "set_variable", "delete_variable", "create_constant", "set_constant", "delete_constant", "create_file", "move_file", "delete_file"], ...]] = ("set_project", "create_variable", "set_variable", "delete_variable", "create_constant", "set_constant", "delete_constant", "create_file", "move_file", "delete_file")
+_OPERATION_TYPE: Final[tuple[Literal["number", "integer", "boolean", "text"], ...]] = ("number", "integer", "boolean", "text")
 _OPERATION_CLEAR: Final[tuple[Literal["description", "timeZone", "label", "min", "max", "step"], ...]] = ("description", "timeZone", "label", "min", "max", "step")
 _PACKAGE_VARIABLE_TYPE: Final[tuple[Literal["number", "integer", "boolean", "text"], ...]] = ("number", "integer", "boolean", "text")
 _PACKAGE_SEQUENCE_WHEN_DONE: Final[tuple[Literal["end", "hold"], ...]] = ("end", "hold")
@@ -245,8 +246,9 @@ class Element:
 class Operation:
     """One edit of a project (docs/specs/operations.md). Not a file: the web UI, the MCP server and Primum Studio send it, and core applies it. Which fields go with each op is checked by core."""
 
-    op: Literal["set_project", "set_variable", "create_file", "move_file", "delete_file"]
+    op: Literal["set_project", "create_variable", "set_variable", "delete_variable", "create_constant", "set_constant", "delete_constant", "create_file", "move_file", "delete_file"]
     variable: UUID | None = None
+    constant: UUID | None = None
     file: UUID | None = None
     id: UUID | None = None
     path: str | None = None
@@ -254,6 +256,8 @@ class Operation:
     description: str | None = None
     time_zone: str | None = None
     label: str | None = None
+    type: Literal["number", "integer", "boolean", "text"] | None = None
+    value: float | bool | str | None = None
     initial: float | bool | str | None = None
     min: float | None = None
     max: float | None = None
@@ -801,6 +805,7 @@ def parse_operation(data: JsonObject) -> Operation:
     return Operation(
         op=as_choice(data["op"], _OPERATION_OP),
         variable=as_uuid(data["variable"]) if "variable" in data else None,
+        constant=as_uuid(data["constant"]) if "constant" in data else None,
         file=as_uuid(data["file"]) if "file" in data else None,
         id=as_uuid(data["id"]) if "id" in data else None,
         path=as_str(data["path"]) if "path" in data else None,
@@ -808,6 +813,8 @@ def parse_operation(data: JsonObject) -> Operation:
         description=as_str(data["description"]) if "description" in data else None,
         time_zone=as_str(data["timeZone"]) if "timeZone" in data else None,
         label=as_str(data["label"]) if "label" in data else None,
+        type=as_choice(data["type"], _OPERATION_TYPE) if "type" in data else None,
+        value=as_scalar(data["value"]) if "value" in data else None,
         initial=as_scalar(data["initial"]) if "initial" in data else None,
         min=as_float(data["min"]) if "min" in data else None,
         max=as_float(data["max"]) if "max" in data else None,

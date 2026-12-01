@@ -1569,6 +1569,16 @@ control on the API there is · 5.4 the project on the board and the first edit o
     failed before. Also: the changes of a page are made one at a time, who uses a file
     is told only among the files shown, each folder's form says its folder, and a file
     or a folder about to change folder says that changes the names in sight.
+  - **a-2, first part, `core`, variables and constants: code done** (decision 0043).
+    `create_variable`, `delete_variable`, `create_constant`, `set_constant`,
+    `delete_constant`, and `set_variable` takes `name` and `type`. A new one names its
+    `.vars` file by id and brings its own id. A rename changes that one alone: who wrote
+    the old name is left with a problem the project lists. The board applies them as it
+    is: tested through its store. Second part: boards and elements of a `.hw` file.
+  - Noted in a-2, not done: a rename that rewrites every use; moving a variable to
+    another `.vars` file or place in its list; exports and imports of a `.vars` file;
+    `operations.py` holds the manifest, the listed things and what they share, and is
+    due a split when the hardware operations come.
   - Noted in b, not done: a folder changed is not one change (it needs an operation of
     `core`); an empty folder cannot be made; no drag and drop; no icons for the kinds
     (not drawn yet); deleting a folder does not list who uses its files; a file moved to
