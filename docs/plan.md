@@ -1459,6 +1459,27 @@ control on the API there is · 5.4 the project on the board and the first edit o
     written answered `project.unwritable` for a project that had been kept, and nobody
     was told the projects changed; the change is now made, logged, and has no date. Each
     with a test that failed before.
+  - **c, the web UI: code done** (decision 0040). A fourth tab, Projects: the projects the
+    board keeps, by name and with when each changed; a `.primum` file given from the
+    phone, which replaces a project the board already keeps only after the person says so
+    (the second request names the revision the board said); and a project opened: whether
+    it has problems, all of them listed with their file, its file to download, a form for
+    its name, description and time zone, and one per variable (label, initial value,
+    limits, step, setting, persistent), each saved with its own button as one operation
+    on the revision the device saw. A refusal of `core` is said under the form it came
+    from, with its issues; a stale change reads the project again. The list and an open
+    project are read again when the state's `projects` changes and when the connection is
+    back. The types of the formats are generated from `schemas/` in the web UI's build
+    (`tools/gen-formats.mjs`). The Board tab says when each package was stored and calls
+    its section "What the board runs"; a setting on the Control screen is called by its
+    `label` and moves by its `step`. Tried by hand on a laptop against a simulated
+    service, at the size of a phone; not tried on a phone or the Pi.
+  - Noted in c, not done: a project cannot be deployed from the board (a package is still
+    built on a computer), nor deleted; no file other than the manifest and the `.vars` is
+    shown (5.5); a variable without an `id` or a known `type` is not shown; a form whose
+    variable another device changes loses what was being typed; an upload shows no
+    progress; the file downloaded is named by the project's id, as the board names it,
+    not by its name.
   - Noted in b-2, not done: the package reader does not check `label` beyond its schema;
     a package or project stored before the time is known never gets a date; the trace
     WebSocket of a device forgotten from outside is closed within a beat, having been sent

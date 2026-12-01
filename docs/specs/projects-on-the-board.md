@@ -94,3 +94,13 @@ projects: a second device learns from it that it must read them again.
 
 A time zone the board does not know is taken by `set_project` and comes back as a problem
 of the project (`project.time_zone_unknown`): the project is then not `valid`.
+
+## In the web UI
+
+The Projects tab (decision 0040) lists the projects, takes a `.primum` file and opens a
+project. It reads the list, and the project that is open, when it connects and whenever
+the state's `projects` changes. A file of a project the board keeps is sent first without
+`replace`; on `project.exists` the person is asked, and the second request names the
+revision the board said. A form sends one operation with only what it changes, on the
+revision it saw; on `project.revision_stale` it reads the project again and says the
+change was not made. A file over 8 MiB is not sent.

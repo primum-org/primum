@@ -7,6 +7,8 @@ import { mustPair, refreshPairing, session } from "@/session";
 import ActivityView from "@/views/ActivityView.vue";
 import ControlView from "@/views/ControlView.vue";
 import PairView from "@/views/PairView.vue";
+import ProjectsView from "@/views/ProjectsView.vue";
+import ProjectView from "@/views/ProjectView.vue";
 import SettingsView from "@/views/SettingsView.vue";
 
 export function createAppRouter(): Router {
@@ -15,6 +17,8 @@ export function createAppRouter(): Router {
     routes: [
       { path: "/", name: "control", component: ControlView },
       { path: "/activity", name: "activity", component: ActivityView },
+      { path: "/projects", name: "projects", component: ProjectsView },
+      { path: "/projects/:id", name: "project", component: ProjectView, props: true },
       { path: "/settings", name: "settings", component: SettingsView },
       { path: "/pair", name: "pair", component: PairView },
     ],

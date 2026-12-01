@@ -8,7 +8,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "gen": "openapi-typescript openapi.json --output src/generated/api.ts",
+    "gen": "openapi-typescript openapi.json --output src/generated/api.ts && node tools/gen-formats.mjs",
     "dev": "pnpm gen && vite",
     "build": "pnpm gen && vite build",
     "typecheck": "pnpm gen && vue-tsc --noEmit",

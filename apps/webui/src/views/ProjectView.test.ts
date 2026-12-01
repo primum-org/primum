@@ -1,0 +1,240 @@
+import { enableAutoUnmount, flushPromises, mount, RouterLinkStub, type DOMWrapper } from "@vue/test-utils";
+import { afterEach, expect, test, vi } from "vitest";
+
+import { mustPair, session } from "@/session";
+import { board, json, state } from "@/testing/board";
+import { BRIGHTNESS, brightness, greeting, issue, manifest, project, PROJECT_ID } from "@/testing/project";
+import ProjectView from "@/views/ProjectView.vue";
+
+// A board whose answers to the requests the test gives, in order; then the project.
+function boardWith(...answers: Response[]) {
+  return board(state(), () => answers.shift() ?? json(project()));
+}
+
+const show = () =>
+  mount(ProjectView, { props: { id: PROJECT_ID }, global: { stubs: { RouterLink: RouterLinkStub } } });
+type View = ReturnType<typeof show>;
+
+const OPERATIONS = `/api/projects/${PROJECT_ID}/operations`;
+const fold = (view: View, name: string): DOMWrapper<Element> => {
+  const found = view.findAll(".fold").find((each) => each.get("summary").text().startsWith(name));
+  if (found === undefined) throw new Error(`no variable ${name}`);
+  return found;
+};
+// The fields of a variable's form, in the order they are shown.
+const LABEL = 0;
+const INITIAL = 1;
+const MIN = 2;
+const MAX = 3;
+const field = (form: DOMWrapper<Element>, index: number) => {
+  const found = form.findAll("input")[index];
+  if (found === undefined) throw new Error(`no field ${index}`);
+  return found;
+};
+const save = async (form: DOMWrapper<Element>): Promise<void> => {
+  await form.get("form").trigger("submit");
+  await flushPromises();
+};
+
+enableAutoUnmount(afterEach);
+afterEach(() => vi.unstubAllGlobals());
+
+test("a project: its name, that it has no problems, where to download it, and its variables", async () => {
+  const asked = boardWith(json(project()));
+  const view = show();
+  await flushPromises();
+
+  expect(asked).toEqual([{ method: "GET", path: `/api/projects/${PROJECT_ID}`, body: undefined }]);
+  expect(view.get(".title").text()).toBe("Shop window");
+  expect(view.text()).toContain("It has no problems.");
+  const download = view.get("a[download]");
+  expect(download.attributes("href")).toContain(`/api/projects/${PROJECT_ID}/archive`);
+  expect(view.findAll(".fold summary").map((each) => each.text())).toEqual(["brightnessWhole number", "greetingText"]);
+});
+
+test("a project with problems says how many keep it from running, and lists them all with their file", async () => {
+  const problems = [issue(), issue({ severity: "warning", code: "project.time_zone_unknown", params: { timeZone: "Mars/Olympus" }, path: "project.json", pointer: "/timeZone" })];
+  boardWith(json(project({ valid: false, problems })));
+  const view = show();
+  await flushPromises();
+
+  expect(view.get(".notice-warning").text()).toContain("(1)");
+  const all = view.findAll("section").at(-1);
+  expect(all?.findAll(".issue").map((each) => each.classes())).toEqual([["issue", "issue-error"], ["issue", "issue-warning"]]);
+  expect(all?.text()).toContain("Error: The limits of brightness are the wrong way round");
+  expect(all?.text()).toContain("Warning: Mars/Olympus is not a time zone.");
+  expect(all?.text()).toContain("shop.vars");
+  // The variable's own problem is said with it too.
+  expect(fold(view, "brightness").get("summary").text()).toContain("Problems: 1");
+  expect(fold(view, "greeting").find(".issue").exists()).toBe(false);
+});
+
+test("saving the project's own data sends one operation, on the revision this device saw", async () => {
+  const after = project({ revision: "sha256:two", name: "Shop" }, undefined, manifest({ name: "Shop" }));
+  const asked = boardWith(json(project()), json(after));
+  const view = show();
+  await flushPromises();
+  const form = view.get("form");
+
+  expect(form.get("button[type=submit]").attributes("disabled")).toBeDefined();
+  await form.get("input").setValue("Shop");
+  await form.get("textarea").setValue("");
+  await form.trigger("submit");
+  await flushPromises();
+
+  expect(asked[1]).toEqual({
+    method: "POST",
+    path: OPERATIONS,
+    body: { revision: "sha256:one", operation: { op: "set_project", name: "Shop", clear: ["description"] } },
+  });
+  expect(view.get(".title").text()).toBe("Shop");
+});
+
+test("a variable saved says so, and the next change is made on the new revision", async () => {
+  const second = project({ revision: "sha256:two" }, [brightness({ max: 255 }), greeting()]);
+  const asked = boardWith(json(project()), json(second), json(project({ revision: "sha256:three" })));
+  const view = show();
+  await flushPromises();
+  const form = fold(view, "brightness");
+
+  await field(form, MAX).setValue("255");
+  await save(form);
+
+  expect(asked[1]?.body).toEqual({ revision: "sha256:one", operation: { op: "set_variable", variable: BRIGHTNESS, max: 255 } });
+  expect(form.get("[role=status]").text()).toBe("Saved in the project.");
+
+  await field(form, LABEL).setValue("Brightness");
+  expect(form.find("[role=status]").exists()).toBe(false);
+  await save(form);
+
+  expect(asked[2]?.body).toMatchObject({ revision: "sha256:two", operation: { label: "Brightness" } });
+});
+
+test("a change the project refuses says why under its form, and what was typed stays", async () => {
+  const refusal = json({ code: "project.operation_refused", params: {}, issues: [issue()] }, 422);
+  const asked = boardWith(json(project()), refusal);
+  const view = show();
+  await flushPromises();
+  const form = fold(view, "brightness");
+
+  await field(form, MIN).setValue("90");
+  await field(form, MAX).setValue("10");
+  await save(form);
+
+  expect(form.get("[role=alert]").text()).toContain("The change was not made");
+  expect(form.get(".issue").text()).toContain("the minimum (90) is above the maximum (10)");
+  expect(field(form, MIN).element.value).toBe("90");
+  expect(asked).toHaveLength(2);
+  expect(fold(view, "greeting").find(".issue").exists()).toBe(false);
+});
+
+test("a change on a project another device changed is not made: the project is read again", async () => {
+  const stale = json({ code: "project.revision_stale", params: { revision: "sha256:other" } }, 409);
+  const theirs = project({ revision: "sha256:other" }, [brightness({ min: 10 }), greeting()]);
+  const asked = boardWith(json(project()), stale, json(theirs));
+  const view = show();
+  await flushPromises();
+  const form = fold(view, "brightness");
+
+  await field(form, MAX).setValue("50");
+  await save(form);
+
+  expect(asked[2]).toMatchObject({ method: "GET", path: `/api/projects/${PROJECT_ID}` });
+  expect(form.get("[role=alert]").text()).toContain("The project changed on the board after you opened it.");
+  // What the other device left is what is shown: nothing typed here goes over it unseen.
+  expect(field(form, MIN).element.value).toBe("10");
+  expect(field(form, MAX).element.value).toBe("100");
+});
+
+test("a change to one variable leaves what is being typed in another alone", async () => {
+  const after = project({ revision: "sha256:two" }, [brightness({ max: 255 }), greeting()]);
+  boardWith(json(project()), json(after));
+  const view = show();
+  await flushPromises();
+
+  await field(fold(view, "greeting"), INITIAL).setValue("Good evening");
+  await field(fold(view, "brightness"), MAX).setValue("255");
+  await save(fold(view, "brightness"));
+
+  expect(field(fold(view, "greeting"), INITIAL).element.value).toBe("Good evening");
+});
+
+test("the project is read again when the board says its projects changed", async () => {
+  const asked = boardWith(json(project()), json(project({ revision: "sha256:two", name: "Renamed" })));
+  const view = show();
+  await flushPromises();
+
+  session.state = state({ projects: 1 });
+  await flushPromises();
+
+  expect(asked).toHaveLength(2);
+  expect(view.get(".title").text()).toBe("Renamed");
+});
+
+test("a number whose field is emptied has no value to start with, and cannot be saved", async () => {
+  boardWith(json(project()));
+  const view = show();
+  await flushPromises();
+  const form = fold(view, "brightness");
+
+  await field(form, INITIAL).setValue("");
+
+  expect(form.text()).toContain("It needs a value to start with.");
+  expect(form.get("button[type=submit]").attributes("disabled")).toBeDefined();
+});
+
+test("a yes or no starts with a switch, and a text has no limits", async () => {
+  const asked = boardWith(json(project({}, [{ id: "b1", name: "open", type: "boolean", initial: false }, greeting()])));
+  const view = show();
+  await flushPromises();
+  const form = fold(view, "open");
+
+  expect(fold(view, "greeting").findAll("input")).toHaveLength(2);
+  await form.get(".switch").trigger("click");
+  await save(form);
+
+  expect(asked[1]?.body).toMatchObject({ operation: { op: "set_variable", variable: "b1", initial: true } });
+});
+
+test("a manifest that cannot be read is not changed from here, and says so", async () => {
+  boardWith(json(project({ valid: false, name: null }, [], "{ not json")));
+  const view = show();
+  await flushPromises();
+
+  expect(view.get(".title").text()).toBe("A project with no name");
+  expect(view.text()).toContain("project.json, cannot be read");
+  expect(view.text()).toContain("This project has no variables.");
+});
+
+test("a project the board does not keep says so", async () => {
+  boardWith(json({ code: "project.unknown", params: { id: PROJECT_ID } }, 404));
+  const view = show();
+  await flushPromises();
+
+  expect(view.get("[role=alert]").text()).toContain("The board does not keep that project.");
+  expect(view.find(".title").exists()).toBe(false);
+});
+
+test("an order the board no longer takes from this device sends it to pair again", async () => {
+  boardWith(json(project()), json({ code: "pairing.required", params: {} }, 401), json({ required: true, device: null }));
+  const view = show();
+  await flushPromises();
+  const form = fold(view, "brightness");
+
+  await field(form, MAX).setValue("50");
+  await save(form);
+
+  expect(mustPair()).toBe(true);
+});
+
+test("offline nothing can be saved", async () => {
+  boardWith(json(project()));
+  const view = show();
+  await flushPromises();
+  await field(fold(view, "brightness"), MAX).setValue("50");
+
+  session.online = false;
+  await flushPromises();
+
+  expect(fold(view, "brightness").get("button[type=submit]").attributes("disabled")).toBeDefined();
+});

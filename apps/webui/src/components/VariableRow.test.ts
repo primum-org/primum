@@ -145,3 +145,25 @@ test("a variable kept across restarts says so", () => {
   expect(row(variable({ persistent: true })).view.text()).toContain("Kept");
   expect(row(variable({ persistent: false })).view.text()).not.toContain("Kept");
 });
+
+test("a variable is called by its label when the project gives it one", () => {
+  const { view } = row(variable({ label: "Window brightness" }));
+
+  expect(view.get(".row-name").text()).toBe("Window brightness");
+  expect(view.get(".level-slider").attributes("aria-label")).toBe("Value of Window brightness");
+});
+
+test("a number moves by the step the project gives it", () => {
+  const { view } = row(variable({ step: 5 }));
+
+  expect(view.get(".level-slider").attributes("step")).toBe("5");
+});
+
+test("a step makes a slider of a whole number with too many values for one, and a field of a fine one", () => {
+  const wide = row(variable({ max: 1000, step: 50 })).view;
+  const fine = row(variable({ type: "number", value: 0, min: 0, max: 1, step: 0.001 })).view;
+
+  expect(wide.find(".level-slider").exists()).toBe(true);
+  expect(fine.find(".level-slider").exists()).toBe(false);
+  expect(fine.get("input").attributes("step")).toBe("0.001");
+});

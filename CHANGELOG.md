@@ -163,22 +163,29 @@ All notable changes to this project are documented here. The format follows
 - Editing a project, in `primum-core`: an operation (a small JSON document) changes the
   project's name, description or time zone, or a variable's initial value, limits and whether
   it is kept or shown as a setting. An edit that would break the file it changes is refused
-  with the same messages as `primum validate`. No screen uses it yet.
+  with the same messages as `primum validate`.
 - A variable can have a `label`, the name the phone shows for it, and a `step`, how much it
-  changes at a time. The phone does not use them yet.
+  changes at a time.
 - The `.primum` file: `primum-core` writes a whole project as one file, the same bytes every
   time, and reads one back, refusing files that are too large or carry unsafe paths.
 - A board keeps projects: its API takes a project as a `.primum` file (or a zip of its
   folder), lists them, gives one back with its problems, and edits it with operations. Of
   two devices that change the same project, the second is told to read it again instead of
-  undoing the first. Storing or editing a project changes nothing that is running. No
-  screen uses it yet.
+  undoing the first. Storing or editing a project changes nothing that is running.
 - The phone is told the `label` and the `step` of a variable, which package runs, when a
   package was stored and a project last changed (if the board knew the time), and that
-  the projects changed. A device that is forgotten is disconnected at once. No screen
-  uses the new data yet.
+  the projects changed. A device that is forgotten is disconnected at once.
 - A request larger than 64 KiB is refused (`request.too_large`), except a package or a
   project being given to the board.
+- A *Projects* tab in the web interface: the projects the board keeps, a `.primum` file
+  given to the board or downloaded from it, and a project opened to see its problems and
+  to change its name, description and time zone and, for each variable, its label,
+  initial value, limits, step and whether it is a setting and is kept across restarts.
+  A change the project refuses says why next to it. Changing a project does not change
+  what the board runs.
+- On the *Control* screen a setting is called by its label and moves by its step; the
+  *Board* tab says when each package was stored, and its section is now called "What the
+  board runs".
 
 ### Changed
 

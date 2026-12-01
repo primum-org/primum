@@ -330,3 +330,13 @@ test("a confirmation called off gives the focus back to the button that opened i
 
   expect(document.activeElement).toBe(opener.element);
 });
+
+test("a package says when it was stored, if the board knew the time then", async () => {
+  const dated = { ...SHOP, storedAt: "2026-12-01T14:45:00+00:00" };
+  boardWith(json(kept({ active: dated, running: dated })));
+  const view = mount(PackagesPanel);
+  await flushPromises();
+
+  expect(view.get(".package-active").text()).toMatch(/Stored .*2026/);
+  expect(view.get(".package-staged").text()).not.toContain("Stored");
+});

@@ -12,6 +12,7 @@ import ProblemNotice from "@/components/ProblemNotice.vue";
 import { t } from "@/i18n";
 import { problemOfOrder, type Problem } from "@/problem";
 import { forgotten, refreshPackages, session, showPackages } from "@/session";
+import { when } from "@/when";
 
 type Change = "activate" | "rollback";
 
@@ -127,6 +128,9 @@ async function make(change: Change): Promise<void> {
           <template v-if="packages.active">
             <p>{{ projectOf(packages.active) }}</p>
             <p class="secondary">{{ shortHash(packages.active) }}</p>
+            <p v-if="packages.active.storedAt" class="secondary">
+              {{ t("packages.stored", { when: when(packages.active.storedAt) }) }}
+            </p>
           </template>
           <p v-else>{{ t("packages.none") }}</p>
         </div>
@@ -143,6 +147,9 @@ async function make(change: Change): Promise<void> {
           <template v-if="packages.staged">
             <p>{{ projectOf(packages.staged) }}</p>
             <p class="secondary">{{ shortHash(packages.staged) }}</p>
+            <p v-if="packages.staged.storedAt" class="secondary">
+              {{ t("packages.stored", { when: when(packages.staged.storedAt) }) }}
+            </p>
           </template>
           <p v-else>{{ t("packages.none") }}</p>
         </div>
@@ -180,6 +187,9 @@ async function make(change: Change): Promise<void> {
           <template v-if="packages.previous">
             <p>{{ projectOf(packages.previous) }}</p>
             <p class="secondary">{{ shortHash(packages.previous) }}</p>
+            <p v-if="packages.previous.storedAt" class="secondary">
+              {{ t("packages.stored", { when: when(packages.previous.storedAt) }) }}
+            </p>
           </template>
           <p v-else>{{ t("packages.none") }}</p>
         </div>

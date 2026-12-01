@@ -58,3 +58,25 @@ test("no answer at all is not an error of the board", async () => {
 
   expect(await api.pairing().catch((error: unknown) => error)).toBeInstanceOf(OfflineError);
 });
+
+test("a refusal of a project comes with the issues that say why", async () => {
+  const issue = { code: "archive.unreadable", params: {}, severity: "error", path: null, pointer: null, fileId: null };
+  vi.stubGlobal("fetch", async () => answer(422, { code: "project.archive_refused", params: {}, issues: [issue] }));
+
+  const refused = await api.storeProject(new Blob(["x"])).catch((error: unknown) => error);
+
+  expect(refused).toMatchObject({ code: "project.archive_refused", issues: [issue] });
+});
+
+test("a project file is sent as it is, and names the revision it replaces", async () => {
+  const fetched = vi.fn(async () => answer(200, {}));
+  vi.stubGlobal("fetch", fetched);
+  const file = new Blob(["zip"]);
+
+  await api.storeProject(file, "sha256:kept");
+
+  const [url, init] = fetched.mock.calls[0] as unknown as [URL, RequestInit];
+  expect(url.pathname + url.search).toBe("/api/projects?replace=sha256%3Akept");
+  expect(init).toMatchObject({ method: "PUT", body: file });
+  expect(init.headers).toBeUndefined();
+});

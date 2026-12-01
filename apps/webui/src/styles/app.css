@@ -163,6 +163,74 @@ main {
 .field-code { font-family: var(--font-family-mono); width: calc(var(--space-7) * 4); }
 .form .button { margin-top: var(--space-2); }
 
+/* A form as wide as the screen: each field under its label, the label in small. */
+.form-wide { align-items: stretch; gap: var(--space-3); padding: var(--space-3) 0; }
+.form-wide > .button { align-self: flex-start; }
+.form-field { display: flex; flex-direction: column; gap: var(--space-1); }
+.form-field > span { color: var(--color-text-secondary); font-size: var(--font-size-sm); }
+.field-long { min-height: calc(var(--size-control-touch) * 2); padding: var(--space-2) var(--space-3); resize: vertical; }
+.toggle-field { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.toggle-field > span { flex: 1 1 0; min-width: calc(var(--space-7) * 4); }
+
+/* The name of what a screen is about: the one thing set large on it. */
+.title {
+  font-family: var(--font-family-display);
+  font-size: var(--font-size-xl);
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  text-transform: none;
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+/* A state said with its icon and its words on one line. */
+.stated { display: flex; align-items: center; gap: var(--space-2); }
+.stated > .icon { color: var(--color-semantic-success); }
+/* A link to another screen: mono and underlined, as the brandbook's tertiary button. */
+.link {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--size-touch-target);
+  color: var(--color-text-primary);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+/* A row that is all one link: the whole of it is pressed. */
+.row-link {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--size-touch-target);
+  color: inherit;
+  text-decoration: none;
+}
+.row-link .row-name { display: flex; flex-direction: column; }
+
+/* What opens when pressed: a variable and its form. */
+.folds { border-top: var(--size-rule-md) solid var(--rule); }
+.fold { border-bottom: var(--size-rule-md) solid var(--rule); }
+.fold > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-height: var(--size-row-touch);
+  cursor: pointer;
+}
+.fold-problems { flex-basis: 100%; padding-bottom: var(--space-2); }
+
+/* The problems of a project: each with its icon and the word that says how bad it is. */
+.issues { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--space-3); }
+.issue { display: flex; align-items: flex-start; gap: var(--space-2); }
+.issue > .icon { color: var(--state); }
+.issue-error { --state: var(--color-semantic-danger); }
+.issue-warning { --state: var(--color-semantic-warning); }
+.issue-place { font-family: var(--font-family-mono); }
+
 /* What is not as it should be, above the content of every screen. */
 .alerts { display: flex; flex-direction: column; gap: var(--space-3); }
 .alerts:empty { display: none; }
@@ -387,10 +455,13 @@ main {
 }
 .tab {
   flex: 1;
+  min-width: 0;
   display: flex;
+  /* Four screens do not fit a phone with icon and word side by side: the word goes under. */
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: var(--space-2);
+  gap: var(--space-1);
   border-top: var(--size-rule-strong) solid transparent;
   color: var(--color-text-secondary);
   font-family: var(--font-family-mono);
@@ -428,6 +499,8 @@ main {
     white-space: nowrap;
   }
   :root { --tabs-height: var(--size-control-touch); }
+  /* Sideways there is width and no height: icon and word side by side again. */
+  .tab { flex-direction: row; gap: var(--space-2); }
 }
 
 @media (prefers-reduced-motion: reduce) {

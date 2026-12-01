@@ -1,0 +1,204 @@
+// What the screens show of a project the board keeps, read from its files. A project is
+// kept with its problems (docs/specs/projects-on-the-board.md), so a file may be anything:
+// each field is taken only if it is what its format says, and what is not is left out for
+// the project's problems to say. Nothing here changes a file: that is an operation's.
+
+import type { IssueBody, ProjectBody } from "@/api/types";
+import type { Operation, Variable } from "@/generated/formats";
+
+export const MANIFEST_PATH = "project.json";
+const VARIABLES_SUFFIX = ".vars";
+const TYPES: readonly Variable["type"][] = ["number", "integer", "boolean", "text"];
+
+export type Value = Variable["initial"];
+export type Clearable = NonNullable<Operation["clear"]>[number];
+
+/** What the manifest says, as a form shows it: a field it does not have is empty. */
+export interface ManifestRead {
+  readonly name: string;
+  readonly description: string;
+  readonly timeZone: string;
+}
+
+/** A variable of a `.vars` file and where it is: its file, and its place in it, which is
+ * where the project's problems point. */
+export interface VariableRead {
+  readonly path: string;
+  readonly pointer: string;
+  readonly id: string;
+  readonly name: string;
+  readonly type: Variable["type"];
+  // null for one that is not a value of its type: the form starts empty.
+  readonly initial: Value | null;
+  readonly label: string | null;
+  readonly min: number | null;
+  readonly max: number | null;
+  readonly step: number | null;
+  readonly persistent: boolean;
+  readonly setting: boolean;
+}
+
+type Json = Readonly<Record<string, unknown>>;
+
+const isObject = (value: unknown): value is Json =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+const text = (value: unknown): string | null => (typeof value === "string" ? value : null);
+const number = (value: unknown): number | null =>
+  typeof value === "number" && Number.isFinite(value) ? value : null;
+
+// The JSON object a file holds; null for a file that is missing, is no text or no object.
+function objectAt(project: ProjectBody, path: string): Json | null {
+  const content = project.files.find((file) => file.path === path)?.text;
+  if (typeof content !== "string") return null;
+  try {
+    const parsed: unknown = JSON.parse(content);
+    return isObject(parsed) ? parsed : null;
+  } catch (failure) {
+    // Not JSON: one of the project's problems says so, with its place.
+    if (failure instanceof SyntaxError) return null;
+    throw failure;
+  }
+}
+
+/** The manifest of a project; null when it cannot be read, and so cannot be changed. */
+export function manifestOf(project: ProjectBody): ManifestRead | null {
+  const manifest = objectAt(project, MANIFEST_PATH);
+  if (manifest === null) return null;
+  return {
+    name: text(manifest.name) ?? "",
+    description: text(manifest.description) ?? "",
+    timeZone: text(manifest.timeZone) ?? "",
+  };
+}
+
+const isType = (value: unknown): value is Variable["type"] => TYPES.some((type) => type === value);
+
+function valueOf(type: Variable["type"], value: unknown): Value | null {
+  if (type === "boolean") return typeof value === "boolean" ? value : null;
+  if (type === "text") return text(value);
+  return number(value);
+}
+
+// A variable an operation can name and a form can show: it has an id and a type. One
+// without is left for the problems to say.
+function variableAt(path: string, index: number, entry: unknown): VariableRead | null {
+  if (!isObject(entry) || typeof entry.id !== "string" || !isType(entry.type)) return null;
+  return {
+    path,
+    pointer: `/variables/${index}`,
+    id: entry.id,
+    name: text(entry.name) ?? "",
+    type: entry.type,
+    initial: valueOf(entry.type, entry.initial),
+    label: text(entry.label),
+    min: number(entry.min),
+    max: number(entry.max),
+    step: number(entry.step),
+    persistent: entry.persistent === true,
+    setting: entry.setting === true,
+  };
+}
+
+/** The variables of a project, by file and in the order of each. */
+export function variablesOf(project: ProjectBody): VariableRead[] {
+  return project.files
+    .filter((file) => file.path.endsWith(VARIABLES_SUFFIX))
+    .flatMap((file) => {
+      const listed = objectAt(project, file.path)?.variables;
+      if (!Array.isArray(listed)) return [];
+      return listed.flatMap((entry: unknown, index) => variableAt(file.path, index, entry) ?? []);
+    });
+}
+
+/** The issues that are of one place of a file: the place itself, or anything inside it. */
+export function issuesAt(issues: readonly IssueBody[], path: string, pointer = ""): IssueBody[] {
+  return issues.filter(
+    (issue) =>
+      issue.path === path &&
+      issue.pointer !== null &&
+      (issue.pointer === pointer || issue.pointer.startsWith(`${pointer}/`)),
+  );
+}
+
+/** How many of a project's problems are errors: what keeps a package from being built. */
+export const errorsOf = (project: ProjectBody): number =>
+  project.problems.filter((issue) => issue.severity === "error").length;
+
+// --- From what a form holds to the operation that makes it so ---------------------------
+
+type Draft<T> = { -readonly [K in keyof T]: T[K] };
+// A field for numbers gives a number, or "" when it is empty.
+export type NumberField = number | "";
+
+export interface VariableDraft {
+  label: string;
+  initial: Value | "";
+  min: NumberField;
+  max: NumberField;
+  step: NumberField;
+  persistent: boolean;
+  setting: boolean;
+}
+
+export const isNumeric = (variable: VariableRead): boolean =>
+  variable.type === "number" || variable.type === "integer";
+
+const fallback = (variable: VariableRead): Value | "" => (variable.type === "boolean" ? false : "");
+
+export const draftOfVariable = (variable: VariableRead): VariableDraft => ({
+  label: variable.label ?? "",
+  initial: variable.initial ?? fallback(variable),
+  min: variable.min ?? "",
+  max: variable.max ?? "",
+  step: variable.step ?? "",
+  persistent: variable.persistent,
+  setting: variable.setting,
+});
+
+/** Whether a form holds an initial value of the variable's type: a number has none while
+ * its field is empty, and there is no operation to send. */
+export const hasInitial = (variable: VariableRead, draft: VariableDraft): boolean =>
+  !isNumeric(variable) || typeof draft.initial === "number";
+
+/** The operation that leaves a variable as its form says, with only what differs from what
+ * the project has; null when nothing does. An optional field left empty is taken away. */
+export function variableOperation(variable: VariableRead, draft: VariableDraft): Operation | null {
+  const change: Draft<Operation> = { op: "set_variable", variable: variable.id };
+  const clear: Clearable[] = [];
+  if (draft.label === "") {
+    if (variable.label !== null) clear.push("label");
+  } else if (draft.label !== variable.label) change.label = draft.label;
+  if (draft.initial !== variable.initial && hasInitial(variable, draft)) change.initial = draft.initial;
+  if (isNumeric(variable)) {
+    for (const field of ["min", "max", "step"] as const) {
+      const wanted = draft[field];
+      if (typeof wanted !== "number") {
+        if (variable[field] !== null) clear.push(field);
+      } else if (wanted !== variable[field]) change[field] = wanted;
+    }
+  }
+  if (draft.persistent !== variable.persistent) change.persistent = draft.persistent;
+  if (draft.setting !== variable.setting) change.setting = draft.setting;
+  return finished(change, clear);
+}
+
+/** The operation that leaves the manifest as its form says; null when nothing differs. */
+export function manifestOperation(manifest: ManifestRead, draft: ManifestRead): Operation | null {
+  const change: Draft<Operation> = { op: "set_project" };
+  const clear: Clearable[] = [];
+  if (draft.name !== manifest.name) change.name = draft.name;
+  for (const field of ["description", "timeZone"] as const) {
+    if (draft[field] === manifest[field]) continue;
+    if (draft[field] === "") clear.push(field);
+    else change[field] = draft[field];
+  }
+  return finished(change, clear);
+}
+
+// Whatever names what it changes (`op`, `variable`) is not a change.
+const NAMING = new Set(["op", "variable"]);
+
+function finished(change: Draft<Operation>, clear: Clearable[]): Operation | null {
+  if (clear.length > 0) change.clear = clear;
+  return Object.keys(change).some((field) => !NAMING.has(field)) ? change : null;
+}
