@@ -51,6 +51,7 @@ A decision is never edited to say something else: write a new one that supersede
 | [0041](0041-files-are-created-moved-and-deleted-by-operations-that-name-them-by-id.md) | `create_file`, `move_file` and `delete_file`: files named by id, no operations on folders, the asker makes the new id, paths under the rules of the `.primum` file, and deleting never refused for what uses the file | Accepted |
 | [0042](0042-the-explorer-shows-the-files-as-a-tree-and-changes-a-folder-file-by-file.md) | The file explorer of the web UI: a section of the project's page, a row a file with its form to rename, move and delete; the browser makes the id of a new file; a whole folder is changed file by file and may stop part of the way | Accepted |
 | [0043](0043-variables-and-constants-are-created-renamed-retyped-and-deleted-one-at-a-time.md) | `create_`, `set_` and `delete_` for variables and constants; a rename or a change of type changes that one alone and may leave the project with problems; a new one must have none of its own | Accepted |
+| [0044](0044-an-operation-on-an-element-judges-its-shape-not-its-wiring.md) | `create_`, `set_` and `delete_` for boards and elements; an operation judges an element's shape, and its pin, board and driver options are the project's to say; a type changes with what it needs; `config` is replaced whole | Accepted |
 
 ## Template
 

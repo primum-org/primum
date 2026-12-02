@@ -864,7 +864,7 @@ SCHEMAS: Final[Mapping[str, Mapping[str, object]]] = {
   "required": ["op"],
   "properties": {
     "op": {
-      "description": "set_project changes the manifest; create_variable and create_constant add one to a .vars file, named by its id; set_variable, set_constant, delete_variable and delete_constant change one or take it away, named by its id; create_file adds a file to the project, move_file gives one another path and delete_file takes one away, each named by its id.",
+      "description": "set_project changes the manifest; create_variable and create_constant add one to a .vars file, named by its id; set_variable, set_constant, delete_variable and delete_constant change one or take it away, named by its id; create_board and create_element add one to a .hw file, and set_board, set_element, delete_board and delete_element change one or take it away, the same way; create_file adds a file to the project, move_file gives one another path and delete_file takes one away, each named by its id.",
       "enum": [
         "set_project",
         "create_variable",
@@ -873,6 +873,12 @@ SCHEMAS: Final[Mapping[str, Mapping[str, object]]] = {
         "create_constant",
         "set_constant",
         "delete_constant",
+        "create_board",
+        "set_board",
+        "delete_board",
+        "create_element",
+        "set_element",
+        "delete_element",
         "create_file",
         "move_file",
         "delete_file"
@@ -880,6 +886,11 @@ SCHEMAS: Final[Mapping[str, Mapping[str, object]]] = {
     },
     "variable": { "$ref": "common.schema.json#/$defs/reference" },
     "constant": { "$ref": "common.schema.json#/$defs/reference" },
+    "board": {
+      "description": "The board set_board and delete_board name, or the one an element is wired to.",
+      "$ref": "common.schema.json#/$defs/reference"
+    },
+    "element": { "$ref": "common.schema.json#/$defs/reference" },
     "file": { "$ref": "common.schema.json#/$defs/reference" },
     "id": {
       "description": "The id of what the operation creates: whoever asks makes it, core makes none.",
@@ -894,7 +905,29 @@ SCHEMAS: Final[Mapping[str, Mapping[str, object]]] = {
     "description": { "$ref": "common.schema.json#/$defs/description" },
     "timeZone": { "$ref": "common.schema.json#/$defs/timeZone" },
     "label": { "$ref": "common.schema.json#/$defs/name" },
-    "type": { "$ref": "common.schema.json#/$defs/valueType" },
+    "type": {
+      "description": "The type of a variable or a constant, or of an element: which of the two it must be is checked by core.",
+      "enum": [
+        "number",
+        "integer",
+        "boolean",
+        "text",
+        "digital_output",
+        "digital_input",
+        "pwm_output",
+        "i2c_device"
+      ]
+    },
+    "model": { "type": "string", "minLength": 1 },
+    "pin": { "type": "integer" },
+    "activeLow": { "type": "boolean" },
+    "bus": { "type": "string" },
+    "address": { "type": "integer" },
+    "config": {
+      "description": "The options of an element's driver, by name: given whole, it replaces the ones the element had.",
+      "type": "array",
+      "items": { "$ref": "common.schema.json#/$defs/namedValue" }
+    },
     "value": { "$ref": "common.schema.json#/$defs/value" },
     "initial": { "$ref": "common.schema.json#/$defs/value" },
     "min": { "type": "number" },
@@ -911,7 +944,19 @@ SCHEMAS: Final[Mapping[str, Mapping[str, object]]] = {
   },
   "$defs": {
     "clearable": {
-      "enum": ["description", "timeZone", "label", "min", "max", "step"]
+      "enum": [
+        "description",
+        "timeZone",
+        "label",
+        "min",
+        "max",
+        "step",
+        "pin",
+        "activeLow",
+        "bus",
+        "address",
+        "config"
+      ]
     }
   }
 }

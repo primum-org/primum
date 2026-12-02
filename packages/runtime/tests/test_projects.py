@@ -325,6 +325,27 @@ def test_operations_on_variables_and_constants_change_what_a_vars_file_lists(
     )
 
 
+def test_operations_on_boards_and_elements_change_what_a_hardware_file_lists(
+    kept: Projects, tmp_path: Path
+) -> None:
+    stored = kept.store(_primum(_files()))
+    relay = {"name": "Relay", "board": make_id(3), "type": "digital_output", "pin": 27}
+    create = {"op": "create_element", "file": make_id(2), "id": make_id(70), **relay}
+
+    created = kept.apply(SHOP, stored.kept.revision, create)
+    moved = kept.apply(
+        SHOP, created.kept.revision, {"op": "set_element", "element": make_id(70), "pin": 22}
+    )
+    back = kept.apply(SHOP, moved.kept.revision, {"op": "delete_element", "element": make_id(70)})
+
+    assert created.valid
+    assert b'"pin": 22' in moved.files[PurePosixPath("hardware.hw")]
+    assert open_projects(tmp_path).get(SHOP) == back
+    assert json.loads(back.files[PurePosixPath("hardware.hw")]) == json.loads(
+        stored.files[PurePosixPath("hardware.hw")]
+    )
+
+
 def test_a_file_operation_core_refuses_changes_nothing_and_says_why(kept: Projects) -> None:
     stored = kept.store(_primum(_files()))
     create = {"op": "create_file", "id": make_id(70), "path": "../close.sec", "name": "Close"}

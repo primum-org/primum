@@ -17,12 +17,18 @@ from primum_core.json_values import JsonObject, is_object
 from primum_core.pointers import Step
 from primum_core.schema_validation import validate_definition
 from primum_core.values import EXPECTED, check_value
-from primum_core.variants import VariableValues, check_variable_values
+from primum_core.variants import (
+    ELEMENT_CASES,
+    VariableValues,
+    check_element_case,
+    check_variable_values,
+)
 from primum_core.workspace import MANIFEST
 
 type IssuesOf = Callable[[JsonObject], frozenset[Issue]]
 
 VARIABLES_SCHEMA = "variables.schema.json"
+HARDWARE_SCHEMA = "hardware.schema.json"
 
 
 def manifest_issues(document: JsonObject) -> frozenset[Issue]:
@@ -105,3 +111,47 @@ def _number(value: object) -> float | None:
     if isinstance(value, bool) or not isinstance(value, int | float):
         return None
     return float(value)
+
+
+def board_issues(path: PurePosixPath, steps: tuple[Step, ...]) -> IssuesOf:
+    """The problems of the board at ``steps``, on its own: what its schema says. Whether
+    there is a profile for its model is the project's to say, with the profiles it is given."""
+
+    def issues_of(document: JsonObject) -> frozenset[Issue]:
+        location = Location(path, file_id=file_id(document))
+        board = at(document, steps)
+        return frozenset(
+            validate_definition(HARDWARE_SCHEMA, "hardwareBoard", board, location, steps)
+        )
+
+    return issues_of
+
+
+def element_issues(path: PurePosixPath, steps: tuple[Step, ...]) -> IssuesOf:
+    """The problems of the element at ``steps``, on its own: what its schema says, and the
+    fields its type needs and the ones it does not take (a pin for an LED, a bus and an
+    address for an I2C device). Whether its board is there, has that pin and has it free, and
+    whether its driver takes its configuration, depend on the rest of the project and on the
+    profiles and drivers: ``load_workspace`` says so, an operation does not."""
+
+    def issues_of(document: JsonObject) -> frozenset[Issue]:
+        location = Location(path, file_id=file_id(document))
+        element = at(document, steps)
+        malformed = frozenset(
+            validate_definition(HARDWARE_SCHEMA, "element", element, location, steps)
+        )
+        if not is_object(element):
+            return malformed
+        element_type = element.get("type")
+        if not isinstance(element_type, str) or element_type not in ELEMENT_CASES:
+            return malformed
+        present = {
+            "pin": "pin" in element,
+            "bus": "bus" in element,
+            "address": "address" in element,
+            # A false says nothing, as reading takes it: only one that is true is active low.
+            "activeLow": element.get("activeLow") is True,
+        }
+        return malformed | frozenset(check_element_case(element_type, present, steps, location))
+
+    return issues_of
