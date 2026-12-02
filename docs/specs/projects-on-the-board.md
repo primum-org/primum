@@ -115,11 +115,43 @@ A project is shown in four parts (decision 0045), each with its address: Summary
 (`#/projects/<id>`), Files (`…/files`), Variables (`…/variables`) and Hardware
 (`…/hardware`). A word after the project that is no part shows the first. All four are
 in the page and three are out of sight, so what is typed in one stays while another is
-looked at. Hardware lists the boards and the elements of the `.hw` files and changes
-nothing yet: a board with the name its profile gives its model, an element with its type,
-its board and its pin, as GPIO and as pin of the header. The profiles come from
-`GET /api/hardware`, asked for once when that part is first shown; without an answer the
-model and the GPIO are shown as written, and it is asked again when the board is back.
+looked at. What Hardware offers comes from `GET /api/hardware`, asked for once when that
+part is first shown, and again when the board is back if it did not answer.
+
+Hardware (decision 0047) is a section for each `.hw` file: its boards, then its elements,
+each list ending with the form that makes a new one in that file. A board has a name and
+a model, chosen among the profiles the board has. An element has a name, a type, a board
+(any of the project), a pin and the options of its driver:
+
+- The types offered are `digital_output`, `digital_input` and `pwm_output`, each if the
+  board has its driver.
+- The pins are the GPIOs of the profile of the element's board, by GPIO, each with its
+  pin of the header; for `pwm_output`, only the ones with a PWM channel. A pin another
+  element of that board has, one the profile lists as reserved and one that is a signal
+  of a bus say so in the list and, once chosen, under it; any can be chosen. For
+  `pwm_output`, so does a pin whose PWM channel another `pwm_output` of that board has
+  through another pin (`pwmChannels`: GPIO 12 and 18 on a Raspberry Pi). A board whose
+  model has no profile takes the GPIO as a number.
+- The options are the `config` of the type's manifest, one field each: a list for
+  `choices` or a boolean, a field otherwise, with its limits (the manifest's, narrowed by
+  the profile's `limits`) and its default. An option left empty is not sent. One with no
+  default that is not optional says so under its field while it is not given. A new
+  element is not sent without it, nor is a change that takes it away or gives the element
+  another type; an element whose file already lacks it is changed all the same.
+- A value the file wrote by hand is shown and kept as it is: one no list offers is in the
+  list, said as such; a number written as text stays in its field, with a note, and is
+  sent again as it was until another is written.
+- `activeLow` is a switch, not shown for `pwm_output`.
+
+A form sends one operation with only what differs. The options go whole (`config`), with
+any the element had that the manifest does not list while the type stays, in the order
+the file had them and new ones after, so options that did not change are not sent; none
+left is `clear: ["config"]`. A type that is another starts the options again, and `pwm_output`
+goes with `clear: ["activeLow"]` if the element had it. The web UI checks no pin and no
+limit: the project says the problem after. An element of another type (`i2c_device`), or
+any while the board has not answered `GET /api/hardware`, has only its name, its board and
+its button; then nothing new is made either. Deleting is asked for twice: a board lists
+the elements wired to it, an element the files that hold its id.
 
 Variables (decision 0046) is a section for each `.vars` file, called by its path: its
 variables, then its constants, each list ending with the form that makes a new one in that

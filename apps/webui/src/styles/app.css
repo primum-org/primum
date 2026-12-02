@@ -48,6 +48,8 @@ h3 {
   text-transform: uppercase;
   color: var(--color-text-secondary);
 }
+/* The name of an option of a driver, as its manifest writes it. */
+.form-field > .option-name { font-family: var(--font-family-mono); }
 /* A section that is a file is called by its path, written as it is. */
 .file-heading { font-size: var(--font-size-sm); text-transform: none; color: var(--color-text-primary); overflow-wrap: anywhere; }
 .secondary { color: var(--color-text-secondary); font-size: var(--font-size-sm); }

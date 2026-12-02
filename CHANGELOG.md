@@ -192,11 +192,15 @@ All notable changes to this project are documented here. The format follows
 - A project's page in the web interface is now four parts, each with its own address:
   *Summary*, *Files*, *Variables* and *Hardware*. *Hardware* lists the boards and the
   elements of the project, each element with its type, its board and its pin, as GPIO and
-  as pin of the header; they cannot be changed there yet.
+  as pin of the header.
 - The *Variables* part of a project now shows each file of variables with its variables
   and its constants. A variable or a constant can be created, renamed, given another type
   and deleted; before a rename or a deletion it lists the files that seem to use the
   name, and a change of type says what the variable loses.
+- The *Hardware* part of a project now makes, changes and deletes boards and elements. An
+  element's pin is chosen from the pins of its board, which say when another element uses
+  one or shares its PWM channel, or the board keeps it for something; its options are the ones its type has, with
+  their limits. A new input asks for its pull before it can be created.
 - `GET /api/hardware`: the board profiles and the driver manifests the board has.
 - A *Projects* tab in the web interface: the projects the board keeps, a `.primum` file
   given to the board or downloaded from it, and a project opened to see its problems and
