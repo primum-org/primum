@@ -1604,10 +1604,20 @@ control on the API there is · 5.4 the project on the board and the first edit o
     the page so that what is typed in one stays. Hardware lists boards and elements and
     changes nothing yet. Tried on the simulator with a phone-sized browser, not on a Pi
     or a real phone.
+  - **c-2, the screens of variables and constants: code done** (decision 0046). The
+    Variables part is a section for each `.vars` file: its variables and its constants,
+    a form to make a new one of each, name and type in the form of each, and a button
+    that deletes, asked for twice. A rename and a deletion list the files that seem to
+    write the name. A change of type says what the variable loses and is one operation.
+    Tried on the simulator with a phone-sized browser, not on a Pi or a real phone.
+  - Noted in c-2, not done: the warning of who writes a name is a search for the word,
+    and does not look at the `exports` of the file itself; the `exports` and `imports`
+    of a `.vars` file are not shown; a variable cannot be moved to another file or
+    place; the row of a file keeps its own copy of the button that deletes.
   - Noted in c-1, not done: a problem does not lead to the part its file is in; no part
     says how many problems it has; the names of the element types are written in the
     web UI's catalog, one for each type it knows, and a type it does not know is shown
-    as the file writes it; the constants are not shown anywhere yet (c-2).
+    as the file writes it; the constants are not shown anywhere yet (c-2, done there).
   - Noted in a-2, not done: a rename that rewrites every use; moving a variable to
     another `.vars` file or place in its list; exports and imports of a `.vars` file;
     one option of an element's configuration changed by itself; an operation that checks

@@ -120,3 +120,16 @@ nothing yet: a board with the name its profile gives its model, an element with 
 its board and its pin, as GPIO and as pin of the header. The profiles come from
 `GET /api/hardware`, asked for once when that part is first shown; without an answer the
 model and the GPIO are shown as written, and it is asked again when the board is back.
+
+Variables (decision 0046) is a section for each `.vars` file, called by its path: its
+variables, then its constants, each list ending with the form that makes a new one in that
+file (name, type and value; the id made by the browser). A project with no `.vars` file
+says so and leads to Files; a file whose id cannot be read takes nothing new. A variable's
+form has its name and type with the rest and sends one `set_variable` with only what
+differs; a constant's sends one `set_constant`. A type that is another starts from an
+empty value unless both are numbers, is sent with that value, and, when it is no number,
+with the `clear` of the limits and the step the variable had: the form says so first. A
+form with no name, or no number where one is needed, sends nothing. Before a rename, and
+before a deletion (asked for twice), the form lists the other files shown in Files whose
+text holds the name as a word: a warning of who may be left with a problem, not what the
+board will say.

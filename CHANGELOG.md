@@ -193,6 +193,10 @@ All notable changes to this project are documented here. The format follows
   *Summary*, *Files*, *Variables* and *Hardware*. *Hardware* lists the boards and the
   elements of the project, each element with its type, its board and its pin, as GPIO and
   as pin of the header; they cannot be changed there yet.
+- The *Variables* part of a project now shows each file of variables with its variables
+  and its constants. A variable or a constant can be created, renamed, given another type
+  and deleted; before a rename or a deletion it lists the files that seem to use the
+  name, and a change of type says what the variable loses.
 - `GET /api/hardware`: the board profiles and the driver manifests the board has.
 - A *Projects* tab in the web interface: the projects the board keeps, a `.primum` file
   given to the board or downloaded from it, and a project opened to see its problems and

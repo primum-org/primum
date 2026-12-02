@@ -5,12 +5,17 @@ import {
   errorsOf,
   hasInitial,
   issuesAt,
+  lostWith,
   manifestOf,
   manifestOperation,
+  retyped,
   variableOperation,
-  variablesOf,
+  varsFilesOf,
 } from "@/project";
-import { BRIGHTNESS, brightness, greeting, issue, manifest, project } from "@/testing/project";
+import type { ProjectBody } from "@/api/types";
+import { BRIGHTNESS, brightness, file, greeting, issue, manifest, project } from "@/testing/project";
+
+const variablesOf = (read: ProjectBody) => varsFilesOf(read).flatMap((file) => file.variables);
 
 const first = (variables: unknown[]) => {
   const read = variablesOf(project({}, variables))[0];
@@ -110,7 +115,7 @@ test("a number with its field empty has no initial value; a text may be empty", 
   const number = first([brightness()]);
   const text = first([greeting()]);
 
-  expect(hasInitial(number, { ...draftOfVariable(number), initial: "" })).toBe(false);
+  expect(hasInitial({ ...draftOfVariable(number), initial: "" })).toBe(false);
   expect(variableOperation(text, { ...draftOfVariable(text), initial: "" })).toMatchObject({ initial: "" });
 });
 
@@ -134,4 +139,76 @@ test("the manifest's operation: a name changed, a description emptied, a time zo
     timeZone: "Europe/Madrid",
     clear: ["description"],
   });
+});
+
+test("a name that is another is sent alone; one left empty is no change", () => {
+  const variable = first([brightness()]);
+
+  expect(variableOperation(variable, { ...draftOfVariable(variable), name: " light " })).toEqual({
+    op: "set_variable",
+    variable: variable.id,
+    name: "light",
+  });
+  expect(variableOperation(variable, { ...draftOfVariable(variable), name: "  " })).toBeNull();
+});
+
+test("a number made a whole number keeps its limits, and goes with its value to start with", () => {
+  const variable = first([brightness({ type: "number", step: 5 })]);
+
+  expect(variableOperation(variable, { ...draftOfVariable(variable), type: "integer" })).toEqual({
+    op: "set_variable",
+    variable: variable.id,
+    type: "integer",
+    initial: 80,
+  });
+  expect(lostWith(variable, { ...draftOfVariable(variable), type: "integer" })).toBe(false);
+});
+
+test("a number made a text loses the limits and the step it had, in the same operation", () => {
+  const variable = first([brightness({ step: 5 })]);
+  const draft = { ...draftOfVariable(variable), type: "text" as const, initial: retyped(80, "integer", "text") };
+
+  expect(draft.initial).toBe("");
+  expect(variableOperation(variable, draft)).toEqual({
+    op: "set_variable",
+    variable: variable.id,
+    type: "text",
+    initial: "",
+    clear: ["min", "max", "step"],
+  });
+  expect(lostWith(variable, draft)).toBe(true);
+  expect(lostWith(first([greeting()]), { ...draftOfVariable(first([greeting()])), type: "boolean" })).toBe(false);
+});
+
+test("a text made a number has no value to start with until one is given", () => {
+  const variable = first([greeting()]);
+  const draft = { ...draftOfVariable(variable), type: "number" as const, initial: retyped("Hello", "text", "number") };
+
+  expect(hasInitial(draft)).toBe(false);
+  expect(variableOperation(variable, { ...draft, initial: 3, max: 10 })).toEqual({
+    op: "set_variable",
+    variable: variable.id,
+    type: "number",
+    initial: 3,
+    max: 10,
+  });
+});
+
+test("a .vars file is read with its id, its variables and its constants, each with its place", () => {
+  const constants = [{ id: "c1", name: "CLOSING", type: "text", value: "20:00" }, { name: "no id" }, { id: "c3", name: "MAX", type: "integer", value: "many" }];
+  const files = [file("a/b.vars", { id: "f9", constants, variables: [brightness()] }), file("c.vars", "{ not json")];
+
+  expect(varsFilesOf(project({ files }))).toEqual([
+    {
+      path: "a/b.vars",
+      id: "f9",
+      variables: [expect.objectContaining({ name: "brightness", pointer: "/variables/0" })],
+      constants: [
+        { path: "a/b.vars", pointer: "/constants/0", id: "c1", name: "CLOSING", type: "text", value: "20:00" },
+        // A value that is none of its type is no value: the form starts empty.
+        { path: "a/b.vars", pointer: "/constants/2", id: "c3", name: "MAX", type: "integer", value: null },
+      ],
+    },
+    { path: "c.vars", id: null, variables: [], constants: [] },
+  ]);
 });

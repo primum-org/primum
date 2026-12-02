@@ -16,13 +16,13 @@ import IssueList from "@/components/IssueList.vue";
 import ProblemNotice from "@/components/ProblemNotice.vue";
 import ProjectForm from "@/components/ProjectForm.vue";
 import ProjectParts from "@/components/ProjectParts.vue";
-import VariableForm from "@/components/VariableForm.vue";
+import VariablesPart from "@/components/VariablesPart.vue";
 import type { Operation } from "@/generated/formats";
 import { t } from "@/i18n";
 import { askKnown, known } from "@/known";
 import type { Part } from "@/parts";
 import { problemOfAsking, problemOfOrder, type Problem } from "@/problem";
-import { errorsOf, issuesAt, manifestOf, variablesOf } from "@/project";
+import { errorsOf, manifestOf } from "@/project";
 import type { Outcome } from "@/saving";
 import { forgotten, session } from "@/session";
 import { when } from "@/when";
@@ -125,7 +125,6 @@ async function apply(operation: Operation): Promise<Outcome> {
 }
 
 const manifest = computed(() => (project.value === null ? null : manifestOf(project.value)));
-const variables = computed(() => (project.value === null ? [] : variablesOf(project.value)));
 const errors = computed(() => (project.value === null ? 0 : errorsOf(project.value)));
 const name = computed(() => project.value?.name ?? t("projects.unnamed"));
 </script>
@@ -177,16 +176,7 @@ const name = computed(() => project.value?.name ?? t("projects.unnamed"));
 
     <FileExplorer v-show="part === 'files'" :project="project" :change="change" />
 
-    <section v-show="part === 'variables'" class="list" aria-labelledby="variables-heading">
-      <h2 id="variables-heading">{{ t("editor.variables") }}</h2>
-      <p v-if="variables.length === 0" class="secondary">{{ t("editor.no_variables") }}</p>
-      <div v-else class="folds">
-        <VariableForm
-          v-for="variable in variables" :key="variable.path + variable.pointer" :variable="variable"
-          :problems="issuesAt(project.problems, variable.path, variable.pointer)" :change="change"
-        />
-      </div>
-    </section>
+    <VariablesPart v-show="part === 'variables'" :project="project" :change="change" />
 
     <div v-show="part === 'hardware'" class="part-shown">
       <HardwareList :project="project" :known="known" />
