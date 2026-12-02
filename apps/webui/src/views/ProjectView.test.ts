@@ -796,3 +796,42 @@ test("two variables with one id are two rows all the same", async () => {
 
   expect(listed(view).slice(0, 2)).toEqual(["brightnessWhole number", "copyWhole number"]);
 });
+
+test("a constant whose value is none of its type says why it can be saved untouched", async () => {
+  const broken = { id: "c2", name: "LIMIT", type: "text", value: 500 };
+  const asked = boardWith(json(project({ valid: false, files: [file("project.json", manifest()), vars([], [CLOSING, broken])] })));
+  const view = show("variables");
+  await flushPromises();
+  const form = fold(view, "LIMIT");
+
+  expect(form.text()).toContain("Its value is not one of its type");
+  expect(fold(view, "CLOSING").text()).not.toContain("not one of its type");
+  await save(form);
+  expect(operationOf(asked[1])).toEqual({ op: "set_constant", constant: "c2", value: "" });
+});
+
+test("who seems to use a name is looked for only when it is about to be said", async () => {
+  const parse = vi.spyOn(JSON, "parse");
+  const parsedToShow = async (variables: unknown[]): Promise<number> => {
+    parse.mockClear();
+    boardWith(json(project({}, variables)));
+    const view = show("variables");
+    await flushPromises();
+    view.unmount();
+    return parse.mock.calls.length;
+  };
+
+  // Showing more variables reads the files no more times: none looks for who uses it.
+  expect(await parsedToShow([brightness(), greeting(), { id: "v3", name: "speed", type: "number", initial: 2 }])).toBe(
+    await parsedToShow([brightness()]),
+  );
+
+  boardWith(json(used()));
+  const view = show("variables");
+  await flushPromises();
+  parse.mockClear();
+  await press(fold(view, "brightness"), "Delete");
+  expect(parse.mock.calls.length).toBeGreaterThan(0);
+  expect(fold(view, "brightness").findAll(".paths li").map((each) => each.text())).toEqual(["scenes/open.sec"]);
+  parse.mockRestore();
+});

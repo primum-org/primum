@@ -1620,6 +1620,20 @@ control on the API there is · 5.4 the project on the board and the first edit o
     form read the project again when only its place changed, dropping what was being
     typed in every variable after the one deleted. The same in the form of a constant.
     With tests that failed before, which look at what is left on the screen.
+  - After the second review of c-2: who seems to write a name was looked for in the
+    whole text of each file, so a variable called `name` or `id` listed every file of
+    the project; it is looked for in the texts that are values, not in the names of
+    fields (the test failed before). A constant whose value is none of its type had Save
+    enabled with nothing said; it says why now, as a variable does (failed before). Who
+    writes a name was worked out for every form at every change of the project, reading
+    every file each time; it is worked out when the name is another or deleting is asked
+    for (failed before). The word was found with a pattern that looks behind, which
+    Safari before 16.4 does not read; it is found by hand now (no test fails for it: no
+    such browser runs the tests).
+  - Tried by hand in c-2: a number made a whole number with 2.5 in its field is not
+    sent: the browser stops it (`step`) with its own message, in the browser's language
+    and not from the catalogs. It was so for whole numbers before this block. Left as
+    it is, to decide.
   - Noted in c-2, not done: the warning of who writes a name is a search for the word,
     and does not look at the `exports` of the file itself; the `exports` and `imports`
     of a `.vars` file are not shown; a variable cannot be moved to another file or

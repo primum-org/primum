@@ -67,3 +67,31 @@ test("who seems to write a name: the files that hold it as a word, not the one t
   // A name is looked for as it is written, whatever it has that a pattern would read.
   expect(writersOf(project({ files: [file("a.sec", { id: "s", say: "a.b" }), file("b.sec", { id: "t", say: "axb" })] }), "x.vars", "a.b")).toEqual(["a.sec"]);
 });
+
+test("a name that is a word of the formats themselves lists only who writes it as a value", () => {
+  const files = [
+    file("project.json", manifest()),
+    file("shop.vars", { id: "f1", kind: "variables", variables: [{ id: "v1", name: "name", type: "integer", value: 3 }] }),
+    file("scenes/run.sec", { id: "s1", name: "Run", kind: "sequence", tracks: [{ type: "x", on: true, value: 1 }] }),
+    file("auto/slow.auto", { id: "a1", name: "Slow", conditions: [{ if: "name > 3" }], do: [{ set: "value", id: "on" }] }),
+  ];
+  const read = project({ files });
+
+  expect(writersOf(read, "shop.vars", "name")).toEqual(["auto/slow.auto"]);
+  expect(writersOf(read, "shop.vars", "id")).toEqual([]);
+  expect(writersOf(read, "shop.vars", "type")).toEqual([]);
+  expect(writersOf(read, "shop.vars", "value")).toEqual(["auto/slow.auto"]);
+  expect(writersOf(read, "shop.vars", "on")).toEqual(["auto/slow.auto"]);
+});
+
+test("a name is a whole word: next to a letter, a digit or an underscore of any script it is another", () => {
+  const holding = (text: string) => project({ files: [file("a.sec", { id: "s", say: text })] });
+  const found = (text: string) => writersOf(holding(text), "x.vars", "año").length === 1;
+
+  expect(["año", "año+1", "(año)", "x año y", "año año2"].map(found)).toEqual(Array(5).fill(true));
+  expect(["años", "daño", "año_1", "1año", "añoñ", ""].map(found)).toEqual(Array(6).fill(false));
+});
+
+test("a file that is not JSON is not said to write anything", () => {
+  expect(writersOf(project({ files: [file("a.sec", "speed speed")] }), "x.vars", "speed")).toEqual([]);
+});

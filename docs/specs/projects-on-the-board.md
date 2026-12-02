@@ -130,6 +130,8 @@ differs; a constant's sends one `set_constant`. A type that is another starts fr
 empty value unless both are numbers, is sent with that value, and, when it is no number,
 with the `clear` of the limits and the step the variable had: the form says so first. A
 form with no name, or no number where one is needed, sends nothing. Before a rename, and
-before a deletion (asked for twice), the form lists the other files shown in Files whose
-text holds the name as a word: a warning of who may be left with a problem, not what the
-board will say.
+before a deletion (asked for twice), the form lists the other files shown in Files that
+hold the name as a whole word in a text that is a value of their JSON (not in the name of
+a field): a warning of who may be left with a problem, not what the board will say. A
+constant or a variable whose value is none of its type is shown with the empty value of
+its type and says that saving gives it that one.

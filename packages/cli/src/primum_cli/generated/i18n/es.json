@@ -206,6 +206,7 @@
     "values.delete_used": "Estos ficheros parecen usar su nombre, y se quedarían con un problema:",
     "values.value": "Valor",
     "values.value_needed": "Necesita un valor.",
+    "values.value_invalid": "Su valor no es de su tipo. Al guardar se le da el que se ve aquí.",
     "values.new_variable": "Variable nueva",
     "values.new_constant": "Constante nueva",
     "values.constants": "Constantes",

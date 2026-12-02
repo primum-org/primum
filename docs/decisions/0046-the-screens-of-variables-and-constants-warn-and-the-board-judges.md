@@ -27,9 +27,13 @@ change that leaves others with a problem, and how a change of type is shown.
   that is no number takes the limits and the step away in the same operation (`clear`),
   and the form says so before it is saved.
 - **Before a rename or a deletion, the form lists who seems to write the name**: the other
-  files the explorer shows whose text holds the name as a word. It is a warning: it lists
-  a file that only happens to hold the word, or that sees another thing of that name, and
-  the board is who says what is left with a problem.
+  files the explorer shows that hold the name as a whole word in a text that is a value
+  of their JSON. Not in the names of their fields: those are the words of the formats
+  (`name`, `id`, `type`, `value`, `on`), which a person may well choose as a name, and
+  every file has them. It is a warning: it lists a file that only happens to hold the
+  word, or that sees another thing of that name, and the board is who says what is left
+  with a problem. It is looked for when it is about to be said (the name is another, or
+  deleting was asked for), since it reads every file.
 - **The web UI judges no name and no value.** It does not send a change without a name,
   or without a number where one is needed, since there is nothing to send; whatever else
   is wrong is said by the board's refusal, under the form.

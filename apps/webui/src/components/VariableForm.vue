@@ -68,7 +68,9 @@ const operation = computed(() => (initialGiven.value && named.value ? variableOp
 const able = computed(() => session.online && !working.value && operation.value !== null);
 const step = computed(() => (draft.type === "integer" ? 1 : "any"));
 const renamed = computed(() => named.value && draft.name.trim() !== props.variable.name);
-const writers = computed(() => writersOf(props.project, props.variable.path, props.variable.name));
+const writers = (): string[] => writersOf(props.project, props.variable.path, props.variable.name);
+// Looked for once the name is another: not while the form is only shown.
+const renameWriters = computed(() => (renamed.value ? writers() : []));
 
 async function submit(): Promise<void> {
   if (operation.value !== null) await save(operation.value);
@@ -96,10 +98,10 @@ async function submit(): Promise<void> {
           >
           <span v-if="!named">{{ t("values.name_needed") }}</span>
         </label>
-        <div v-if="renamed && writers.length > 0" class="confirm">
+        <div v-if="renameWriters.length > 0" class="confirm">
           <p>{{ t("values.rename_used", { name: variable.name }) }}</p>
           <ul class="paths">
-            <li v-for="writer in writers" :key="writer">{{ writer }}</li>
+            <li v-for="writer in renameWriters" :key="writer">{{ writer }}</li>
           </ul>
         </div>
         <label class="form-field">
