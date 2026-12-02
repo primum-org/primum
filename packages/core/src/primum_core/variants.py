@@ -110,15 +110,18 @@ def _clip_argument_issues(content: Sequence, location: Location) -> Iterator[Iss
         for clip_index, clip in enumerate(track.clips):
             for index, argument in enumerate(clip.arguments):
                 steps = ("tracks", track_index, "clips", clip_index, "arguments", index)
-                yield from _one_value(argument.value, argument.value_of, steps, location)
+                written, named = argument.value is not None, argument.value_of is not None
+                yield from check_one_value(written, named, steps, location)
 
 
-def _one_value(
-    value: object, value_of: str | None, steps: tuple[Step, ...], location: Location
+def check_one_value(
+    written: bool, named: bool, steps: tuple[Step, ...], location: Location
 ) -> Iterator[Issue]:
-    if value is None and value_of is None:
+    """What is wrong with an argument at ``steps`` that has a value written, the name of
+    one, both or neither: it is one of the two."""
+    if not written and not named:
         yield from _check(_case(required="value"), {"value": False}, steps, location)
-    elif value is not None and value_of is not None:
+    elif written and named:
         yield from _check(_case(unexpected="valueOf"), {"valueOf": True}, steps, location)
 
 

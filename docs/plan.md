@@ -1684,6 +1684,31 @@ control on the API there is · 5.4 the project on the board and the first edit o
     moved or deleted; an automation cannot be created (it has no empty form) until 5.7;
     nothing is kept of a deleted file; `create_file` does not look at how many files the
     project has (the board's writer refuses past 2000).
+- [ ] **5.6 Sequence editor with simulated preview**, in three pull requests: a, the
+  operations on a sequence; b, the preview `core` computes and the board gives; c, the
+  screen.
+  - **a, the operations on a sequence: code done** (decision 0048,
+    `docs/specs/operations.md`). `set_sequence` changes what a `.sec` file says of its
+    sequence (name, description, priority, exclusive group, what it does when done and
+    when started again); `create_clip`, `set_clip` and `delete_clip` edit its clips.
+    Tracks are implicit: one is born with the first clip of its element and goes with the
+    last. A clip is judged by its shape; what its element can do, overlaps and names are
+    the project's to say. No screen uses them yet.
+  - Found on the way in a: taking away something nested (a clip inside a track) removed
+    the whole item of the outer list; `_without` only ever met flat lists before. Covered
+    by the tests of `delete_clip`.
+  - Review of a: an argument with `value` and `valueOf` at once, or with neither, was
+    written to the file; it is a problem of the clip's own, and `create_clip` and
+    `set_clip` refuse it now, with a test that failed before.
+  - Second review of a: two arguments of one name are refused
+    (`operation.argument_repeated`), and the element of a new track is written in small
+    letters, as ids are; both with tests that failed before.
+  - For b: `atMs` and `durationMs` have a minimum and no maximum in the format
+    (`common.schema.json`), so a clip may be put 31 years in; the preview must not
+    compute or draw as if times were small.
+  - Noted in a, not done: operations on the parameters and the blocks of a sequence; a
+    clip moved to another element; the order of tracks; a track with no clips written by
+    hand is not tidied.
 
 ## Phase 6 · Hardware manager
 

@@ -864,7 +864,7 @@ SCHEMAS: Final[Mapping[str, Mapping[str, object]]] = {
   "required": ["op"],
   "properties": {
     "op": {
-      "description": "set_project changes the manifest; create_variable and create_constant add one to a .vars file, named by its id; set_variable, set_constant, delete_variable and delete_constant change one or take it away, named by its id; create_board and create_element add one to a .hw file, and set_board, set_element, delete_board and delete_element change one or take it away, the same way; create_file adds a file to the project, move_file gives one another path and delete_file takes one away, each named by its id.",
+      "description": "set_project changes the manifest; create_variable and create_constant add one to a .vars file, named by its id; set_variable, set_constant, delete_variable and delete_constant change one or take it away, named by its id; create_board and create_element add one to a .hw file, and set_board, set_element, delete_board and delete_element change one or take it away, the same way; set_sequence changes what a .sec file says of its sequence, named by its id; create_clip adds a clip to a .sec file, on the track of the element it names, and set_clip and delete_clip change one or take it away, named by its id; create_file adds a file to the project, move_file gives one another path and delete_file takes one away, each named by its id.",
       "enum": [
         "set_project",
         "create_variable",
@@ -879,6 +879,10 @@ SCHEMAS: Final[Mapping[str, Mapping[str, object]]] = {
         "create_element",
         "set_element",
         "delete_element",
+        "set_sequence",
+        "create_clip",
+        "set_clip",
+        "delete_clip",
         "create_file",
         "move_file",
         "delete_file"
@@ -890,7 +894,12 @@ SCHEMAS: Final[Mapping[str, Mapping[str, object]]] = {
       "description": "The board set_board and delete_board name, or the one an element is wired to.",
       "$ref": "common.schema.json#/$defs/reference"
     },
-    "element": { "$ref": "common.schema.json#/$defs/reference" },
+    "element": {
+      "description": "The element set_element and delete_element name, or the one a new clip is for: the clip goes on its track.",
+      "$ref": "common.schema.json#/$defs/reference"
+    },
+    "sequence": { "$ref": "common.schema.json#/$defs/reference" },
+    "clip": { "$ref": "common.schema.json#/$defs/reference" },
     "file": { "$ref": "common.schema.json#/$defs/reference" },
     "id": {
       "description": "The id of what the operation creates: whoever asks makes it, core makes none.",
@@ -928,6 +937,18 @@ SCHEMAS: Final[Mapping[str, Mapping[str, object]]] = {
       "type": "array",
       "items": { "$ref": "common.schema.json#/$defs/namedValue" }
     },
+    "priority": { "type": "integer" },
+    "exclusiveGroup": { "type": "string" },
+    "whenDone": { "type": "string" },
+    "whenStartedAgain": { "type": "string" },
+    "atMs": { "type": "integer" },
+    "durationMs": { "type": "integer" },
+    "action": { "type": "string" },
+    "arguments": {
+      "description": "The values of the parameters of a clip's action, by name: given whole, it replaces the ones the clip had.",
+      "type": "array",
+      "items": { "$ref": "sequence.schema.json#/$defs/clipArgument" }
+    },
     "value": { "$ref": "common.schema.json#/$defs/value" },
     "initial": { "$ref": "common.schema.json#/$defs/value" },
     "min": { "type": "number" },
@@ -955,7 +976,12 @@ SCHEMAS: Final[Mapping[str, Mapping[str, object]]] = {
         "activeLow",
         "bus",
         "address",
-        "config"
+        "config",
+        "priority",
+        "exclusiveGroup",
+        "whenDone",
+        "whenStartedAgain",
+        "arguments"
       ]
     }
   }

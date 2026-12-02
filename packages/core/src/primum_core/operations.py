@@ -26,6 +26,7 @@ from primum_core.documents import (
     ID_FIELD,
     Document,
     Files,
+    at,
     documents,
     file_with_id,
     holds_id,
@@ -48,9 +49,11 @@ from primum_core.json_values import JsonObject, as_list, as_object, is_array, is
 from primum_core.own_problems import (
     IssuesOf,
     board_issues,
+    clip_issues,
     constant_issues,
     element_issues,
     manifest_issues,
+    sequence_issues,
     variable_issues,
 )
 from primum_core.pointers import Step, field_name, pointer
@@ -71,11 +74,21 @@ SET, CREATE, DELETE = "set", "create", "delete"
 
 
 @dataclass(frozen=True)
+class _Grouped:
+    """How a file lists things in groups: each item of its list holds its own list of them
+    (``items``), and is the group of what one of its fields names (``by``). The clips of a
+    sequence, by the tracks of their elements."""
+
+    by: str
+    items: str
+
+
+@dataclass(frozen=True)
 class _Listed:
     """A kind of thing a project file lists, each with its id: the extension and the schema
     of the files that list them, the field that lists them, their definition in the schema,
     the code that says none has the id asked for, and the problems one has on its own, at its
-    place in its file."""
+    place in its file. With ``grouped``, the field lists groups of them."""
 
     suffix: str
     schema: str
@@ -83,14 +96,25 @@ class _Listed:
     definition: str
     unknown: CoreErrorCode
     issues_of: Callable[[PurePosixPath, tuple[Step, ...]], IssuesOf]
+    grouped: _Grouped | None = None
+
+
+@dataclass(frozen=True)
+class _Whole:
+    """A kind of file an operation changes the own fields of, named by its id: its extension,
+    its schema and the problems those fields have."""
+
+    suffix: str
+    schema: str
+    issues_of: Callable[[PurePosixPath], IssuesOf]
 
 
 @dataclass(frozen=True)
 class _Kind:
     """What an ``op`` takes: the field that names what it changes, if it names something
     there is, the fields it may give, the ones it may take away and the ones it must give.
-    And what it does: change what the manifest says or a listed thing is, add one to the
-    list of a file (named by ``target``), or take one away."""
+    And what it does: change what the manifest, a file (``whole``) or a listed thing says,
+    add one to the list of a file (named by ``target``), or take one away."""
 
     target: str | None
     settable: frozenset[str]
@@ -98,6 +122,7 @@ class _Kind:
     required: frozenset[str] = frozenset()
     listed: _Listed | None = None
     verb: str = SET
+    whole: _Whole | None = None
 
 
 def _kind(
@@ -108,9 +133,10 @@ def _kind(
     *,
     listed: _Listed | None = None,
     verb: str = SET,
+    whole: _Whole | None = None,
 ) -> _Kind:
     sets = (frozenset(names.split()) for names in (settable, clearable, required))
-    return _Kind(target, *sets, listed=listed, verb=verb)
+    return _Kind(target, *sets, listed=listed, verb=verb, whole=whole)
 
 
 # The operations on whole files: each takes the project's files and the operation, checked.
@@ -154,7 +180,7 @@ def apply_operation(files: Files, operation: object) -> Parsed[Files]:
     if not isinstance(target, _Target):
         return Parsed(None, target)
     if kind.verb == DELETE:
-        return _written(files, target, as_object(_without(target.document, target.steps)))
+        return _written(files, target, _deleted(target, kind))
     before = target.document
     after = as_object(_changed(before, target.steps, target.field_order, kind, document))
     if not _holds_only_json(after):
@@ -279,9 +305,34 @@ def _is_finite(value: float) -> bool:
 
 def _target(files: Files, kind: _Kind, operation: JsonObject) -> _Target | tuple[Issue, ...]:
     """What ``operation`` changes, or the issues that say it cannot be found."""
-    if kind.listed is None or kind.target is None:
+    if kind.target is None:
         return _manifest_target(files)
-    return _listed_target(files, kind.listed, UUID(str(operation[kind.target])))
+    wanted = UUID(str(operation[kind.target]))
+    if kind.whole is not None:
+        return _whole_target(files, kind.whole, wanted)
+    if kind.listed is None:
+        raise ValueError(f"{operation[OP_FIELD]} names nothing this can find")
+    return _listed_target(files, kind.listed, wanted)
+
+
+def _whole_target(files: Files, whole: _Whole, wanted: UUID) -> _Target | tuple[Issue, ...]:
+    """The file with that id, if it is of the kind asked for: its own fields are what
+    changes, so one that does not validate can still be fixed."""
+    path = file_with_id(files, wanted)
+    if not isinstance(path, PurePosixPath):
+        return path
+    if path.suffix.lower() != whole.suffix:
+        return (_wrong_kind(path, whole.suffix),)
+    document = json_object(path, files[path])
+    if isinstance(document, Issue):
+        return (document,)
+    order = _field_order(SCHEMAS[whole.schema])
+    return _Target(path, document, whole.schema, (), order, whole.issues_of(path))
+
+
+def _wrong_kind(path: PurePosixPath, suffix: str) -> Issue:
+    wrong = {"path": path.as_posix(), "extension": suffix}
+    return Issue(CoreErrorCode.OPERATION_WRONG_FILE_KIND, wrong)
 
 
 def _manifest_target(files: Files) -> _Target | tuple[Issue, ...]:
@@ -313,8 +364,8 @@ def _listed_target(files: Files, listed: _Listed, wanted: UUID) -> _Target | tup
         if not is_array(document.get(listed.field)):
             unsearched += _list_problem(path, document, listed)
             continue
-        for index in _indices_with_id(document.get(listed.field), wanted):
-            found.append(_target_at(path, document, listed, index))
+        for steps in _places_with_id(document, listed, wanted):
+            found.append(_target_at(path, document, listed, steps))
     if not found:
         return (Issue(listed.unknown, {"id": str(wanted)}), *unsearched)
     if len(found) > 1:
@@ -322,8 +373,25 @@ def _listed_target(files: Files, listed: _Listed, wanted: UUID) -> _Target | tup
     return found[0]
 
 
-def _target_at(path: PurePosixPath, document: Document, listed: _Listed, index: int) -> _Target:
-    steps: tuple[Step, ...] = (listed.field, index)
+def _places_with_id(
+    document: JsonObject, listed: _Listed, wanted: UUID
+) -> Iterator[tuple[Step, ...]]:
+    """Where in ``document`` the listed things with that id are: in its list, or in the list
+    of each of its groups. A group that is no object, or has no list, holds none to find."""
+    items = document.get(listed.field)
+    if listed.grouped is None:
+        yield from ((listed.field, index) for index in _indices_with_id(items, wanted))
+        return
+    for group_index, group in enumerate(as_list(items) if is_array(items) else []):
+        if not is_object(group):
+            continue
+        for index in _indices_with_id(group.get(listed.grouped.items), wanted):
+            yield (listed.field, group_index, listed.grouped.items, index)
+
+
+def _target_at(
+    path: PurePosixPath, document: Document, listed: _Listed, steps: tuple[Step, ...]
+) -> _Target:
     order = _field_order(_definition(listed.schema, listed.definition))
     return _Target(path, document, listed.schema, steps, order, listed.issues_of(path, steps))
 
@@ -346,8 +414,7 @@ def _created(files: Files, kind: _Kind, operation: JsonObject) -> Parsed[Files]:
     if not isinstance(path, PurePosixPath):
         return Parsed(None, path)
     if path.suffix.lower() != listed.suffix:
-        wrong = {"path": path.as_posix(), "extension": listed.suffix}
-        return Parsed(None, (Issue(CoreErrorCode.OPERATION_WRONG_FILE_KIND, wrong),))
+        return Parsed(None, (_wrong_kind(path, listed.suffix),))
     document = json_object(path, files[path])
     if isinstance(document, Issue):
         return Parsed(None, (document,))
@@ -357,9 +424,13 @@ def _created(files: Files, kind: _Kind, operation: JsonObject) -> Parsed[Files]:
     id_ = UUID(str(operation[ID_FIELD]))
     if any(holds_id(each, id_) for each in documents(files)):
         return Parsed(None, (Issue(CoreErrorCode.ID_DUPLICATE, {"id": str(id_)}),))
-    target = _target_at(path, document, listed, len(items))
+    steps = _place_for_new(items, listed, operation)
+    target = _target_at(path, document, listed, steps)
     item = _edited({}, target.field_order, kind, {**operation, ID_FIELD: str(id_)})
-    after = {**document, listed.field: [*items, item]}
+    if listed.grouped is not None:
+        # What names its group is said once, by the group.
+        item = {name: value for name, value in item.items() if name != listed.grouped.by}
+    after = _with_new(document, steps, item, listed, operation)
     issues = target.issues_of(after) if _holds_only_json(after) else frozenset[Issue]()
     if issues:
         # They are of what was asked for: there is no place in a file for them to point at.
@@ -368,6 +439,61 @@ def _created(files: Files, kind: _Kind, operation: JsonObject) -> Parsed[Files]:
         in_order = sorted(issues, key=_by_place)
         return Parsed(None, tuple(replace(issue, location=None) for issue in in_order))
     return _written(files, target, after)
+
+
+def _place_for_new(
+    items: Sequence[object], listed: _Listed, operation: JsonObject
+) -> tuple[Step, ...]:
+    """Where a new thing goes: last in the list or, for one listed in groups, last in the
+    first group of what the operation names, which is a new one, last, when there is none."""
+    grouped = listed.grouped
+    if grouped is None:
+        return (listed.field, len(items))
+    for index, group in enumerate(items):
+        if _is_group_of(group, grouped, operation):
+            held = as_list(as_object(group)[grouped.items])
+            return (listed.field, index, grouped.items, len(held))
+    return (listed.field, len(items), grouped.items, 0)
+
+
+def _is_group_of(group: object, grouped: _Grouped, operation: JsonObject) -> bool:
+    if not is_object(group) or not is_array(group.get(grouped.items)):
+        return False
+    return is_id(group.get(grouped.by), UUID(str(operation[grouped.by])))
+
+
+def _with_new(
+    document: JsonObject,
+    steps: tuple[Step, ...],
+    item: JsonObject,
+    listed: _Listed,
+    operation: JsonObject,
+) -> JsonObject:
+    """``document`` with ``item`` at ``steps``, the place ``_place_for_new`` gave it: after
+    the last of a list there is, or the first of a group made for it."""
+    grouped = listed.grouped
+    groups = as_list(document[listed.field])
+    if grouped is None:
+        return {**document, listed.field: [*groups, item]}
+    index = int(steps[1])
+    if index == len(groups):
+        # Written as an id is, whatever letters it came in.
+        named = str(UUID(str(operation[grouped.by])))
+        group: JsonObject = {grouped.by: named, grouped.items: [item]}
+        return {**document, listed.field: [*groups, group]}
+    old = as_object(groups[index])
+    group = {**old, grouped.items: [*as_list(old[grouped.items]), item]}
+    return {**document, listed.field: [*groups[:index], group, *groups[index + 1 :]]}
+
+
+def _deleted(target: _Target, kind: _Kind) -> JsonObject:
+    """The file of ``target`` without it. A group left with none goes with its last one: a
+    track is the clips of an element, and there is none of no clips."""
+    after = _without(target.document, target.steps)
+    grouped = kind.listed.grouped if kind.listed is not None else None
+    if grouped is not None and not as_list(at(after, target.steps[:-1])):
+        after = _without(after, target.steps[:-2])
+    return as_object(after)
 
 
 def _written(files: Files, target: _Target, after: JsonObject) -> Parsed[Files]:
@@ -382,7 +508,8 @@ def _without(document: object, steps: tuple[Step, ...]) -> object:
     step, *rest = steps
     if isinstance(step, int):
         items = as_list(document)
-        return [*items[:step], *items[step + 1 :]]
+        kept = [_without(items[step], tuple(rest))] if rest else []
+        return [*items[:step], *kept, *items[step + 1 :]]
     fields = as_object(document)
     return {**fields, step: _without(fields[step], tuple(rest))}
 
@@ -503,6 +630,18 @@ BOARDS = _Listed(
 ELEMENTS = _Listed(
     *HARDWARE_FILE, "elements", "element", CoreErrorCode.OPERATION_UNKNOWN_ELEMENT, element_issues
 )
+SEQUENCE_FILE = (".sec", "sequence.schema.json")
+SEQUENCES = _Whole(*SEQUENCE_FILE, sequence_issues)
+CLIPS = _Listed(
+    *SEQUENCE_FILE,
+    "tracks",
+    "clip",
+    CoreErrorCode.OPERATION_UNKNOWN_CLIP,
+    clip_issues,
+    _Grouped(by="element", items="clips"),
+)
+SEQUENCE_FIELDS = "name description priority exclusiveGroup whenDone whenStartedAgain"
+CLIP_FIELDS = "atMs durationMs action arguments"
 BOARD_FIELDS = "name model"
 ELEMENT_FIELDS = "name board type pin activeLow bus address config"
 VARIABLE_FIELDS = "name type initial label min max step persistent setting"
@@ -543,6 +682,21 @@ KINDS: Mapping[str, _Kind] = {
         "element", ELEMENT_FIELDS, "pin activeLow bus address config", listed=ELEMENTS
     ),
     "delete_element": _kind("element", "", listed=ELEMENTS, verb=DELETE),
+    "set_sequence": _kind(
+        "sequence",
+        SEQUENCE_FIELDS,
+        "description priority exclusiveGroup whenDone whenStartedAgain",
+        whole=SEQUENCES,
+    ),
+    "create_clip": _kind(
+        FILE_FIELD,
+        f"id element {CLIP_FIELDS}",
+        required="id element atMs durationMs action",
+        listed=CLIPS,
+        verb=CREATE,
+    ),
+    "set_clip": _kind("clip", CLIP_FIELDS, "arguments", listed=CLIPS),
+    "delete_clip": _kind("clip", "", listed=CLIPS, verb=DELETE),
     "create_file": _kind(None, "id path name", required="id path"),
     "move_file": _kind(FILE_FIELD, "path", required="path"),
     "delete_file": _kind(FILE_FIELD, ""),

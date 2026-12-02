@@ -20,9 +20,9 @@ _DRIVER_PARAMETER_TYPE: Final[tuple[Literal["number", "integer", "boolean", "tex
 _EVENT_SOURCE: Final[tuple[Literal["element", "ui", "api"], ...]] = ("element", "ui", "api")
 _EVENT_TRIGGER: Final[tuple[Literal["on", "off"], ...]] = ("on", "off")
 _ELEMENT_TYPE: Final[tuple[Literal["digital_output", "digital_input", "pwm_output", "i2c_device"], ...]] = ("digital_output", "digital_input", "pwm_output", "i2c_device")
-_OPERATION_OP: Final[tuple[Literal["set_project", "create_variable", "set_variable", "delete_variable", "create_constant", "set_constant", "delete_constant", "create_board", "set_board", "delete_board", "create_element", "set_element", "delete_element", "create_file", "move_file", "delete_file"], ...]] = ("set_project", "create_variable", "set_variable", "delete_variable", "create_constant", "set_constant", "delete_constant", "create_board", "set_board", "delete_board", "create_element", "set_element", "delete_element", "create_file", "move_file", "delete_file")
+_OPERATION_OP: Final[tuple[Literal["set_project", "create_variable", "set_variable", "delete_variable", "create_constant", "set_constant", "delete_constant", "create_board", "set_board", "delete_board", "create_element", "set_element", "delete_element", "set_sequence", "create_clip", "set_clip", "delete_clip", "create_file", "move_file", "delete_file"], ...]] = ("set_project", "create_variable", "set_variable", "delete_variable", "create_constant", "set_constant", "delete_constant", "create_board", "set_board", "delete_board", "create_element", "set_element", "delete_element", "set_sequence", "create_clip", "set_clip", "delete_clip", "create_file", "move_file", "delete_file")
 _OPERATION_TYPE: Final[tuple[Literal["number", "integer", "boolean", "text", "digital_output", "digital_input", "pwm_output", "i2c_device"], ...]] = ("number", "integer", "boolean", "text", "digital_output", "digital_input", "pwm_output", "i2c_device")
-_OPERATION_CLEAR: Final[tuple[Literal["description", "timeZone", "label", "min", "max", "step", "pin", "activeLow", "bus", "address", "config"], ...]] = ("description", "timeZone", "label", "min", "max", "step", "pin", "activeLow", "bus", "address", "config")
+_OPERATION_CLEAR: Final[tuple[Literal["description", "timeZone", "label", "min", "max", "step", "pin", "activeLow", "bus", "address", "config", "priority", "exclusiveGroup", "whenDone", "whenStartedAgain", "arguments"], ...]] = ("description", "timeZone", "label", "min", "max", "step", "pin", "activeLow", "bus", "address", "config", "priority", "exclusiveGroup", "whenDone", "whenStartedAgain", "arguments")
 _PACKAGE_VARIABLE_TYPE: Final[tuple[Literal["number", "integer", "boolean", "text"], ...]] = ("number", "integer", "boolean", "text")
 _PACKAGE_SEQUENCE_WHEN_DONE: Final[tuple[Literal["end", "hold"], ...]] = ("end", "hold")
 _PACKAGE_SEQUENCE_WHEN_STARTED_AGAIN: Final[tuple[Literal["restart", "ignore"], ...]] = ("restart", "ignore")
@@ -246,11 +246,13 @@ class Element:
 class Operation:
     """One edit of a project (docs/specs/operations.md). Not a file: the web UI, the MCP server and Primum Studio send it, and core applies it. Which fields go with each op is checked by core."""
 
-    op: Literal["set_project", "create_variable", "set_variable", "delete_variable", "create_constant", "set_constant", "delete_constant", "create_board", "set_board", "delete_board", "create_element", "set_element", "delete_element", "create_file", "move_file", "delete_file"]
+    op: Literal["set_project", "create_variable", "set_variable", "delete_variable", "create_constant", "set_constant", "delete_constant", "create_board", "set_board", "delete_board", "create_element", "set_element", "delete_element", "set_sequence", "create_clip", "set_clip", "delete_clip", "create_file", "move_file", "delete_file"]
     variable: UUID | None = None
     constant: UUID | None = None
     board: UUID | None = None
     element: UUID | None = None
+    sequence: UUID | None = None
+    clip: UUID | None = None
     file: UUID | None = None
     id: UUID | None = None
     path: str | None = None
@@ -265,6 +267,14 @@ class Operation:
     bus: str | None = None
     address: int | None = None
     config: tuple[NamedValue, ...] = ()
+    priority: int | None = None
+    exclusive_group: str | None = None
+    when_done: str | None = None
+    when_started_again: str | None = None
+    at_ms: int | None = None
+    duration_ms: int | None = None
+    action: str | None = None
+    arguments: tuple[ClipArgument, ...] = ()
     value: float | bool | str | None = None
     initial: float | bool | str | None = None
     min: float | None = None
@@ -272,7 +282,7 @@ class Operation:
     step: float | None = None
     persistent: bool | None = None
     setting: bool | None = None
-    clear: tuple[Literal["description", "timeZone", "label", "min", "max", "step", "pin", "activeLow", "bus", "address", "config"], ...] = ()
+    clear: tuple[Literal["description", "timeZone", "label", "min", "max", "step", "pin", "activeLow", "bus", "address", "config", "priority", "exclusiveGroup", "whenDone", "whenStartedAgain", "arguments"], ...] = ()
 
 
 @dataclass(frozen=True, kw_only=True, slots=True)
@@ -816,6 +826,8 @@ def parse_operation(data: JsonObject) -> Operation:
         constant=as_uuid(data["constant"]) if "constant" in data else None,
         board=as_uuid(data["board"]) if "board" in data else None,
         element=as_uuid(data["element"]) if "element" in data else None,
+        sequence=as_uuid(data["sequence"]) if "sequence" in data else None,
+        clip=as_uuid(data["clip"]) if "clip" in data else None,
         file=as_uuid(data["file"]) if "file" in data else None,
         id=as_uuid(data["id"]) if "id" in data else None,
         path=as_str(data["path"]) if "path" in data else None,
@@ -830,6 +842,14 @@ def parse_operation(data: JsonObject) -> Operation:
         bus=as_str(data["bus"]) if "bus" in data else None,
         address=as_int(data["address"]) if "address" in data else None,
         config=tuple(parse_named_value(as_object(item)) for item in as_list(data["config"])) if "config" in data else (),
+        priority=as_int(data["priority"]) if "priority" in data else None,
+        exclusive_group=as_str(data["exclusiveGroup"]) if "exclusiveGroup" in data else None,
+        when_done=as_str(data["whenDone"]) if "whenDone" in data else None,
+        when_started_again=as_str(data["whenStartedAgain"]) if "whenStartedAgain" in data else None,
+        at_ms=as_int(data["atMs"]) if "atMs" in data else None,
+        duration_ms=as_int(data["durationMs"]) if "durationMs" in data else None,
+        action=as_str(data["action"]) if "action" in data else None,
+        arguments=tuple(parse_clip_argument(as_object(item)) for item in as_list(data["arguments"])) if "arguments" in data else (),
         value=as_scalar(data["value"]) if "value" in data else None,
         initial=as_scalar(data["initial"]) if "initial" in data else None,
         min=as_float(data["min"]) if "min" in data else None,
