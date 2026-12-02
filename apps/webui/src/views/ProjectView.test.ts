@@ -1,9 +1,11 @@
 import { enableAutoUnmount, flushPromises, mount, RouterLinkStub, type DOMWrapper } from "@vue/test-utils";
 import { afterEach, expect, test, vi } from "vitest";
 
+import { known } from "@/known";
+import type { Part } from "@/parts";
 import { mustPair, session } from "@/session";
 import { board, json, state } from "@/testing/board";
-import { BRIGHTNESS, brightness, greeting, issue, manifest, project, PROJECT_ID } from "@/testing/project";
+import { BRIGHTNESS, brightness, file, greeting, issue, manifest, project, PROJECT_ID } from "@/testing/project";
 import ProjectView from "@/views/ProjectView.vue";
 
 // A board whose answers to the requests the test gives, in order; then the project.
@@ -11,8 +13,8 @@ function boardWith(...answers: Response[]) {
   return board(state(), () => answers.shift() ?? json(project()));
 }
 
-const show = () =>
-  mount(ProjectView, { props: { id: PROJECT_ID }, global: { stubs: { RouterLink: RouterLinkStub } } });
+const show = (part: Part = "summary") =>
+  mount(ProjectView, { props: { id: PROJECT_ID, part }, global: { stubs: { RouterLink: RouterLinkStub } } });
 type View = ReturnType<typeof show>;
 
 const OPERATIONS = `/api/projects/${PROJECT_ID}/operations`;
@@ -37,7 +39,10 @@ const save = async (form: DOMWrapper<Element>): Promise<void> => {
 };
 
 enableAutoUnmount(afterEach);
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  known.value = null;
+});
 
 test("a project: its name, that it has no problems, where to download it, and its variables", async () => {
   const asked = boardWith(json(project()));
@@ -49,8 +54,14 @@ test("a project: its name, that it has no problems, where to download it, and it
   expect(view.text()).toContain("It has no problems.");
   const download = view.get("a[download]");
   expect(download.attributes("href")).toContain(`/api/projects/${PROJECT_ID}/archive`);
-  const sections = view.findAll("section").map((each) => each.findAll(".fold summary").map((fold) => fold.text()));
-  expect(sections).toEqual([[], [], ["shop.varsVariables", "New file"], ["brightnessWhole number", "greetingText"]]);
+  const folds = (heading: string): string[] | undefined =>
+    view
+      .findAll("section")
+      .find((each) => each.get("h2").text() === heading)
+      ?.findAll(".fold summary")
+      .map((each) => each.text());
+  expect(folds("Files")).toEqual(["shop.varsVariables", "New file"]);
+  expect(folds("Variables")).toEqual(["brightnessWhole number", "greetingText"]);
 });
 
 test("a project with problems says how many keep it from running, and lists them all with their file", async () => {
@@ -60,7 +71,7 @@ test("a project with problems says how many keep it from running, and lists them
   await flushPromises();
 
   expect(view.get(".notice-warning").text()).toContain("(1)");
-  const all = view.findAll("section").at(-1);
+  const all = view.findAll("section").find((each) => each.get("h2").text() === "Problems");
   expect(all?.findAll(".issue").map((each) => each.classes())).toEqual([["issue", "issue-error"], ["issue", "issue-warning"]]);
   expect(all?.text()).toContain("Error: The limits of brightness are the wrong way round");
   expect(all?.text()).toContain("Warning: Mars/Olympus is not a time zone.");
@@ -380,4 +391,123 @@ test("two changes asked at once are made one after the other, the second on the 
   await flushPromises();
 
   expect(asked.slice(1).map((each) => (each.body as { revision: string }).revision)).toEqual(["sha256:one", "sha256:two"]);
+});
+
+// --- The parts of a project ------------------------------------------------------------------
+
+const RELAY_BOARD = "8dcf0ea7-1b21-4f87-b33c-213ece6b96da";
+const hardware = (boards: unknown[], elements: unknown[]) =>
+  file("shop.hw", { id: "h1", kind: "hardware", schemaVersion: 1, boards, elements });
+const wired = () =>
+  project({
+    files: [
+      file("project.json", manifest()),
+      hardware(
+        [{ id: RELAY_BOARD, name: "Main board", model: "rpi4b" }],
+        [
+          { id: "e1", name: "Window LED", board: RELAY_BOARD, type: "pwm_output", pin: 18 },
+          { id: "e2", name: "Sensor", board: RELAY_BOARD, type: "thermometer", pin: 99 },
+        ],
+      ),
+    ],
+  });
+const KNOWN = {
+  boards: [{ model: "rpi4b", name: "Raspberry Pi 4 Model B", pins: [{ physical: 12, kind: "gpio", gpio: 18, line: 18 }] }],
+  drivers: [],
+};
+const shownHeadings = (view: View): string[] =>
+  view
+    .findAll("h2")
+    .filter((each) => each.element.closest('[style*="display: none"]') === null)
+    .map((each) => each.text());
+const rows = (view: View): string[][] =>
+  view.findAll(".row").map((row) => row.findAll(".row-name, .row-facts > span").map((each) => each.text()));
+
+test("a project is shown a part at a time, and the links to the parts say which one is open", async () => {
+  boardWith(json(project({ valid: false, problems: [issue()] })));
+  const view = show();
+  await flushPromises();
+  const links = view.findAllComponents(RouterLinkStub).filter((link) => link.classes("part"));
+
+  expect(links.map((link) => link.text())).toEqual(["Summary", "Files", "Variables", "Hardware"]);
+  expect(links.map((link): unknown => link.props("to"))).toEqual(
+    ["", "files", "variables", "hardware"].map((part) => ({ name: "project", params: { id: PROJECT_ID, part } })),
+  );
+  expect(links.map((link) => link.attributes("aria-current"))).toEqual(["page", undefined, undefined, undefined]);
+  expect(shownHeadings(view)).toEqual(["Shop window", "Project", "Problems"]);
+
+  await view.setProps({ part: "files" });
+  expect(shownHeadings(view)).toEqual(["Shop window", "Files"]);
+  await view.setProps({ part: "variables" });
+  expect(shownHeadings(view)).toEqual(["Shop window", "Variables"]);
+  await view.setProps({ part: "hardware" });
+  expect(shownHeadings(view)).toEqual(["Shop window", "Boards", "Elements"]);
+  expect(view.get("nav").findAll("[aria-current=page]").map((link) => link.text())).toEqual(["Hardware"]);
+});
+
+test("what is being typed in one part is still there after a look at another", async () => {
+  boardWith(json(project()));
+  const view = show("variables");
+  await flushPromises();
+  await field(fold(view, "greeting"), INITIAL).setValue("Good evening");
+
+  await view.setProps({ part: "files" });
+  await view.setProps({ part: "variables" });
+
+  expect(field(fold(view, "greeting"), INITIAL).element.value).toBe("Good evening");
+});
+
+test("the hardware is said with what the board knows of it: the name of the model, and the pin of the header", async () => {
+  const asked = boardWith(json(wired()), json(KNOWN));
+  const view = show("hardware");
+  await flushPromises();
+
+  expect(asked.map((each) => each.path)).toEqual([`/api/projects/${PROJECT_ID}`, "/api/hardware"]);
+  expect(rows(view)).toEqual([
+    ["Main board", "Raspberry Pi 4 Model B"],
+    ["Window LED", "Level output (dimmable LED)", "Main board", "GPIO 18, pin 12 of the header"],
+    // A type and a pin this version knows nothing of are said as the file writes them.
+    ["Sensor", "thermometer", "Main board", "GPIO 99"],
+  ]);
+});
+
+test("what the board knows is asked for only by the part that shows it, and once", async () => {
+  const asked = boardWith(json(wired()), json(KNOWN));
+  const view = show();
+  await flushPromises();
+  expect(asked).toHaveLength(1);
+
+  await view.setProps({ part: "hardware" });
+  await flushPromises();
+  await view.setProps({ part: "files" });
+  await view.setProps({ part: "hardware" });
+  await flushPromises();
+
+  expect(asked.map((each) => each.path)).toEqual([`/api/projects/${PROJECT_ID}`, "/api/hardware"]);
+});
+
+test("a board that does not say what it knows leaves the hardware as the project writes it, and is asked again when it is back", async () => {
+  const asked = boardWith(json(wired()), json({ code: "http.500", params: {} }, 500), json(wired()), json(KNOWN));
+  const view = show("hardware");
+  await flushPromises();
+
+  expect(rows(view)[0]).toEqual(["Main board", "rpi4b"]);
+  expect(rows(view)[1]).toEqual(["Window LED", "Level output (dimmable LED)", "Main board", "GPIO 18"]);
+
+  session.online = false;
+  await flushPromises();
+  session.online = true;
+  await flushPromises();
+
+  expect(asked).toHaveLength(4);
+  expect(rows(view)[0]).toEqual(["Main board", "Raspberry Pi 4 Model B"]);
+});
+
+test("a project with no hardware says so", async () => {
+  boardWith(json(project()), json(KNOWN));
+  const view = show("hardware");
+  await flushPromises();
+
+  expect(view.text()).toContain("This project has no boards.");
+  expect(view.text()).toContain("This project has no elements.");
 });

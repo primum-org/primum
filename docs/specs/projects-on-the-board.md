@@ -78,6 +78,7 @@ when the issue is of what was asked, not of a file).
 | `PUT /api/projects[?replace=<revision>]`, the body the `.primum` | Keeps the project and answers it, as `GET` of it would | `project.too_large` (413); `project.archive_refused` (422, with `issues`); `project.exists` (409: `id`, `revision`); `project.unwritable` (500) |
 | `GET /api/projects/{id}` | `{id, name, revision, changedAt, valid, files: [{path, bytes, text}], problems: [issue]}`. `bytes` is the file's size; `text` is `null` for a file that is not UTF-8 or is over 512 KiB (no file a screen edits is; its archive has it) | `project.unknown` (404: `id`); `project.unreadable` (500) |
 | `GET /api/projects/{id}/archive` | The `.primum` file, as kept (`application/zip`) | the same |
+| `GET /api/hardware` | `{boards: [board profile], drivers: [driver manifest]}`: what this version knows and checks its projects against, each as its file is (`board-profiles.md`, `drivers.md`), boards by model and drivers by element type. Read when the service starts | |
 | `POST /api/projects/{id}/operations` with `{"revision": "sha256:…", "operation": {…}}` | Applies the operation (`operations.md`) and answers the project after it | `project.revision_stale` (409: `revision`); `project.operation_refused` (422, with `issues`); `project.unknown`; `project.unreadable`; `project.unwritable` |
 
 Reading, checking and writing a project are off the event loop. Its answer is written on
@@ -109,3 +110,13 @@ The project's page lists its files as a tree (decision 0042). Creating, renaming
 and deleting a file is one operation each, the new file's id made by the browser. A whole
 folder is one operation for each of its files, each on the revision the one before left:
 the first that is refused stops the rest and leaves the ones before it made.
+
+A project is shown in four parts (decision 0045), each with its address: Summary
+(`#/projects/<id>`), Files (`…/files`), Variables (`…/variables`) and Hardware
+(`…/hardware`). A word after the project that is no part shows the first. All four are
+in the page and three are out of sight, so what is typed in one stays while another is
+looked at. Hardware lists the boards and the elements of the `.hw` files and changes
+nothing yet: a board with the name its profile gives its model, an element with its type,
+its board and its pin, as GPIO and as pin of the header. The profiles come from
+`GET /api/hardware`, asked for once when that part is first shown; without an answer the
+model and the GPIO are shown as written, and it is asked again when the board is back.

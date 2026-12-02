@@ -272,6 +272,34 @@
         "title": "KeptProjectBody",
         "type": "object"
       },
+      "KnownHardwareBody": {
+        "additionalProperties": false,
+        "description": "The boards and the element types this version knows: each profile and each manifest\nas its file is (``schemas/board-profile.schema.json``, ``schemas/driver.schema.json``),\nboards by model and drivers by element type.",
+        "properties": {
+          "boards": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Boards",
+            "type": "array"
+          },
+          "drivers": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Drivers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "boards",
+          "drivers"
+        ],
+        "title": "KnownHardwareBody",
+        "type": "object"
+      },
       "OutputCommand": {
         "additionalProperties": false,
         "description": "One of the actions of the output's driver, with the arguments it takes by name:\n``{\"action\": \"on\"}``, ``{\"action\": \"set\", \"arguments\": {\"level\": 40}}``.",
@@ -1158,6 +1186,35 @@
           }
         },
         "summary": "Fire Event"
+      }
+    },
+    "/api/hardware": {
+      "get": {
+        "description": "The board profiles and the driver manifests of this version, as their files are.",
+        "operationId": "known_hardware_api_hardware_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnownHardwareBody"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Known Hardware"
       }
     },
     "/api/outputs/{output_id}": {

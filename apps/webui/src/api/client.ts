@@ -5,6 +5,7 @@ import type {
   DeviceBody,
   ErrorBody,
   IssueBody,
+  KnownHardware,
   PackagesBody,
   PairedBody,
   PairingBody,
@@ -144,6 +145,8 @@ export const api = {
   /** Change a project with an operation, made on the revision this device saw. */
   operate: (project: string, revision: string, operation: Operation) =>
     request<ProjectBody>("POST", `projects/${id(project)}/operations`, { revision, operation }),
+  /** The board profiles and the driver manifests of the version of Primum the board has. */
+  hardware: () => request<KnownHardware>("GET", "hardware"),
   panic: () => request<StateBody>("POST", "panic"),
   releasePanic: () => request<StateBody>("DELETE", "panic"),
 };

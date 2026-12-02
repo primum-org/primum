@@ -25,7 +25,9 @@ from primum_runtime import __version__, systemd
 from primum_runtime.api.broadcast import StateBroadcaster
 from primum_runtime.api.deploy import Deployment, HalFactory, Parts
 from primum_runtime.api.errors import install_error_handlers
+from primum_runtime.api.hardware import router as hardware_router
 from primum_runtime.api.limits import BodyLimit
+from primum_runtime.api.models import KnownHardwareBody
 from primum_runtime.api.pairing import router as pairing_router
 from primum_runtime.api.projects import ProjectStore
 from primum_runtime.api.projects import router as projects_router
@@ -35,6 +37,7 @@ from primum_runtime.control import Controller, Wall
 from primum_runtime.hal import Hal, create_hal
 from primum_runtime.pairing import Pairing
 from primum_runtime.projects import open_projects
+from primum_runtime.shipped import read_shipped
 from primum_runtime.trace import Trace
 
 log = logging.getLogger(__name__)
@@ -63,6 +66,7 @@ def create_app(
     ``app.state.deployment`` is what runs (``api.deploy``); its controller changes when a
     package is activated, so nothing keeps it across requests. ``app.state.projects`` is
     the projects the board keeps (``api.projects``), which are apart from what runs.
+    ``app.state.hardware`` is the boards and drivers this version knows (``api.hardware``).
     """
     notify = systemd.notifier(os.environ if env is None else env)
     watchdog_interval_s = systemd.watchdog_interval_s(os.environ if env is None else env)
@@ -138,6 +142,8 @@ def create_app(
     app.state.unpairings = 0
     projects = open_projects(config.data_dir)
     app.state.projects = ProjectStore(projects, tell_the_state, trusted)
+    # Read once: they ship with this version and are the same until another is installed.
+    app.state.hardware = KnownHardwareBody.of(read_shipped())
     app.state.pairing = Pairing(config.data_dir, time.monotonic) if config.pairing else None
     if not config.pairing:
         log.warning("pairing is off: whoever reaches this service commands it")
@@ -145,6 +151,7 @@ def create_app(
     app.include_router(pairing_router)
     app.include_router(router)
     app.include_router(projects_router)
+    app.include_router(hardware_router)
     # Mounted last: the API's routes are matched first, and the web UI takes every other path.
     if (WEBUI_DIR / "index.html").is_file():
         app.mount("/", _WebUi(directory=WEBUI_DIR, html=True), name="webui")

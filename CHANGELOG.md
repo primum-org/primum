@@ -189,6 +189,11 @@ All notable changes to this project are documented here. The format follows
   be created (hardware, variables, a sequence, an event, a schedule), renamed, moved to
   another folder and deleted, and so can a whole folder, file by file. Deleting asks
   twice: nothing is kept of a deleted file.
+- A project's page in the web interface is now four parts, each with its own address:
+  *Summary*, *Files*, *Variables* and *Hardware*. *Hardware* lists the boards and the
+  elements of the project, each element with its type, its board and its pin, as GPIO and
+  as pin of the header; they cannot be changed there yet.
+- `GET /api/hardware`: the board profiles and the driver manifests the board has.
 - A *Projects* tab in the web interface: the projects the board keeps, a `.primum` file
   given to the board or downloaded from it, and a project opened to see its problems and
   to change its name, description and time zone and, for each variable, its label,
