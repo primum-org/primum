@@ -41,23 +41,24 @@ from primum_core.formats import (
     file_id,
     has_half_a_character,
     is_too_nested,
-    read_manifest,
 )
 from primum_core.generated.model import parse_operation
 from primum_core.generated.schemas import SCHEMAS
 from primum_core.json_values import JsonObject, as_list, as_object, is_array, is_object
+from primum_core.own_problems import (
+    IssuesOf,
+    board_issues,
+    constant_issues,
+    element_issues,
+    manifest_issues,
+    variable_issues,
+)
 from primum_core.pointers import Step, field_name, pointer
-from primum_core.schema_validation import validate, validate_definition
-from primum_core.values import EXPECTED, check_value
-from primum_core.variants import VariableValues, check_variable_values
+from primum_core.schema_validation import validate
 from primum_core.workspace import MANIFEST
-
-type IssuesOf = Callable[[JsonObject], frozenset[Issue]]
 
 OPERATION_SCHEMA = "operation.schema.json"
 PROJECT_SCHEMA = "project.schema.json"
-VARIABLES_SCHEMA = "variables.schema.json"
-VARIABLES_SUFFIX = ".vars"
 FILE_FIELD = "file"
 NAME_FIELD = "name"
 OP_FIELD = "op"
@@ -71,10 +72,13 @@ SET, CREATE, DELETE = "set", "create", "delete"
 
 @dataclass(frozen=True)
 class _Listed:
-    """A kind of thing a ``.vars`` file lists, each with its id: the field that lists them,
-    their definition in the schema, the code that says none has the id asked for, and the
-    problems one has on its own, at its place in its file."""
+    """A kind of thing a project file lists, each with its id: the extension and the schema
+    of the files that list them, the field that lists them, their definition in the schema,
+    the code that says none has the id asked for, and the problems one has on its own, at its
+    place in its file."""
 
+    suffix: str
+    schema: str
     field: str
     definition: str
     unknown: CoreErrorCode
@@ -135,6 +139,7 @@ def apply_operation(files: Files, operation: object) -> Parsed[Files]:
     """The project's files with ``operation`` (a decoded JSON document) applied, or the issues
     that refuse it. Only the file it changes is new; it is written again whole. An operation
     that changes nothing gives back the files it was given."""
+    operation = _as_read(operation)
     issues = tuple(_operation_issues(operation))
     if issues:
         return Parsed(None, issues)
@@ -160,6 +165,22 @@ def apply_operation(files: Files, operation: object) -> Parsed[Files]:
     if added:
         return Parsed(None, tuple(sorted(added, key=_by_place)))
     return Parsed({**files, target.path: written(after)})
+
+
+def _as_read(operation: object) -> object:
+    """``operation`` with its numbers as reading a file takes them: ``2.0`` is the integer
+    ``2`` (``formats``), also inside a list or an object. Done once, before anything judges
+    it: the schema takes ``12.0`` for an integer, and whoever reads the operation after it
+    must find one. One nested too deep is left as it is, to be turned away as such."""
+    return operation if is_too_nested(operation) else _as_json_means(operation)
+
+
+def _as_json_means(value: object) -> object:
+    if is_object(value):
+        return {name: _as_json_means(item) for name, item in value.items()}
+    if is_array(value):
+        return [_as_json_means(item) for item in value]
+    return int(value) if isinstance(value, float) and value.is_integer() else value
 
 
 def _added(before: frozenset[Issue], after: frozenset[Issue], renamed: bool) -> frozenset[Issue]:
@@ -230,9 +251,23 @@ def _not_a_number_issues(operation: object) -> Iterator[Issue]:
     a file and are blamed on it."""
     if not is_object(operation):
         return
-    for name, value in operation.items():
+    for steps, value in _values_in(operation, ()):
         if isinstance(value, int | float) and not _is_finite(value):
-            yield Issue(CoreErrorCode.SCHEMA_EXPECTED_NUMBER, {"field": name})
+            yield Issue(CoreErrorCode.SCHEMA_EXPECTED_NUMBER, {"field": field_name(steps)})
+
+
+def _values_in(value: object, steps: tuple[Step, ...]) -> Iterator[tuple[tuple[Step, ...], object]]:
+    """Every value that is no list and no object, with where it is: an operation may carry
+    one inside another (the configuration of an element). Never deeper than ``MAX_DEPTH``:
+    what is nested further was turned away before."""
+    if is_object(value):
+        for name, item in value.items():
+            yield from _values_in(item, (*steps, name))
+    elif is_array(value):
+        for index, item in enumerate(value):
+            yield from _values_in(item, (*steps, index))
+    else:
+        yield steps, value
 
 
 def _is_finite(value: float) -> bool:
@@ -257,11 +292,7 @@ def _manifest_target(files: Files) -> _Target | tuple[Issue, ...]:
     if isinstance(document, Issue):
         return (document,)
     order = _field_order(SCHEMAS[PROJECT_SCHEMA])
-    return _Target(MANIFEST, document, PROJECT_SCHEMA, (), order, _manifest_issues)
-
-
-def _manifest_issues(document: JsonObject) -> frozenset[Issue]:
-    return frozenset(read_manifest(MANIFEST, written(document)).issues)
+    return _Target(MANIFEST, document, PROJECT_SCHEMA, (), order, manifest_issues)
 
 
 def _listed_target(files: Files, listed: _Listed, wanted: UUID) -> _Target | tuple[Issue, ...]:
@@ -273,7 +304,7 @@ def _listed_target(files: Files, listed: _Listed, wanted: UUID) -> _Target | tup
     found: list[_Target] = []
     unsearched: list[Issue] = []
     for path in sorted(files):
-        if path.suffix.lower() != VARIABLES_SUFFIX:
+        if path.suffix.lower() != listed.suffix:
             continue
         document = json_object(path, files[path])
         if isinstance(document, Issue):
@@ -293,13 +324,13 @@ def _listed_target(files: Files, listed: _Listed, wanted: UUID) -> _Target | tup
 
 def _target_at(path: PurePosixPath, document: Document, listed: _Listed, index: int) -> _Target:
     steps: tuple[Step, ...] = (listed.field, index)
-    order = _field_order(_definition(VARIABLES_SCHEMA, listed.definition))
-    return _Target(path, document, VARIABLES_SCHEMA, steps, order, listed.issues_of(path, steps))
+    order = _field_order(_definition(listed.schema, listed.definition))
+    return _Target(path, document, listed.schema, steps, order, listed.issues_of(path, steps))
 
 
 def _list_problem(path: PurePosixPath, document: JsonObject, listed: _Listed) -> tuple[Issue, ...]:
     """Why a ``.vars`` file has no list to look in or to add to, as reading it says."""
-    issues = validate(VARIABLES_SCHEMA, document, Location(path, file_id=file_id(document)))
+    issues = validate(listed.schema, document, Location(path, file_id=file_id(document)))
     return tuple(issue for issue in issues if issue.params.get("field") == listed.field)
 
 
@@ -314,8 +345,8 @@ def _created(files: Files, kind: _Kind, operation: JsonObject) -> Parsed[Files]:
     path = file_with_id(files, UUID(str(operation[kind.target])))
     if not isinstance(path, PurePosixPath):
         return Parsed(None, path)
-    if path.suffix.lower() != VARIABLES_SUFFIX:
-        wrong = {"path": path.as_posix(), "extension": VARIABLES_SUFFIX}
+    if path.suffix.lower() != listed.suffix:
+        wrong = {"path": path.as_posix(), "extension": listed.suffix}
         return Parsed(None, (Issue(CoreErrorCode.OPERATION_WRONG_FILE_KIND, wrong),))
     document = json_object(path, files[path])
     if isinstance(document, Issue):
@@ -364,96 +395,12 @@ def _indices_with_id(items: object, wanted: UUID) -> Iterator[int]:
             yield index
 
 
-def _variable_issues(path: PurePosixPath, steps: tuple[Step, ...]) -> IssuesOf:
-    """The problems of the variable at ``steps``, on its own: the ones ``primum validate``
-    gives about it, whatever the rest of its file has. A problem elsewhere in the file does
-    not hide this variable's, nor does it count against an operation on it.
-
-    Nor does a field the schema finds fault with hide the rest: the values are checked on
-    whatever of them can be judged (``_values_to_judge``)."""
-
-    def issues_of(document: JsonObject) -> frozenset[Issue]:
-        location = Location(path, file_id=file_id(document))
-        variable = _at(document, steps)
-        malformed = frozenset(
-            validate_definition(VARIABLES_SCHEMA, "variable", variable, location, steps)
-        )
-        values = _values_to_judge(variable)
-        if values is None:
-            return malformed
-        return malformed | frozenset(check_variable_values(values, steps, location))
-
-    return issues_of
-
-
-def _constant_issues(path: PurePosixPath, steps: tuple[Step, ...]) -> IssuesOf:
-    """The problems of the constant at ``steps``, on its own: what its schema says, and its
-    value against its type when both can be judged."""
-
-    def issues_of(document: JsonObject) -> frozenset[Issue]:
-        location = Location(path, file_id=file_id(document))
-        constant = _at(document, steps)
-        malformed = frozenset(
-            validate_definition(VARIABLES_SCHEMA, "constant", constant, location, steps)
-        )
-        if not is_object(constant):
-            return malformed
-        value_type, value = constant.get("type"), constant.get("value")
-        if not isinstance(value_type, str) or value_type not in EXPECTED:
-            return malformed
-        if not isinstance(value, str | int | float | bool):
-            return malformed
-        wrong = check_value(value, value_type, (*steps, "value"), location)
-        return malformed if wrong is None else malformed | {wrong}
-
-    return issues_of
-
-
-def _values_to_judge(variable: object) -> VariableValues | None:
-    """The values of a variable as its JSON has them, each one taken if it is what its schema
-    asks and left out if not: a field the schema does not know (a newer Primum's), a limit
-    that is a text, an initial value that is missing, ``null`` or a list. What is left is
-    checked as ever. A name that is none is no reason to check nothing: the issues then name
-    no one, and point at the variable all the same.
-
-    Only a type that is not one leaves nothing to judge: whether limits, a step or an initial
-    value fit depends on it, so they are judged once the variable has one, which
-    ``set_variable`` can give it."""
-    if not is_object(variable):
-        return None
-    value_type = variable.get("type")
-    if not isinstance(value_type, str) or value_type not in EXPECTED:
-        return None
-    name, initial = variable.get("name"), variable.get("initial")
-    return VariableValues(
-        name=name if isinstance(name, str) else "",
-        type=value_type,
-        initial=initial if isinstance(initial, str | int | float | bool) else None,
-        min=_number(variable.get("min")),
-        max=_number(variable.get("max")),
-        step=_number(variable.get("step")),
-    )
-
-
-def _number(value: object) -> float | None:
-    """A JSON number as the model reads it, a float; ``None`` for anything else."""
-    if isinstance(value, bool) or not isinstance(value, int | float):
-        return None
-    return float(value)
-
-
 def _definition(schema: str, definition: str) -> JsonObject:
     return as_object(as_object(SCHEMAS[schema]["$defs"])[definition])
 
 
 def _field_order(schema: JsonObject) -> Sequence[str]:
     return tuple(as_object(schema["properties"]))
-
-
-def _at(document: object, steps: tuple[Step, ...]) -> object:
-    for step in steps:
-        document = as_list(document)[step] if isinstance(step, int) else as_object(document)[step]
-    return document
 
 
 def _changed(
@@ -482,18 +429,11 @@ def _edited(
     of the schema, so a file reads the same whoever edited it. A field the schema does not
     know (a misspelling) is kept, after the others: it is a problem to show, not to lose."""
     cleared = as_list(operation.get(CLEAR_FIELD, []))
-    set_ = {
-        name: _as_json_means(value) for name, value in operation.items() if name in kind.settable
-    }
+    set_ = {name: value for name, value in operation.items() if name in kind.settable}
     merged = {**fields, **set_}
     known = [name for name in order if name in merged]
     unknown = [name for name in merged if name not in order]
     return {name: merged[name] for name in (*known, *unknown) if name not in cleared}
-
-
-def _as_json_means(value: object) -> object:
-    """A number as reading a file takes it: ``2.0`` is the integer ``2`` (``formats``)."""
-    return int(value) if isinstance(value, float) and value.is_integer() else value
 
 
 def _holds_only_json(value: object) -> bool:
@@ -534,16 +474,37 @@ def _dumped(document: JsonObject) -> str:
     return json.dumps(document, sort_keys=True, ensure_ascii=False)
 
 
-def _by_place(issue: Issue) -> tuple[str, str]:
-    return (issue.location.pointer if issue.location else "", issue.code)
+def _by_place(issue: Issue) -> tuple[str, str, str]:
+    """Where an issue is, then what it is and of which field: two fields an object lacks are
+    the same code at the same place, and must still come in one order every run."""
+    place = issue.location.pointer if issue.location else ""
+    return (place, issue.code, str(issue.params.get("field", "")))
 
 
+VARIABLES_FILE = (".vars", "variables.schema.json")
+HARDWARE_FILE = (".hw", "hardware.schema.json")
 VARIABLES = _Listed(
-    "variables", "variable", CoreErrorCode.OPERATION_UNKNOWN_VARIABLE, _variable_issues
+    *VARIABLES_FILE,
+    "variables",
+    "variable",
+    CoreErrorCode.OPERATION_UNKNOWN_VARIABLE,
+    variable_issues,
 )
 CONSTANTS = _Listed(
-    "constants", "constant", CoreErrorCode.OPERATION_UNKNOWN_CONSTANT, _constant_issues
+    *VARIABLES_FILE,
+    "constants",
+    "constant",
+    CoreErrorCode.OPERATION_UNKNOWN_CONSTANT,
+    constant_issues,
 )
+BOARDS = _Listed(
+    *HARDWARE_FILE, "boards", "hardwareBoard", CoreErrorCode.OPERATION_UNKNOWN_BOARD, board_issues
+)
+ELEMENTS = _Listed(
+    *HARDWARE_FILE, "elements", "element", CoreErrorCode.OPERATION_UNKNOWN_ELEMENT, element_issues
+)
+BOARD_FIELDS = "name model"
+ELEMENT_FIELDS = "name board type pin activeLow bus address config"
 VARIABLE_FIELDS = "name type initial label min max step persistent setting"
 CONSTANT_FIELDS = "name type value"
 KINDS: Mapping[str, _Kind] = {
@@ -566,6 +527,22 @@ KINDS: Mapping[str, _Kind] = {
     ),
     "set_constant": _kind("constant", CONSTANT_FIELDS, listed=CONSTANTS),
     "delete_constant": _kind("constant", "", listed=CONSTANTS, verb=DELETE),
+    "create_board": _kind(
+        FILE_FIELD, f"id {BOARD_FIELDS}", required="id name model", listed=BOARDS, verb=CREATE
+    ),
+    "set_board": _kind("board", BOARD_FIELDS, listed=BOARDS),
+    "delete_board": _kind("board", "", listed=BOARDS, verb=DELETE),
+    "create_element": _kind(
+        FILE_FIELD,
+        f"id {ELEMENT_FIELDS}",
+        required="id name board type",
+        listed=ELEMENTS,
+        verb=CREATE,
+    ),
+    "set_element": _kind(
+        "element", ELEMENT_FIELDS, "pin activeLow bus address config", listed=ELEMENTS
+    ),
+    "delete_element": _kind("element", "", listed=ELEMENTS, verb=DELETE),
     "create_file": _kind(None, "id path name", required="id path"),
     "move_file": _kind(FILE_FIELD, "path", required="path"),
     "delete_file": _kind(FILE_FIELD, ""),

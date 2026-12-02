@@ -9,12 +9,20 @@ import pytest
 
 from primum_core.errors import CoreErrorCode, Issue
 from primum_core.formats import MAX_DEPTH
+from primum_core.generated.schemas import SCHEMAS
 from primum_core.json_values import as_list, as_object
-from primum_core.operations import apply_operation
+from primum_core.operations import KINDS, apply_operation
 
 type Files = dict[PurePosixPath, bytes]
 type Found = list[tuple[CoreErrorCode, dict[str, object], str | None]]
 
+# The operations there are, as their schema lists them.
+OPS = tuple(
+    str(op)
+    for op in as_list(
+        as_object(as_object(SCHEMAS["operation.schema.json"]["properties"])["op"])["enum"]
+    )
+)
 MANIFEST = PurePosixPath("project.json")
 VARS = PurePosixPath("shop.vars")
 INNER_VARS = PurePosixPath("night/night.vars")
@@ -173,18 +181,7 @@ WRONG_SHAPES: list[tuple[object, tuple[CoreErrorCode, dict[str, object], None]]]
             CoreErrorCode.SCHEMA_NOT_ALLOWED,
             {
                 "field": "op",
-                "allowed": (
-                    "set_project",
-                    "create_variable",
-                    "set_variable",
-                    "delete_variable",
-                    "create_constant",
-                    "set_constant",
-                    "delete_constant",
-                    "create_file",
-                    "move_file",
-                    "delete_file",
-                ),
+                "allowed": OPS,
             },
             None,
         ),
@@ -757,3 +754,7 @@ def test_an_operation_nested_deeper_than_any_is_refused_and_not_walked() -> None
     refused = _refused({"op": "set_project", "name": name})
 
     assert refused == [(CoreErrorCode.OPERATION_TOO_NESTED, {"max": MAX_DEPTH}, None)]
+
+
+def test_every_op_of_the_schema_is_one_core_applies_and_no_other() -> None:
+    assert tuple(KINDS) == OPS

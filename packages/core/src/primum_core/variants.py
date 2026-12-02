@@ -222,6 +222,15 @@ def _element_fields(element: Element) -> Mapping[str, bool]:
     }
 
 
+def check_element_case(
+    element_type: str, present: Mapping[str, bool], steps: tuple[Step, ...], location: Location
+) -> tuple[Issue, ...]:
+    """What an element at ``steps`` lacks or has too much of for its type, given which of
+    ``pin``, ``bus``, ``address`` and ``activeLow`` it has: for whoever judges one that is
+    not read yet (``primum_core.own_problems``)."""
+    return tuple(_check(ELEMENT_CASES[element_type], present, steps, location))
+
+
 def _event_fields(event: Event) -> Mapping[str, bool]:
     return {"element": event.element is not None, "trigger": event.trigger is not None}
 

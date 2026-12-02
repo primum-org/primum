@@ -21,6 +21,12 @@ the operation changed.
 | `create_constant` | the constants of a `.vars` file: a new one, last | `file`, the id of the `.vars` file | `id`, `name`, `type`, `value` (all needed) | |
 | `set_constant` | one constant of a `.vars` file | `constant`, its id | `name`, `type`, `value` | |
 | `delete_constant` | the constants of a `.vars` file: one fewer | `constant`, its id | | |
+| `create_board` | the boards of a `.hw` file: a new one, last | `file`, the id of the `.hw` file | `id`, `name`, `model` (all needed) | |
+| `set_board` | one board of a `.hw` file | `board`, its id | `name`, `model` | |
+| `delete_board` | the boards of a `.hw` file: one fewer | `board`, its id | | |
+| `create_element` | the elements of a `.hw` file: a new one, last | `file`, the id of the `.hw` file | `id`, `name`, `board`, `type` (all needed), `pin`, `activeLow`, `bus`, `address`, `config` | |
+| `set_element` | one element of a `.hw` file | `element`, its id | `name`, `board`, `type`, `pin`, `activeLow`, `bus`, `address`, `config` | `pin`, `activeLow`, `bus`, `address`, `config` |
+| `delete_element` | the elements of a `.hw` file: one fewer | `element`, its id | | |
 | `create_file` | which files there are: a new one | nothing: it gives the new file its `id` | `id`, `path` (both needed), `name` | |
 | `move_file` | where a file is | `file`, its id | `path` (needed) | |
 | `delete_file` | which files there are: one fewer | `file`, its id | | |
@@ -33,6 +39,8 @@ the operation changed.
 - A field that is not given is left as it is. `clear` lists optional fields to take away.
   An operation on a file has none to take away: `clear` is no field of it, even empty
   (`schema.unexpected_field`).
+- A whole number given with a fraction (`12.0`) is the integer it means, wherever it is in
+  the operation: it is read so once, before anything judges it, as reading a file does.
 - An operation is whole: it is applied with everything it says, or not at all. Limits and the
   initial value that only make sense together go in one operation.
 - **A name or a type changed changes that variable or constant alone** (decision 0043).
@@ -51,6 +59,26 @@ the operation changed.
   another already has is not a problem of its own: it is created, and the project says so.
 - **Deleting is never refused for what uses it**, nor for what the variable or constant is:
   one with problems is deleted all the same.
+
+Boards and elements follow the same rules (decision 0044), with these of their own:
+
+- **An operation judges the shape of an element, not its wiring.** What refuses one is
+  what its schema says and the fields its type needs or does not take: a `pin` for a
+  digital or a PWM element, a `bus` and an `address` for an I2C device, no `activeLow` on a
+  PWM output. Whether its board is there, has that pin and has it free, whether there is a
+  profile for a board's model and whether the driver takes the configuration depend on the
+  rest of the project and on the profiles and drivers `load_workspace` is given: the
+  element is created or changed, and the project says so.
+- **A type is changed with what it needs, in the same operation**, as a variable's: an
+  input made an I2C device gives `bus` and `address` and clears `pin`. The element keeps
+  its id, so the sequences and events that use it still do.
+- **`config` is given whole**: the list replaces the one the element had; `clear` takes it
+  away. A whole number given with a fraction inside it is written as an integer, as
+  everywhere.
+- **An element is wired to another board by setting `board`.** A board deleted leaves its
+  elements wired to none, with the problem that says so.
+- `type` is one field for variables, constants and elements; the type of one is no type of
+  another, and is refused as a problem of the object (`schema.not_allowed`, at its place).
 
 ## Operations on files
 
@@ -134,10 +162,11 @@ What cannot be done with them yet:
    not exactly (above 2^53) is taken, as reading a file takes it; see the plan.
 2. **What it names is not there.** `operation.unknown_variable` or
    `operation.unknown_constant`, with the `id`: no `.vars` file has that variable or that
-   constant (a constant's id names no variable, nor the other way round). For
-   `create_variable` and `create_constant`, `operation.unknown_file` when no project file
-   has the id of `file`, and `operation.wrong_file_kind` (`path`, `extension`) when the
-   file that has it is not a `.vars` file. Files are looked in as the JSON they hold, whatever problems they
+   constant (a constant's id names no variable, nor the other way round);
+   `operation.unknown_board` or `operation.unknown_element` the same for a `.hw` file. For
+   an operation that creates, `operation.unknown_file` when no project file has the id of
+   `file`, and `operation.wrong_file_kind` (`path`, `extension`) when the file that has it
+   is not of the kind that lists such things (`.vars`, `.hw`). Files are looked in as the JSON they hold, whatever problems they
    have; a `.vars` file that is not a JSON object cannot be looked in, and its problem comes
    with the answer, as does one whose `variables` (or `constants`) is missing or no list. An
    id that two variables have names neither
@@ -207,4 +236,5 @@ on which revision of the project (the board's API, block 5.4b); operations on a 
 folder (each of its files is moved or taken away, one operation each); naming a file that
 has no id; a variable or a constant renamed in every file that writes it; moving one to
 another `.vars` file or to another place in its list; what a `.vars` file exports and
-imports; operations on elements, sequences and automations (5.5 to 5.7).
+imports; one option of an element's configuration changed by itself; operations on
+sequences and automations (5.6, 5.7).

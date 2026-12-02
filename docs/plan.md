@@ -1584,10 +1584,22 @@ control on the API there is · 5.4 the project on the board and the first edit o
     renamed: the issue carries the name, so the problem it had counted as a new one under
     the new name. The problems are compared without the name when the operation gives one;
     with a test that failed before.
+  - **a-2, second part, `core`, boards and elements: code done** (decision 0044).
+    `create_board`, `set_board`, `delete_board`, `create_element`, `set_element`,
+    `delete_element`. An operation judges the shape of an element (the fields its type
+    needs); its pin, its board and its driver's options are the project's to say. A type
+    changes with what it needs; `config` is replaced whole. The checks of an object's own
+    problems are in `primum_core.own_problems`. Two issues of one code at one place
+    (two fields an I2C device lacks) came in any order: they are ordered by field too.
+    Not tried on a Pi: nothing here moves hardware.
+  - After review of the second part: `"pin": 12.0` (or `address`) raised a `TypeError`
+    instead of being applied: the schema takes it for an integer and the model that reads
+    the operation did not. The operation's numbers are now read as a file's are, once, on
+    the way in; with a test that failed before.
   - Noted in a-2, not done: a rename that rewrites every use; moving a variable to
     another `.vars` file or place in its list; exports and imports of a `.vars` file;
-    `operations.py` holds the manifest, the listed things and what they share, and is
-    due a split when the hardware operations come.
+    one option of an element's configuration changed by itself; an operation that checks
+    a pin against the board's profile before it is applied.
   - Noted in b, not done: a folder changed is not one change (it needs an operation of
     `core`); an empty folder cannot be made; no drag and drop; no icons for the kinds
     (not drawn yet); deleting a folder does not list who uses its files; a file moved to

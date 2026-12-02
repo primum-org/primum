@@ -179,6 +179,9 @@ All notable changes to this project are documented here. The format follows
   project being given to the board.
 - Operations to create a file in a project, to move or rename one and to delete one, in
   `primum-core`; a board that keeps the project applies them. No screen uses them yet.
+- Operations to add a board or an element to a project's hardware, to change one (name,
+  pin, type, configuration) and to delete it, in `primum-core`; a board that keeps the
+  project applies them. No screen uses them yet.
 - Operations to create a variable or a constant in a project, to rename one, to change
   its type and to delete it, in `primum-core`; a board that keeps the project applies
   them. No screen uses them yet.
