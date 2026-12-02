@@ -22,8 +22,8 @@ which projects, and with what values for what is only known while running.
 - **Only a project with no errors has a preview** (Joan's choice). The board answers the
   errors instead. A preview of what can be understood of a broken project could show what
   the board would never do.
-- **A variable is read at its initial value** (recommended; Joan's card open when this was
-  written), and the preview says which variables it read and with what value.
+- **A variable is read at its initial value** (Joan's choice), and the preview says which
+  variables it read and with what value.
 - **It is the sequence alone**: no other sequence, no hand on an output, no priority.
 - **A component has no preview of its own.**
 - **The board gives it for a project it keeps**, by the id of the sequence
