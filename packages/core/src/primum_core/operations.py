@@ -315,8 +315,10 @@ def _created(files: Files, kind: _Kind, operation: JsonObject) -> Parsed[Files]:
     issues = target.issues_of(after) if _holds_only_json(after) else frozenset[Issue]()
     if issues:
         # They are of what was asked for: there is no place in a file for them to point at.
-        nowhere = {replace(issue, location=None) for issue in issues}
-        return Parsed(None, tuple(sorted(nowhere, key=lambda issue: issue.code)))
+        # Put in order while they still have the place they would be at: without it, two of
+        # one code have nothing to tell them apart, and a set gives them in any order.
+        in_order = sorted(issues, key=_by_place)
+        return Parsed(None, tuple(replace(issue, location=None) for issue in in_order))
     return _written(files, target, after)
 
 
@@ -398,8 +400,8 @@ def _values_to_judge(variable: object) -> VariableValues | None:
     no one, and point at the variable all the same.
 
     Only a type that is not one leaves nothing to judge: whether limits, a step or an initial
-    value fit depends on it, so they are judged once the variable has one. No operation gives
-    it one yet (block 5.5)."""
+    value fit depends on it, so they are judged once the variable has one, which
+    ``set_variable`` can give it."""
     if not is_object(variable):
         return None
     value_type = variable.get("type")

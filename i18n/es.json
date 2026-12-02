@@ -1113,7 +1113,7 @@
       "hint": "Elige un fichero {extension} del proyecto, o crea uno."
     },
     "operation.unknown_file": {
-      "message": "El proyecto no tiene ningún fichero {id} que se pueda mover o quitar.",
+      "message": "El proyecto no tiene ningún fichero {id}.",
       "hint": "Puede que ya se haya quitado, o que no se pueda leer. Carga el proyecto de nuevo."
     },
     "operation.path_unsafe": {

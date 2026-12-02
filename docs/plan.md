@@ -1575,6 +1575,11 @@ control on the API there is · 5.4 the project on the board and the first edit o
     `.vars` file by id and brings its own id. A rename changes that one alone: who wrote
     the old name is left with a problem the project lists. The board applies them as it
     is: tested through its store. Second part: boards and elements of a `.hw` file.
+  - After review of a-2: the problems of a new variable or constant came in the order of
+    a set once their place was taken away, so two of one code changed places from one run
+    to the next; they are put in order by their place first (the test failed under four of
+    six hash seeds before). `operation.unknown_file` no longer speaks of moving or taking
+    away: creating a variable gives it too.
   - Noted in a-2, not done: a rename that rewrites every use; moving a variable to
     another `.vars` file or place in its list; exports and imports of a `.vars` file;
     `operations.py` holds the manifest, the listed things and what they share, and is

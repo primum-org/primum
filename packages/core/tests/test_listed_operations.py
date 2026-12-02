@@ -474,3 +474,15 @@ def test_a_variable_an_automation_sets_is_renamed_and_the_project_is_left_with_t
     after = _applied({"op": "set_variable", "variable": BRIGHTNESS, "name": "level"}, files)
 
     assert _errors(after) != []
+
+
+def test_the_problems_of_a_new_thing_come_in_the_order_of_their_place_whatever_the_run() -> None:
+    limited = _create_variable(type="text", initial="", min=0, max=1, step=1)
+
+    found = _refused(limited)
+
+    assert [(code, params["field"]) for code, params, _ in found] == [
+        (CoreErrorCode.SCHEMA_UNEXPECTED_FIELD, "variables[2].max"),
+        (CoreErrorCode.SCHEMA_UNEXPECTED_FIELD, "variables[2].min"),
+        (CoreErrorCode.SCHEMA_UNEXPECTED_FIELD, "variables[2].step"),
+    ]
