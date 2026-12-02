@@ -10,7 +10,8 @@ from uuid import UUID
 
 from primum_core.errors import CoreErrorCode, Issue, Location
 from primum_core.formats import PROJECT_FILE_FORMATS, decode
-from primum_core.json_values import JsonObject, is_array, is_object
+from primum_core.json_values import JsonObject, as_list, as_object, is_array, is_object
+from primum_core.pointers import Step
 
 type Files = Mapping[PurePosixPath, bytes]
 type Document = dict[str, object]
@@ -88,3 +89,10 @@ def holds_id(document: object, wanted: UUID) -> bool:
         elif is_array(value):
             left.extend(value)
     return False
+
+
+def at(document: object, steps: tuple[Step, ...]) -> object:
+    """What ``document`` holds at ``steps``: the name of a field or the index of an item."""
+    for step in steps:
+        document = as_list(document)[step] if isinstance(step, int) else as_object(document)[step]
+    return document
