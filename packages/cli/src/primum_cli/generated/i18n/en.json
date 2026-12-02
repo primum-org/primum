@@ -1183,6 +1183,10 @@
       "message": "The project has no element {id} that can be changed.",
       "hint": "It may have been deleted, or its file cannot be read. Load the project again."
     },
+    "operation.unknown_clip": {
+      "message": "The project has no clip {id} that can be changed.",
+      "hint": "It may have been deleted, or its file cannot be read. Load the project again."
+    },
     "operation.wrong_file_kind": {
       "message": "{path} is not a {extension} file, and this goes in one.",
       "hint": "Choose a {extension} file of the project, or create one."

@@ -27,6 +27,10 @@ the operation changed.
 | `create_element` | the elements of a `.hw` file: a new one, last | `file`, the id of the `.hw` file | `id`, `name`, `board`, `type` (all needed), `pin`, `activeLow`, `bus`, `address`, `config` | |
 | `set_element` | one element of a `.hw` file | `element`, its id | `name`, `board`, `type`, `pin`, `activeLow`, `bus`, `address`, `config` | `pin`, `activeLow`, `bus`, `address`, `config` |
 | `delete_element` | the elements of a `.hw` file: one fewer | `element`, its id | | |
+| `set_sequence` | what a `.sec` file says of its sequence | `sequence`, the id of the `.sec` file | `name`, `description`, `priority`, `exclusiveGroup`, `whenDone`, `whenStartedAgain` | `description`, `priority`, `exclusiveGroup`, `whenDone`, `whenStartedAgain` |
+| `create_clip` | the clips of a `.sec` file: a new one, last on the track of its element | `file`, the id of the `.sec` file | `id`, `element`, `atMs`, `durationMs`, `action` (all needed), `arguments` | |
+| `set_clip` | one clip of a `.sec` file | `clip`, its id | `atMs`, `durationMs`, `action`, `arguments` | `arguments` |
+| `delete_clip` | the clips of a `.sec` file: one fewer | `clip`, its id | | |
 | `create_file` | which files there are: a new one | nothing: it gives the new file its `id` | `id`, `path` (both needed), `name` | |
 | `move_file` | where a file is | `file`, its id | `path` (needed) | |
 | `delete_file` | which files there are: one fewer | `file`, its id | | |
@@ -79,6 +83,39 @@ Boards and elements follow the same rules (decision 0044), with these of their o
   elements wired to none, with the problem that says so.
 - `type` is one field for variables, constants and elements; the type of one is no type of
   another, and is refused as a problem of the object (`schema.not_allowed`, at its place).
+
+Sequences and their clips follow the same rules (decision 0048), with these of their own:
+
+```json
+{ "op": "set_sequence", "sequence": "f12a…", "priority": 10, "clear": ["exclusiveGroup"] }
+{ "op": "create_clip", "file": "f12a…", "id": "4aaf…", "element": "f346…",
+  "atMs": 0, "durationMs": 2000, "action": "fade", "arguments": [{ "name": "to", "value": 80 }] }
+{ "op": "set_clip", "clip": "4aaf…", "atMs": 500 }
+{ "op": "delete_clip", "clip": "4aaf…" }
+```
+
+- **`set_sequence` changes what the sequence says of itself**, and is named by the id of
+  its `.sec` file, which is the sequence's. Its parameters, its tracks and its blocks are
+  not fields it gives. What refuses it is what the schema says of the fields it changes: a
+  problem in a clip or a block neither hides one of these nor counts against the
+  operation. A field cleared goes back to the value the sequence has without it.
+- **A track has no operation.** It is the clips of one element: `create_clip` says the
+  `element`, and the clip goes last on the first track of that element, or on a new track,
+  last, when the sequence has none. `delete_clip` of the last clip of a track takes the
+  track away. A clip does not say its element, its track does: `set_clip` moves none to
+  another element.
+- **An operation judges the shape of a clip, not what it asks.** What refuses one is what
+  its schema says: a time or a length below zero, an action that is no name. Whether its
+  element is there and has that action, whether the action takes those arguments, whether
+  another clip of the track is in its way and whether a name it takes a value from is seen
+  depend on the rest of the project and on the drivers: the clip is created or changed,
+  and the project says so.
+- **`arguments` is given whole**, as an element's `config`: the list replaces the one the
+  clip had; `clear` takes it away. Each is a value written (`value`) or the name it is
+  taken from (`valueOf`).
+- The order of the clips of a track is the order they were made in; nothing depends on it,
+  since each says its time.
+- No operation changes the parameters or the blocks of a sequence yet.
 
 ## Operations on files
 
@@ -163,10 +200,13 @@ What cannot be done with them yet:
 2. **What it names is not there.** `operation.unknown_variable` or
    `operation.unknown_constant`, with the `id`: no `.vars` file has that variable or that
    constant (a constant's id names no variable, nor the other way round);
-   `operation.unknown_board` or `operation.unknown_element` the same for a `.hw` file. For
+   `operation.unknown_board` or `operation.unknown_element` the same for a `.hw` file, and
+   `operation.unknown_clip` for the tracks of a `.sec` file (a track that is no object, or
+   whose `clips` is no list, holds none to find). `set_sequence` names a file:
+   `operation.unknown_file`, or `operation.wrong_file_kind` when it is no `.sec`. For
    an operation that creates, `operation.unknown_file` when no project file has the id of
    `file`, and `operation.wrong_file_kind` (`path`, `extension`) when the file that has it
-   is not of the kind that lists such things (`.vars`, `.hw`). Files are looked in as the JSON they hold, whatever problems they
+   is not of the kind that lists such things (`.vars`, `.hw`, `.sec`). Files are looked in as the JSON they hold, whatever problems they
    have; a `.vars` file that is not a JSON object cannot be looked in, and its problem comes
    with the answer, as does one whose `variables` (or `constants`) is missing or no list. An
    id that two variables have names neither

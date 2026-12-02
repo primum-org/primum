@@ -1183,6 +1183,10 @@
       "message": "El proyecto no tiene ningún elemento {id} que se pueda cambiar.",
       "hint": "Puede que se haya borrado, o que su archivo no se pueda leer. Carga el proyecto de nuevo."
     },
+    "operation.unknown_clip": {
+      "message": "El proyecto no tiene ningún clip {id} que se pueda cambiar.",
+      "hint": "Puede que se haya borrado, o que su archivo no se pueda leer. Carga el proyecto de nuevo."
+    },
     "operation.wrong_file_kind": {
       "message": "{path} no es un fichero {extension}, y esto va en uno.",
       "hint": "Elige un fichero {extension} del proyecto, o crea uno."

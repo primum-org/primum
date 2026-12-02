@@ -15,7 +15,7 @@ from primum_core.errors import Issue, Location
 from primum_core.formats import file_id, read_manifest
 from primum_core.json_values import JsonObject, is_object
 from primum_core.pointers import Step
-from primum_core.schema_validation import validate_definition
+from primum_core.schema_validation import validate, validate_definition
 from primum_core.values import EXPECTED, check_value
 from primum_core.variants import (
     ELEMENT_CASES,
@@ -29,6 +29,9 @@ type IssuesOf = Callable[[JsonObject], frozenset[Issue]]
 
 VARIABLES_SCHEMA = "variables.schema.json"
 HARDWARE_SCHEMA = "hardware.schema.json"
+SEQUENCE_SCHEMA = "sequence.schema.json"
+# What a sequence lists: each has problems of its own, which are not the sequence's.
+SEQUENCE_LISTS = ("parameters", "tracks", "blocks")
 
 
 def manifest_issues(document: JsonObject) -> frozenset[Issue]:
@@ -153,5 +156,40 @@ def element_issues(path: PurePosixPath, steps: tuple[Step, ...]) -> IssuesOf:
             "activeLow": element.get("activeLow") is True,
         }
         return malformed | frozenset(check_element_case(element_type, present, steps, location))
+
+    return issues_of
+
+
+def sequence_issues(path: PurePosixPath) -> IssuesOf:
+    """The problems of what a sequence says of itself: what its schema says of its own
+    fields. What it lists (its parameters, its tracks and their clips, its blocks) has
+    problems of its own, which neither hide these nor count against an operation on them.
+    What its priority and its exclusive group mean beside other sequences is the project's
+    to say."""
+
+    def issues_of(document: JsonObject) -> frozenset[Issue]:
+        location = Location(path, file_id=file_id(document))
+        return frozenset(
+            issue for issue in validate(SEQUENCE_SCHEMA, document, location) if _is_own(issue)
+        )
+
+    return issues_of
+
+
+def _is_own(issue: Issue) -> bool:
+    place = issue.location.pointer if issue.location else ""
+    return not any(place == f"/{name}" or place.startswith(f"/{name}/") for name in SEQUENCE_LISTS)
+
+
+def clip_issues(path: PurePosixPath, steps: tuple[Step, ...]) -> IssuesOf:
+    """The problems of the clip at ``steps``, on its own: what its schema says. Whether its
+    element is there and has that action, whether the action takes those arguments and
+    whether another clip of its track is in its way depend on the rest of the project and on
+    the drivers: ``load_workspace`` says so, an operation does not."""
+
+    def issues_of(document: JsonObject) -> frozenset[Issue]:
+        location = Location(path, file_id=file_id(document))
+        clip = at(document, steps)
+        return frozenset(validate_definition(SEQUENCE_SCHEMA, "clip", clip, location, steps))
 
     return issues_of
