@@ -59,6 +59,7 @@ PROJECT_SCHEMA = "project.schema.json"
 VARIABLES_SCHEMA = "variables.schema.json"
 VARIABLES_SUFFIX = ".vars"
 FILE_FIELD = "file"
+NAME_FIELD = "name"
 OP_FIELD = "op"
 CLEAR_FIELD = "clear"
 # Issues of an operation point at no file: this place is only for reading it, and is dropped.
@@ -155,10 +156,26 @@ def apply_operation(files: Files, operation: object) -> Parsed[Files]:
         return Parsed(None, _unwritable(target, after))
     if _holds_only_json(before) and _dumped(before) == _dumped(after):
         return Parsed(files)
-    added = target.issues_of(after) - target.issues_of(before)
+    added = _added(target.issues_of(before), target.issues_of(after), NAME_FIELD in document)
     if added:
         return Parsed(None, tuple(sorted(added, key=_by_place)))
     return Parsed({**files, target.path: written(after)})
+
+
+def _added(before: frozenset[Issue], after: frozenset[Issue], renamed: bool) -> frozenset[Issue]:
+    """The problems the object has now and did not have. An issue says whose it is by name
+    (``variable.initial_out_of_range`` of *brightness*): under another name the problem it
+    had is the same one, not a new one, so an operation that gives a name compares them
+    without it. What is refused is said with the name the operation gives."""
+    if not renamed:
+        return after - before
+    had = {_unnamed(issue) for issue in before}
+    return frozenset(issue for issue in after if _unnamed(issue) not in had)
+
+
+def _unnamed(issue: Issue) -> Issue:
+    params = {name: value for name, value in issue.params.items() if name != NAME_FIELD}
+    return replace(issue, params=params)
 
 
 def _operation_issues(operation: object) -> Iterator[Issue]:

@@ -1580,6 +1580,10 @@ control on the API there is · 5.4 the project on the board and the first edit o
     to the next; they are put in order by their place first (the test failed under four of
     six hash seeds before). `operation.unknown_file` no longer speaks of moving or taking
     away: creating a variable gives it too.
+  - After the second review of a-2: a variable with a problem of its values could not be
+    renamed: the issue carries the name, so the problem it had counted as a new one under
+    the new name. The problems are compared without the name when the operation gives one;
+    with a test that failed before.
   - Noted in a-2, not done: a rename that rewrites every use; moving a variable to
     another `.vars` file or place in its list; exports and imports of a `.vars` file;
     `operations.py` holds the manifest, the listed things and what they share, and is

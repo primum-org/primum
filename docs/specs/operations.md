@@ -148,6 +148,11 @@ What cannot be done with them yet:
    0. The issues are the ones `primum validate` gives about that object, with their place in
    the file: for `set_project` the manifest, for `set_variable` the variable alone.
 
+   A problem it had under another name is not a new one: an issue says whose it is by
+   name, so an operation that gives a `name` compares the problems without it. A variable
+   whose `initial` is outside its limits can be renamed; what an operation is refused for is
+   said with the name it gives.
+
    No state of a variable hides a problem an operation brings to its values:
    - A field the schema finds fault with does not stop the checks. Each value that is what
      its schema asks is checked and the others are left out: a field the schema does not

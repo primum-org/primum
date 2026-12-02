@@ -486,3 +486,28 @@ def test_the_problems_of_a_new_thing_come_in_the_order_of_their_place_whatever_t
         (CoreErrorCode.SCHEMA_UNEXPECTED_FIELD, "variables[2].min"),
         (CoreErrorCode.SCHEMA_UNEXPECTED_FIELD, "variables[2].step"),
     ]
+
+
+def _out_of_range() -> Files:
+    files = _project()
+    loud = {"id": BRIGHTNESS, "name": "brightness", "type": "integer", "initial": 500, "max": 100}
+    files[VARS] = _file("variables", VARS_ID, constants=[], variables=[loud])
+    return files
+
+
+def test_a_variable_with_a_problem_is_renamed_the_problem_it_had_is_not_a_new_one() -> None:
+    rename = {"op": "set_variable", "variable": BRIGHTNESS, "name": "level"}
+
+    after = _applied(rename, _out_of_range())
+
+    assert _listed(after, "variables")[0]["name"] == "level"
+
+
+def test_a_rename_that_brings_a_problem_of_its_own_is_still_refused_by_its_new_name() -> None:
+    worse = {"op": "set_variable", "variable": BRIGHTNESS, "name": "level", "min": 200}
+
+    found = _refused(worse, _out_of_range())
+
+    assert [(code, params["name"]) for code, params, _ in found] == [
+        (CoreErrorCode.VARIABLE_LIMITS_INVALID, "level")
+    ]
