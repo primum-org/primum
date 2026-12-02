@@ -1592,6 +1592,10 @@ control on the API there is · 5.4 the project on the board and the first edit o
     problems are in `primum_core.own_problems`. Two issues of one code at one place
     (two fields an I2C device lacks) came in any order: they are ordered by field too.
     Not tried on a Pi: nothing here moves hardware.
+  - After review of the second part: `"pin": 12.0` (or `address`) raised a `TypeError`
+    instead of being applied: the schema takes it for an integer and the model that reads
+    the operation did not. The operation's numbers are now read as a file's are, once, on
+    the way in; with a test that failed before.
   - Noted in a-2, not done: a rename that rewrites every use; moving a variable to
     another `.vars` file or place in its list; exports and imports of a `.vars` file;
     one option of an element's configuration changed by itself; an operation that checks

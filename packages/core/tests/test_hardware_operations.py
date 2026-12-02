@@ -462,3 +462,21 @@ def test_a_hardware_file_with_no_list_of_elements_takes_none_and_says_what_it_la
     assert [(code.value, params.get("field")) for code, params, _ in found] == [
         ("schema.missing_field", "elements")
     ]
+
+
+def test_a_whole_number_given_with_a_fraction_is_the_integer_it_means() -> None:
+    moved = _applied(_set_element(pin=12.0))
+    created = _applied(_create_element(pin=27.0))
+    device = _set_element(SENSOR, type="i2c_device", bus="i2c1", address=32.0)
+    wired = _applied({**device, "clear": ["pin", "config"]})
+
+    assert _listed(moved, "elements")[0]["pin"] == 12
+    assert _listed(created, "elements")[-1]["pin"] == 27
+    assert _listed(wired, "elements")[1]["address"] == 32
+    assert all(b".0" not in files[HARDWARE] for files in (moved, created, wired))
+
+
+def test_a_pin_that_is_no_whole_number_is_refused_as_not_an_operation() -> None:
+    assert _refused(_set_element(pin=12.5)) == [
+        (CoreErrorCode.SCHEMA_EXPECTED_INTEGER, {"field": "pin"}, None)
+    ]

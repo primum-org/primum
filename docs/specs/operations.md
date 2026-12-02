@@ -39,6 +39,8 @@ the operation changed.
 - A field that is not given is left as it is. `clear` lists optional fields to take away.
   An operation on a file has none to take away: `clear` is no field of it, even empty
   (`schema.unexpected_field`).
+- A whole number given with a fraction (`12.0`) is the integer it means, wherever it is in
+  the operation: it is read so once, before anything judges it, as reading a file does.
 - An operation is whole: it is applied with everything it says, or not at all. Limits and the
   initial value that only make sense together go in one operation.
 - **A name or a type changed changes that variable or constant alone** (decision 0043).

@@ -139,6 +139,7 @@ def apply_operation(files: Files, operation: object) -> Parsed[Files]:
     """The project's files with ``operation`` (a decoded JSON document) applied, or the issues
     that refuse it. Only the file it changes is new; it is written again whole. An operation
     that changes nothing gives back the files it was given."""
+    operation = _as_read(operation)
     issues = tuple(_operation_issues(operation))
     if issues:
         return Parsed(None, issues)
@@ -164,6 +165,22 @@ def apply_operation(files: Files, operation: object) -> Parsed[Files]:
     if added:
         return Parsed(None, tuple(sorted(added, key=_by_place)))
     return Parsed({**files, target.path: written(after)})
+
+
+def _as_read(operation: object) -> object:
+    """``operation`` with its numbers as reading a file takes them: ``2.0`` is the integer
+    ``2`` (``formats``), also inside a list or an object. Done once, before anything judges
+    it: the schema takes ``12.0`` for an integer, and whoever reads the operation after it
+    must find one. One nested too deep is left as it is, to be turned away as such."""
+    return operation if is_too_nested(operation) else _as_json_means(operation)
+
+
+def _as_json_means(value: object) -> object:
+    if is_object(value):
+        return {name: _as_json_means(item) for name, item in value.items()}
+    if is_array(value):
+        return [_as_json_means(item) for item in value]
+    return int(value) if isinstance(value, float) and value.is_integer() else value
 
 
 def _added(before: frozenset[Issue], after: frozenset[Issue], renamed: bool) -> frozenset[Issue]:
@@ -412,23 +429,11 @@ def _edited(
     of the schema, so a file reads the same whoever edited it. A field the schema does not
     know (a misspelling) is kept, after the others: it is a problem to show, not to lose."""
     cleared = as_list(operation.get(CLEAR_FIELD, []))
-    set_ = {
-        name: _as_json_means(value) for name, value in operation.items() if name in kind.settable
-    }
+    set_ = {name: value for name, value in operation.items() if name in kind.settable}
     merged = {**fields, **set_}
     known = [name for name in order if name in merged]
     unknown = [name for name in merged if name not in order]
     return {name: merged[name] for name in (*known, *unknown) if name not in cleared}
-
-
-def _as_json_means(value: object) -> object:
-    """A value as reading a file takes it: ``2.0`` is the integer ``2`` (``formats``), also
-    inside a list or an object the operation gives whole (an element's configuration)."""
-    if is_object(value):
-        return {name: _as_json_means(item) for name, item in value.items()}
-    if is_array(value):
-        return [_as_json_means(item) for item in value]
-    return int(value) if isinstance(value, float) and value.is_integer() else value
 
 
 def _holds_only_json(value: object) -> bool:
