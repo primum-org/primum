@@ -503,6 +503,10 @@
       "message": "El cambio no se hizo: el proyecto quedaría con un problema.",
       "hint": "Lee lo que dice cada problema y cambia los valores que nombra."
     },
+    "project.preview_refused": {
+      "message": "La vista previa no se puede calcular.",
+      "hint": "Lee lo que dice cada problema: un proyecto con errores no tiene vista previa hasta que se arreglan."
+    },
     "project.too_large": {
       "message": "El fichero es mayor de lo que puede ser un proyecto.",
       "hint": "Comprueba que el fichero es el .primum del proyecto."
@@ -1122,6 +1126,14 @@
     "driver.duplicate_type": {
       "message": "Más de un driver atiende el tipo de elemento {type}.",
       "hint": "Deja un solo manifiesto por tipo de elemento."
+    },
+    "preview.unknown_sequence": {
+      "message": "El proyecto no tiene ninguna secuencia {id}.",
+      "hint": "Puede que se haya borrado. Carga el proyecto de nuevo."
+    },
+    "preview.of_component": {
+      "message": "{sequence} tiene parámetros: nunca se arranca sola, así que no tiene vista previa propia.",
+      "hint": "Previsualiza una secuencia que la incluya."
     },
     "package.no_board": {
       "message": "El proyecto no tiene ninguna placa, así que no hay para qué construir un paquete.",

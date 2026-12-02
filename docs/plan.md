@@ -1709,6 +1709,17 @@ control on the API there is · 5.4 the project on the board and the first edit o
   - Noted in a, not done: operations on the parameters and the blocks of a sequence; a
     clip moved to another element; the order of tracks; a track with no clips written by
     hand is not tidied.
+  - **b, the preview: code done** (decision 0049, `docs/specs/preview.md`).
+    `primum_core.preview.preview_sequence` works out, for a sequence started on its own,
+    the level of each element it commands in segments (flat or a straight line), with
+    fades as the engine does them and variables at their initial value; the board gives
+    it at `GET /api/projects/{id}/sequences/{sequence}/preview`, and answers the errors of
+    a project that has any. A test starts every sequence of the test show on a simulated
+    board and holds the engine to the preview. No screen uses it yet.
+  - Noted in b, not done: values of variables given by the caller; a preview of what can
+    be understood of a project with errors; several sequences at once and priorities; a
+    preview of a component with values for its parameters; the rule of fades is written
+    in the controller and in `core`, kept equal by a test and not by sharing the code.
 
 ## Phase 6 · Hardware manager
 

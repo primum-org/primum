@@ -179,6 +179,9 @@ All notable changes to this project are documented here. The format follows
   project being given to the board.
 - Operations to create a file in a project, to move or rename one and to delete one, in
   `primum-core`; a board that keeps the project applies them. No screen uses them yet.
+- `GET /api/projects/{id}/sequences/{sequence}/preview`: what a sequence does started on
+  its own, worked out without moving anything: the level of each element over time. No
+  screen uses it yet.
 - Operations to change what a sequence says of itself (name, priority, exclusive group,
   what it does when done) and to add a clip to it, change one and delete it, in
   `primum-core`; a board that keeps the project applies them. No screen uses them yet.

@@ -190,11 +190,11 @@ def _command(element: Element, span: Span, drivers: Drivers, names: Names) -> Do
         compiled["untilMs"] = span.until
     compiled["action"] = clip.action
     action = next(a for a in drivers[element.type].actions if a.name == clip.action)
-    compiled["arguments"] = list(_arguments(span.flat, action.parameters, names))
+    compiled["arguments"] = list(arguments_of(span.flat, action.parameters, names))
     return compiled
 
 
-def _arguments(
+def arguments_of(
     flat: FlatClip | None, parameters: tuple[DriverParameter, ...], names: Names
 ) -> Iterator[Document]:
     """A value, or the variable to read it from, for each parameter of the action."""
