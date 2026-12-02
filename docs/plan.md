@@ -1649,6 +1649,12 @@ control on the API there is · 5.4 the project on the board and the first edit o
   - Found on the way in c-3: a change of an element's board alone was taken for no
     change (the field `board` was counted as the name of what `set_board` changes in
     every operation); it is counted by operation now, with a test that failed before.
+  - Review of c-3, four gaps closed, each with tests that failed before: a PWM output
+    says who has the other pin of its PWM channel, in the list and once chosen; an input
+    whose file lacks its `pull` is renamed and rewired all the same, and an option its
+    driver needs says so under its field; a choice no list offers and a number written
+    as text are shown and kept as they are; options keep the order the file gave them,
+    so a change of name alone does not send `config` again.
   - Noted in c-3, not done: an option is called by the name its manifest gives it, and
     its choices too (`pull`, `up`), in any language; no drawing of the header; a pin is
     not checked against the profile before it is sent; an I2C device cannot be made or

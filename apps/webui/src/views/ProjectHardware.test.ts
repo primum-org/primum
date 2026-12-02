@@ -5,7 +5,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { known } from "@/known";
 import { board, json, state } from "@/testing/board";
-import { hardwareFile, KNOWN, LED, MAIN_BOARD, mainBoard, sensor, SENSOR } from "@/testing/hardware";
+import { hardwareFile, KNOWN, led, LED, MAIN_BOARD, mainBoard, sensor, SENSOR } from "@/testing/hardware";
 import { file, manifest, project, PROJECT_ID } from "@/testing/project";
 import ProjectView from "@/views/ProjectView.vue";
 
@@ -179,7 +179,7 @@ test("a level output is offered only the pins with PWM, has no switch for its wi
 
   expect(choices(form, "Pin")).toEqual([
     "Choose a pin",
-    "GPIO 12, pin 32 of the header",
+    "GPIO 12, pin 32 of the header · PWM channel in use",
     "GPIO 13, pin 33 of the header",
     "GPIO 18, pin 12 of the header · in use",
     "GPIO 19, pin 35 of the header",
@@ -242,6 +242,58 @@ test("an input made of another type cannot be saved until the option the new dri
   expect(submit(form).attributes("disabled")).toBeDefined();
   await labelled(form, "pull").get("select").setValue("down");
   expect(submit(form).attributes("disabled")).toBeUndefined();
+});
+
+test("a level output says who has the other pin of its PWM channel, in the list and once chosen", async () => {
+  const asked = boardWith(having());
+  const view = await show();
+  const form = fold(view, "New element");
+  await labelled(form, "Name").get("input").setValue("Lamp");
+  await labelled(form, "Board it is wired to").get("select").setValue(MAIN_BOARD);
+  await labelled(form, "Type").get("select").setValue("pwm_output");
+
+  expect(choices(form, "Pin")).toContain("GPIO 12, pin 32 of the header · PWM channel in use");
+  await labelled(form, "Pin").get("select").setValue(13);
+  expect(labelled(form, "Pin").findAll("span")).toHaveLength(1);
+  await labelled(form, "Pin").get("select").setValue(12);
+  expect(labelled(form, "Pin").text()).toContain("Shares its PWM channel with: Window LED.");
+  // Said, not refused.
+  await save(form);
+  expect(operations(asked)).toEqual([
+    { op: "create_element", file: "h1", id: expect.stringMatching(UUID), name: "Lamp", board: MAIN_BOARD, type: "pwm_output", pin: 12 },
+  ]);
+});
+
+test("an input whose file lacks the option its driver needs is renamed all the same, and says what it lacks", async () => {
+  const asked = boardWith(having(hardwareFile([mainBoard()], [sensor({ config: undefined })])));
+  const view = await show();
+  const form = fold(view, "Sensor");
+
+  expect(labelled(form, "pull").text()).toContain("This type needs it.");
+  expect(submit(form).attributes("disabled")).toBeDefined();
+  await labelled(form, "Name").get("input").setValue("Door");
+  expect(submit(form).attributes("disabled")).toBeUndefined();
+  await save(form);
+
+  expect(operations(asked)).toEqual([{ op: "set_element", element: SENSOR, name: "Door" }]);
+});
+
+test("an option the file wrote by hand is shown as it is: a choice no list offers, a number given as text", async () => {
+  const asked = boardWith(
+    having(hardwareFile([mainBoard()], [sensor({ config: [{ name: "pull", value: "sideways" }] }), led({ config: [{ name: "frequencyHz", value: "1000" }] })])),
+  );
+  const view = await show();
+  const input = fold(view, "Sensor");
+  const output = fold(view, "Window LED");
+
+  expect(choices(input, "pull")).toEqual(["Choose one", "sideways · not one this type offers", "up", "down", "none"]);
+  expect(labelled(input, "pull").get<HTMLSelectElement>("select").element.selectedIndex).toBe(1);
+  expect(labelled(input, "pull").text()).not.toContain("This type needs it.");
+  expect(labelled(output, "frequencyHz").text()).toContain("The file gives it as text, not as a number.");
+  await labelled(output, "Name").get("input").setValue("Lamp");
+  await save(output);
+
+  expect(operations(asked)).toEqual([{ op: "set_element", element: LED, name: "Lamp" }]);
 });
 
 test("an I2C device is shown, renamed and deleted, and not rewired from here", async () => {

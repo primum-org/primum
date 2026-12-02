@@ -199,7 +199,7 @@ All notable changes to this project are documented here. The format follows
   name, and a change of type says what the variable loses.
 - The *Hardware* part of a project now makes, changes and deletes boards and elements. An
   element's pin is chosen from the pins of its board, which say when another element uses
-  one or the board keeps it for something; its options are the ones its type has, with
+  one or shares its PWM channel, or the board keeps it for something; its options are the ones its type has, with
   their limits. A new input asks for its pull before it can be created.
 - `GET /api/hardware`: the board profiles and the driver manifests the board has.
 - A *Projects* tab in the web interface: the projects the board keeps, a `.primum` file

@@ -127,12 +127,16 @@ export const offeredTypes = (known: KnownHardware | null): PinType[] =>
   PIN_TYPES.filter((type) => driverOf(known, type) !== null);
 
 /** A pin a form offers for an element, and what a person should know before choosing it:
- * who else is wired to it, that the board keeps it for something, the bus it is a signal
- * of. None of them keeps it from being chosen: the project says the problem, if it is one. */
+ * who else is wired to it, who else has its PWM channel, that the board keeps it for
+ * something, the bus it is a signal of. None of them keeps it from being chosen: the
+ * project says the problem, if it is one. */
 export interface PinChoice {
   readonly gpio: number;
   readonly physical: number;
   readonly takenBy: readonly string[];
+  // For a PWM output: the PWM outputs on the other pins of this pin's channel, which only
+  // one of them can have.
+  readonly channelWith: readonly string[];
   readonly reserved: string | null;
   readonly bus: string | null;
 }
@@ -142,6 +146,13 @@ export interface PinChoice {
  * same board. */
 export function pinChoices(profile: BoardProfile, type: string, others: readonly ElementRead[]): PinChoice[] {
   const withPwm = new Set(profile.pwmChannels.flatMap((channel) => channel.gpios));
+  const sharing = (gpio: number): string[] => {
+    const channel = type === PWM ? profile.pwmChannels.find((each) => each.gpios.includes(gpio)) : undefined;
+    if (channel === undefined) return [];
+    return others
+      .filter((element) => element.type === PWM && element.pin !== null && element.pin !== gpio && channel.gpios.includes(element.pin))
+      .map((element) => element.name);
+  };
   return profile.pins
     .flatMap((pin) => (pin.gpio === undefined ? [] : [{ gpio: pin.gpio, physical: pin.physical }]))
     .filter((pin) => type !== PWM || withPwm.has(pin.gpio))
@@ -149,6 +160,7 @@ export function pinChoices(profile: BoardProfile, type: string, others: readonly
     .map((pin) => ({
       ...pin,
       takenBy: others.filter((element) => element.pin === pin.gpio).map((element) => element.name),
+      channelWith: sharing(pin.gpio),
       reserved: profile.reserved.find((kept) => kept.gpio === pin.gpio)?.reason ?? null,
       bus: profile.buses.find((bus) => bus.signals.some((signal) => signal.gpio === pin.gpio))?.id ?? null,
     }));
@@ -232,26 +244,64 @@ export const retypedElement = (draft: ElementDraft, type: string): ElementDraft 
   options: {},
 });
 
-const isGiven = (parameter: DriverParameter, value: Value | "" | undefined): value is Value =>
-  value !== undefined && value !== "" && (parameter.type === "text" || parameter.type === "boolean" || typeof value === "number");
+/** Whether what a form holds for an option is of another kind than its driver takes: only
+ * what the file wrote by hand can be, since a field gives the kind of its option. */
+export const isOfAnotherKind = (parameter: DriverParameter, value: Value | "" | undefined): boolean =>
+  value !== undefined && value !== "" && parameter.type !== "text" && parameter.type !== "boolean" && typeof value !== "number";
+
+/** Whether a value is none of the ones a list offers for an option: one the file wrote by
+ * hand, which the list shows as it is. */
+export function isStrayChoice(parameter: DriverParameter, value: Value | "" | undefined): value is Value {
+  if (value === undefined || value === "") return false;
+  if (parameter.choices !== undefined) return !parameter.choices.some((choice) => choice === value);
+  return parameter.type === "boolean" && typeof value !== "boolean";
+}
+
+// What a form gives for an option: what its field holds, or nothing. A value of another
+// kind is given only while it is the one the element had (`kept`): the form shows it, and
+// leaves it for the project to say.
+function givenFor(parameter: DriverParameter, draft: ElementDraft, kept: readonly NamedValue[]): Value | null {
+  const value = draft.options[parameter.name];
+  if (value === undefined || value === "") return null;
+  if (!isOfAnotherKind(parameter, value)) return value;
+  return kept.some((option) => option.name === parameter.name && option.value === value) ? value : null;
+}
 
 /** The options a form gives, as an element's `config`: the ones of its driver that have a
- * value, in the manifest's order. With `kept`, the options of the same type the driver
- * does not know follow as they were: a form that does not show them does not drop them. */
+ * value. With `kept`, the options the element had of the same type: the ones the driver
+ * does not know stay as they were, since a form that does not show them does not drop
+ * them, and all keep the order the file gave them, so that what did not change reads the
+ * same. New ones follow, in the manifest's order. */
 export function configOf(draft: ElementDraft, driver: Driver, kept: readonly NamedValue[] = []): NamedValue[] {
   const known = new Set(driver.config.map((parameter) => parameter.name));
   const given = driver.config.flatMap((parameter) => {
-    const value = draft.options[parameter.name];
-    return isGiven(parameter, value) ? [{ name: parameter.name, value }] : [];
+    const value = givenFor(parameter, draft, kept);
+    return value === null ? [] : [{ name: parameter.name, value }];
   });
-  return [...given, ...kept.filter((option) => !known.has(option.name))];
+  const before = new Set(kept.map((option) => option.name));
+  const asBefore = kept.flatMap((option) =>
+    known.has(option.name) ? given.filter((each) => each.name === option.name) : [option],
+  );
+  return [...asBefore, ...given.filter((option) => !before.has(option.name))];
 }
 
 /** The options of `driver` that must be given and that the form does not give yet. */
-export const missingOptions = (draft: ElementDraft, driver: Driver): string[] =>
+export const missingOptions = (draft: ElementDraft, driver: Driver, kept: readonly NamedValue[] = []): string[] =>
   driver.config
-    .filter((parameter) => isRequired(parameter) && !isGiven(parameter, draft.options[parameter.name]))
+    .filter((parameter) => isRequired(parameter) && givenFor(parameter, draft, kept) === null)
     .map((parameter) => parameter.name);
+
+/** The options that keep a change to `element` from being sent: the ones its driver needs
+ * that the form takes away or, with another type, does not give. One the file already
+ * lacked keeps nothing: the element can be renamed and rewired, and the project goes on
+ * saying what it lacks. */
+export function optionsToGive(element: ElementRead, draft: ElementDraft, driver: Driver): string[] {
+  const typed = draft.type !== element.type;
+  const had = element.config ?? [];
+  return missingOptions(draft, driver, typed ? [] : had).filter(
+    (name) => typed || had.some((option) => option.name === name),
+  );
+}
 
 /** Whether a form says enough for an element wired to a pin: a name, a board, a pin and
  * every option its driver needs. */

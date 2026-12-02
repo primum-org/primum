@@ -12,9 +12,12 @@ import {
   hardwareFilesOf,
   holdersOf,
   isElementComplete,
+  isOfAnotherKind,
+  isStrayChoice,
   limitsOf,
   missingOptions,
   offeredTypes,
+  optionsToGive,
   pinChoices,
   plainElementOperation,
   profileOf,
@@ -71,7 +74,7 @@ test("the pins offered are the GPIOs of the board, with who uses each and what t
   const at = (gpio: number) => pins.find((pin) => pin.gpio === gpio);
 
   expect(pins.map((pin) => pin.gpio)).toEqual(Array.from({ length: 28 }, (_, gpio) => gpio));
-  expect(at(17)).toEqual({ gpio: 17, physical: 11, takenBy: [], reserved: null, bus: null });
+  expect(at(17)).toEqual({ gpio: 17, physical: 11, takenBy: [], channelWith: [], reserved: null, bus: null });
   expect(at(22)?.takenBy).toEqual(["Sensor", "Door"]);
   expect(at(0)?.reserved).toBe("hat_eeprom");
   expect(at(2)?.bus).toBe("i2c1");
@@ -79,6 +82,14 @@ test("the pins offered are the GPIOs of the board, with who uses each and what t
 
 test("a PWM output is offered only the pins with a PWM channel", () => {
   expect(pinChoices(rpi(), "pwm_output", []).map((pin) => pin.gpio)).toEqual([12, 13, 18, 19]);
+});
+
+test("a PWM output is told who has the other pin of a channel: only one of them can", () => {
+  const others = reading([led(), led({ id: "e3", name: "Lamp", pin: 13, type: "digital_output" })]).elements;
+  const sharing = (type: string) => Object.fromEntries(pinChoices(rpi(), type, others).map((pin) => [pin.gpio, pin.channelWith]));
+
+  expect(sharing("pwm_output")).toEqual({ 12: ["Window LED"], 13: [], 18: [], 19: [] });
+  expect(sharing("digital_output")[12]).toEqual([]);
 });
 
 test("the limits of an option are the manifest's, narrowed by the board's", () => {
@@ -170,6 +181,60 @@ test("options all left empty take the configuration away; ones the driver does n
   const plain = element(led());
   expect(elementOperation(plain, { ...draftOfElement(plain), options: { frequencyHz: "" } }, pwm)).toEqual({ op: "set_element", element: LED, clear: ["config"] });
   expect(configOf({ ...draft, options: { frequencyHz: "" } }, pwm)).toEqual([]);
+});
+
+test("an option the file lacks keeps nothing from being changed; one taken away, or another type's, does", () => {
+  const input = driver("digital_input");
+  const lacking = element(sensor({ config: undefined }));
+  const renamed = { ...draftOfElement(lacking), name: "Door", pin: 23 };
+
+  expect(optionsToGive(lacking, renamed, input)).toEqual([]);
+  expect(elementOperation(lacking, renamed, input)).toEqual({ op: "set_element", element: SENSOR, name: "Door", pin: 23 });
+  const given = element(sensor());
+  expect(optionsToGive(given, { ...draftOfElement(given), options: { pull: "" } }, input)).toEqual(["pull"]);
+  const output = element(led());
+  expect(optionsToGive(output, retypedElement(draftOfElement(output), "digital_input"), input)).toEqual(["pull"]);
+});
+
+test("a number the file wrote as text stays as it is while the form does not write another", () => {
+  const pwm = driver("pwm_output");
+  const read = element(led({ config: [{ name: "frequencyHz", value: "1000" }] }));
+  const draft = draftOfElement(read);
+
+  const [frequency] = pwm.config;
+  if (frequency === undefined) throw new Error("the manifests changed");
+
+  expect(isOfAnotherKind(frequency, draft.options.frequencyHz)).toBe(true);
+  expect(elementOperation(read, { ...draft, name: "Lamp" }, pwm)).toEqual({ op: "set_element", element: LED, name: "Lamp" });
+  expect(elementOperation(read, { ...draft, options: { frequencyHz: 200 } }, pwm)).toEqual({
+    op: "set_element",
+    element: LED,
+    config: [{ name: "frequencyHz", value: 200 }],
+  });
+  // Text that was not the element's is no number to give.
+  expect(configOf({ ...draft, options: { frequencyHz: "fast" } }, pwm, read.config ?? [])).toEqual([]);
+});
+
+test("a value no list offers is told apart from one it does and from none", () => {
+  const [pull] = driver("digital_input").config;
+  if (pull === undefined) throw new Error("the manifests changed");
+
+  expect(isStrayChoice(pull, "sideways")).toBe(true);
+  expect(isStrayChoice(pull, "up")).toBe(false);
+  expect(isStrayChoice(pull, "")).toBe(false);
+});
+
+test("options keep the order the file gave them: what did not change is not sent again", () => {
+  const input = driver("digital_input");
+  const read = element(sensor({ config: [{ name: "debounceMs", value: 50 }, { name: "gamma", value: 2 }, { name: "pull", value: "up" }] }));
+  const draft = draftOfElement(read);
+
+  expect(elementOperation(read, { ...draft, name: "Door" }, input)).toEqual({ op: "set_element", element: SENSOR, name: "Door" });
+  expect(elementOperation(read, { ...draft, options: { ...draft.options, pull: "down" } }, input)).toEqual({
+    op: "set_element",
+    element: SENSOR,
+    config: [{ name: "debounceMs", value: 50 }, { name: "gamma", value: 2 }, { name: "pull", value: "down" }],
+  });
 });
 
 test("a type that is another goes with the options of its driver, and a PWM output loses its activeLow", () => {

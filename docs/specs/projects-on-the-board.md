@@ -128,17 +128,25 @@ a model, chosen among the profiles the board has. An element has a name, a type,
 - The pins are the GPIOs of the profile of the element's board, by GPIO, each with its
   pin of the header; for `pwm_output`, only the ones with a PWM channel. A pin another
   element of that board has, one the profile lists as reserved and one that is a signal
-  of a bus say so in the list and, once chosen, under it; any can be chosen. A board whose
+  of a bus say so in the list and, once chosen, under it; any can be chosen. For
+  `pwm_output`, so does a pin whose PWM channel another `pwm_output` of that board has
+  through another pin (`pwmChannels`: GPIO 12 and 18 on a Raspberry Pi). A board whose
   model has no profile takes the GPIO as a number.
 - The options are the `config` of the type's manifest, one field each: a list for
   `choices` or a boolean, a field otherwise, with its limits (the manifest's, narrowed by
   the profile's `limits`) and its default. An option left empty is not sent. One with no
-  default that is not optional must be given before the form sends anything.
+  default that is not optional says so under its field while it is not given. A new
+  element is not sent without it, nor is a change that takes it away or gives the element
+  another type; an element whose file already lacks it is changed all the same.
+- A value the file wrote by hand is shown and kept as it is: one no list offers is in the
+  list, said as such; a number written as text stays in its field, with a note, and is
+  sent again as it was until another is written.
 - `activeLow` is a switch, not shown for `pwm_output`.
 
 A form sends one operation with only what differs. The options go whole (`config`), with
-any the element had that the manifest does not list while the type stays; none left is
-`clear: ["config"]`. A type that is another starts the options again, and `pwm_output`
+any the element had that the manifest does not list while the type stays, in the order
+the file had them and new ones after, so options that did not change are not sent; none
+left is `clear: ["config"]`. A type that is another starts the options again, and `pwm_output`
 goes with `clear: ["activeLow"]` if the element had it. The web UI checks no pin and no
 limit: the project says the problem after. An element of another type (`i2c_device`), or
 any while the board has not answered `GET /api/hardware`, has only its name, its board and

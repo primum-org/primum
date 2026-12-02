@@ -25,8 +25,9 @@ driver yet, and what is left when the board has not said what it knows.
   today `digital_output`, `digital_input` and `pwm_output`.
 - **The pins come from the profile of the element's board**: every GPIO, or for a PWM
   output the ones with a PWM channel, each said with its GPIO and its pin of the header.
-  A pin another element of that board uses, one the board keeps for something, and one
-  that is a signal of a bus say so in the list and, once chosen, under it. **None is kept
+  A pin another element of that board uses, one the board keeps for something, one
+  that is a signal of a bus and, for a PWM output, one whose PWM channel another PWM
+  output has through its other pin say so in the list and, once chosen, under it. **None is kept
   from being chosen**: two elements may swap pins, a bus may be off, and `core` is who
   says the problem. A pin the form holds that the board does not offer for that type
   stays in the list, said as such.
@@ -35,14 +36,23 @@ driver yet, and what is left when the board has not said what it knows.
   the name the manifest gives them: a list for one with `choices` or a yes or no, a
   field otherwise, with its limits (the manifest's, narrowed by the profile's) and the
   value it takes when left empty. Only an option given is sent. One that must be given
-  (no default, not optional: an input's `pull`) keeps the form from being sent until it is.
+  (no default, not optional: an input's `pull`) says so under its field, and keeps a new
+  element from being made, and a change that takes it away or brings another type from
+  being sent. **What the file already lacks keeps nothing else from being changed**: an
+  input with no `pull` is renamed and rewired, and the project goes on saying what it
+  lacks.
+- **A value written by hand is shown and kept as it is**, as a pin is: a choice no list
+  offers stays in its list, said as such, and a number written as text stays in its
+  field with a note, and goes again as it was until another is written.
 - **The options are sent whole**, as `config` is replaced whole, and taken away (`clear`)
   when none is left. Options the element has that its driver does not list are kept as
-  they were while the type stays.
+  they were while the type stays, and all keep the order the file gave them, new ones
+  after: options that did not change are not sent again.
 - **A type that is another starts the options again**, and a PWM output loses the
   `activeLow` it had, in the same operation; the form says the options start again.
 - **The web UI checks no limit and no pin.** It only sends nothing when there is no name,
-  no board, no pin or an option that must be given is missing.
+  no board or no pin for a new element, or an option that must be given would be missing
+  that was not before.
 - **An I2C device, and any type with no driver here, is shown and can be renamed, wired
   to another board and deleted.** Its type, its bus and address and its options are not
   changed from here, and none is made: there is no I2C driver until phase 6, and one made

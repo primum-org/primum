@@ -4,7 +4,9 @@
 // button that deletes it; or, with no element, the form that makes a new one in a `.hw`
 // file. The pins come from the profile of its board and the options from the manifest of
 // its type: a pin another element uses, or the board keeps for something, says so and can
-// still be chosen, since the project is who says a problem (decision 0044). An element
+// still be chosen, since the project is who says a problem (decision 0044). What the file
+// wrote by hand and no list offers is shown as it is, and what it lacks keeps nothing else
+// from being changed. An element
 // this screen does not rewire (an I2C device, a type with no driver here, any while the
 // board has not said what it knows) has its name, its board and its button.
 import { computed, reactive, ref, watch } from "vue";
@@ -25,10 +27,14 @@ import {
   headerPinOf,
   holdersOf,
   isElementComplete,
+  isOfAnotherKind,
   isPinType,
   isRequired,
+  isStrayChoice,
   limitsOf,
+  missingOptions,
   offeredTypes,
+  optionsToGive,
   pinChoices,
   plainElementOperation,
   profileOf,
@@ -118,6 +124,7 @@ const placed = computed(() => {
 function pinLabel(pin: PinChoice): string {
   const place = t("hardware.pin", { gpio: pin.gpio, physical: pin.physical });
   if (pin.takenBy.length > 0) return t("hardware.pin_taken", { pin: place });
+  if (pin.channelWith.length > 0) return t("hardware.pin_channel", { pin: place });
   if (pin.reserved !== null) return t("hardware.pin_reserved", { pin: place });
   return pin.bus === null ? place : t("hardware.pin_bus", { pin: place, bus: pin.bus });
 }
@@ -132,7 +139,14 @@ function hintOf(parameter: DriverParameter): string {
 const operation = computed(() => {
   if (props.element === null || !named.value) return null;
   if (!wiring.value || driver.value === null) return plainElementOperation(props.element, draft);
-  return isElementComplete(draft, driver.value) ? elementOperation(props.element, draft, driver.value) : null;
+  if (optionsToGive(props.element, draft, driver.value).length > 0) return null;
+  return elementOperation(props.element, draft, driver.value);
+});
+// The options the driver needs that the form does not give: each says so under its field.
+const lacking = computed(() => {
+  if (driver.value === null) return [];
+  const had = props.element !== null && props.element.type === draft.type ? (props.element.config ?? []) : [];
+  return missingOptions(draft, driver.value, had);
 });
 const complete = computed(() => driver.value !== null && wiring.value && isElementComplete(draft, driver.value));
 const able = computed(() => {
@@ -206,6 +220,9 @@ async function submit(): Promise<void> {
             <span v-if="chosenPin && chosenPin.takenBy.length > 0">
               {{ t("hardware.pin_taken_by", { names: chosenPin.takenBy.join(", ") }) }}
             </span>
+            <span v-if="chosenPin && chosenPin.channelWith.length > 0">
+              {{ t("hardware.pin_channel_with", { names: chosenPin.channelWith.join(", ") }) }}
+            </span>
             <span v-if="chosenPin && chosenPin.reserved !== null">
               {{ t("hardware.pin_reserved_for", { reason: reservedName(chosenPin.reserved) }) }}
             </span>
@@ -231,6 +248,9 @@ async function submit(): Promise<void> {
               <option value="" :disabled="isRequired(parameter)">
                 {{ isRequired(parameter) ? t("hardware.option_choose") : t("hardware.option_unset") }}
               </option>
+              <option v-if="isStrayChoice(parameter, draft.options[parameter.name])" :value="draft.options[parameter.name]">
+                {{ t("hardware.option_stray", { value: String(draft.options[parameter.name]) }) }}
+              </option>
               <template v-if="parameter.choices">
                 <option v-for="choice in parameter.choices" :key="choice" :value="choice">{{ choice }}</option>
               </template>
@@ -249,6 +269,8 @@ async function submit(): Promise<void> {
               :disabled="!session.online"
             >
             <span v-if="hintOf(parameter)">{{ hintOf(parameter) }}</span>
+            <span v-if="lacking.includes(parameter.name)">{{ t("hardware.option_needed") }}</span>
+            <span v-if="isOfAnotherKind(parameter, draft.options[parameter.name])">{{ t("hardware.option_not_number") }}</span>
           </label>
         </template>
 
