@@ -24,10 +24,11 @@ const fold = (view: View, name: string): DOMWrapper<Element> => {
   return found;
 };
 // The fields of a variable's form, in the order they are shown.
-const LABEL = 0;
-const INITIAL = 1;
-const MIN = 2;
-const MAX = 3;
+const NAME = 0;
+const LABEL = 1;
+const INITIAL = 2;
+const MIN = 3;
+const MAX = 4;
 const field = (form: DOMWrapper<Element>, index: number) => {
   const found = form.findAll("input")[index];
   if (found === undefined) throw new Error(`no field ${index}`);
@@ -61,7 +62,7 @@ test("a project: its name, that it has no problems, where to download it, and it
       ?.findAll(".fold summary")
       .map((each) => each.text());
   expect(folds("Files")).toEqual(["shop.varsVariables", "New file"]);
-  expect(folds("Variables")).toEqual(["brightnessWhole number", "greetingText"]);
+  expect(folds("shop.vars")).toEqual(["brightnessWhole number", "greetingText", "New variable", "New constant"]);
 });
 
 test("a project with problems says how many keep it from running, and lists them all with their file", async () => {
@@ -201,7 +202,7 @@ test("a yes or no starts with a switch, and a text has no limits", async () => {
   await flushPromises();
   const form = fold(view, "open");
 
-  expect(fold(view, "greeting").findAll("input")).toHaveLength(2);
+  expect(fold(view, "greeting").findAll("input")).toHaveLength(3);
   await form.get(".switch").trigger("click");
   await save(form);
 
@@ -215,7 +216,7 @@ test("a manifest that cannot be read is not changed from here, and says so", asy
 
   expect(view.get(".title").text()).toBe("A project with no name");
   expect(view.text()).toContain("project.json, cannot be read");
-  expect(view.text()).toContain("This project has no variables.");
+  expect(view.text()).toContain("This file has no variables.");
 });
 
 test("a project the board does not keep says so", async () => {
@@ -439,7 +440,7 @@ test("a project is shown a part at a time, and the links to the parts say which 
   await view.setProps({ part: "files" });
   expect(shownHeadings(view)).toEqual(["Shop window", "Files"]);
   await view.setProps({ part: "variables" });
-  expect(shownHeadings(view)).toEqual(["Shop window", "Variables"]);
+  expect(shownHeadings(view)).toEqual(["Shop window", "shop.vars"]);
   await view.setProps({ part: "hardware" });
   expect(shownHeadings(view)).toEqual(["Shop window", "Boards", "Elements"]);
   expect(view.get("nav").findAll("[aria-current=page]").map((link) => link.text())).toEqual(["Hardware"]);
@@ -510,4 +511,327 @@ test("a project with no hardware says so", async () => {
 
   expect(view.text()).toContain("This project has no boards.");
   expect(view.text()).toContain("This project has no elements.");
+});
+
+// --- Variables and constants -----------------------------------------------------------------
+
+const CLOSING = { id: "c1", name: "CLOSING", type: "text", value: "20:00" };
+const vars = (variables: unknown[], constants: unknown[] = [], id: unknown = "f1") =>
+  file("shop.vars", { id, kind: "variables", schemaVersion: 1, constants, variables });
+// A project whose sequence writes the name of a variable and of a constant.
+const used = (over: Partial<ReturnType<typeof project>> = {}) =>
+  project({
+    files: [
+      file("project.json", manifest()),
+      vars([brightness(), greeting()], [CLOSING]),
+      file("scenes/open.sec", { id: "s1", when: "brightness > 10 and CLOSING" }),
+    ],
+    ...over,
+  });
+const UUID = /^[0-9a-f-]{36}$/;
+// What the sections of the `.vars` files list, in order.
+const listed = (view: View): string[] =>
+  view
+    .findAll("section")
+    .filter((each) => each.find(".file-heading").exists())
+    .flatMap((each) => each.findAll(".fold summary").map((summary) => summary.text()));
+const operationOf = (asked: { body: unknown } | undefined): unknown => (asked?.body as { operation: unknown }).operation;
+const press = async (within: DOMWrapper<Element>, word: string): Promise<void> => {
+  const button = within.findAll("button").find((each) => each.text() === word);
+  if (button === undefined) throw new Error(`no button ${word}`);
+  await button.trigger("click");
+  await flushPromises();
+};
+
+test("a new variable is made in its file with an id made here, and the form is ready for another", async () => {
+  const after = project({ revision: "sha256:two" }, [brightness(), greeting(), { id: "v3", name: "speed", type: "number", initial: 2.5 }]);
+  const asked = boardWith(json(project()), json(after));
+  const view = show("variables");
+  await flushPromises();
+  const form = fold(view, "New variable");
+
+  expect(form.get("button[type=submit]").attributes("disabled")).toBeDefined();
+  await form.get("input[type=text]").setValue("speed");
+  expect(form.text()).toContain("It needs a value.");
+  await form.get("input[type=number]").setValue("2.5");
+  await save(form);
+
+  expect(operationOf(asked[1])).toEqual({ op: "create_variable", file: "f1", id: expect.stringMatching(UUID), name: "speed", type: "number", initial: 2.5 });
+  expect(form.get("[role=status]").text()).toBe("Saved in the project.");
+  expect(form.get<HTMLInputElement>("input[type=text]").element.value).toBe("");
+  expect(fold(view, "speed").exists()).toBe(true);
+});
+
+test("a new variable the project refuses says why, and what was typed stays", async () => {
+  const twice = issue({ code: "name.duplicate", params: { name: "brightness" }, path: null, pointer: null, fileId: null });
+  boardWith(json(project()), json({ code: "project.operation_refused", params: {}, issues: [twice] }, 422));
+  const view = show("variables");
+  await flushPromises();
+  const form = fold(view, "New variable");
+
+  await form.get("select").setValue("text");
+  await form.get("input[type=text]").setValue("brightness");
+  await save(form);
+
+  expect(form.find(".issue").exists()).toBe(true);
+  expect(form.get<HTMLInputElement>("input[type=text]").element.value).toBe("brightness");
+});
+
+test("a variable renamed says who seems to write the old name before it is saved", async () => {
+  const asked = boardWith(json(used()));
+  const view = show("variables");
+  await flushPromises();
+  const form = fold(view, "brightness");
+
+  expect(form.find(".paths").exists()).toBe(false);
+  await field(form, NAME).setValue("light");
+
+  expect(form.text()).toContain("These files seem to use the name brightness.");
+  expect(form.findAll(".paths li").map((each) => each.text())).toEqual(["scenes/open.sec"]);
+  await save(form);
+  expect(operationOf(asked[1])).toEqual({ op: "set_variable", variable: BRIGHTNESS, name: "light" });
+});
+
+test("a variable with no name to give cannot be saved", async () => {
+  boardWith(json(project()));
+  const view = show("variables");
+  await flushPromises();
+  const form = fold(view, "brightness");
+
+  await field(form, NAME).setValue(" ");
+
+  expect(form.text()).toContain("It needs a name.");
+  expect(form.get("button[type=submit]").attributes("disabled")).toBeDefined();
+});
+
+test("a number made a text says what it loses, starts from an empty value and is sent as one change", async () => {
+  const asked = boardWith(json(project()));
+  const view = show("variables");
+  await flushPromises();
+  const form = fold(view, "brightness");
+
+  await form.get("select").setValue("text");
+
+  expect(form.text()).toContain("Its smallest and largest value and its step will be taken away");
+  expect(form.findAll("input[type=number]")).toHaveLength(0);
+  await save(form);
+  expect(operationOf(asked[1])).toEqual({ op: "set_variable", variable: BRIGHTNESS, type: "text", initial: "", clear: ["min", "max"] });
+});
+
+test("a text made a number needs a value to start with before it can be saved", async () => {
+  const asked = boardWith(json(project()));
+  const view = show("variables");
+  await flushPromises();
+  const form = fold(view, "greeting");
+
+  await form.get("select").setValue("number");
+  expect(form.text()).toContain("It needs a value to start with.");
+  expect(form.get("button[type=submit]").attributes("disabled")).toBeDefined();
+
+  await form.get("input[type=number]").setValue("4");
+  await save(form);
+  expect(operationOf(asked[1])).toMatchObject({ op: "set_variable", type: "number", initial: 4 });
+});
+
+test("a type put back is no change, and the value it had is not sent as another", async () => {
+  boardWith(json(project()));
+  const view = show("variables");
+  await flushPromises();
+  const form = fold(view, "brightness");
+
+  await form.get("select").setValue("number");
+  await form.get("select").setValue("integer");
+
+  expect(form.get("button[type=submit]").attributes("disabled")).toBeDefined();
+});
+
+test("deleting a variable is asked for twice, saying who seems to use it", async () => {
+  const asked = boardWith(json(used()), json(used({ revision: "sha256:two" })));
+  const view = show("variables");
+  await flushPromises();
+  const form = fold(view, "brightness");
+
+  await press(form, "Delete");
+  expect(asked).toHaveLength(1);
+  expect(form.text()).toContain("brightness will be taken out of the project.");
+  expect(form.text()).toContain("These files seem to use its name");
+  expect(form.findAll(".paths li").map((each) => each.text())).toEqual(["scenes/open.sec"]);
+
+  await press(form, "Cancel");
+  expect(form.find(".paths").exists()).toBe(false);
+  await press(form, "Delete");
+  await press(form, "Delete brightness");
+  expect(operationOf(asked[1])).toEqual({ op: "delete_variable", variable: BRIGHTNESS });
+});
+
+test("the constants of a file are under its variables, and one is changed as one operation", async () => {
+  const asked = boardWith(json(used()));
+  const view = show("variables");
+  await flushPromises();
+  const form = fold(view, "CLOSING");
+
+  expect(view.findAll("h3").map((each) => each.text())).toEqual(["Variables", "Constants"]);
+  expect(form.get("summary").text()).toBe("CLOSINGText");
+  const [name, value] = form.findAll("input[type=text]");
+  await value?.setValue("21:00");
+  await name?.setValue("CLOSES");
+  expect(form.findAll(".paths li").map((each) => each.text())).toEqual(["scenes/open.sec"]);
+  await save(form);
+
+  expect(operationOf(asked[1])).toEqual({ op: "set_constant", constant: "c1", name: "CLOSES", value: "21:00" });
+});
+
+test("a new constant and a constant deleted are one operation each", async () => {
+  const asked = boardWith(json(used()), json(used({ revision: "sha256:two" })), json(used({ revision: "sha256:three" })));
+  const view = show("variables");
+  await flushPromises();
+  const create = fold(view, "New constant");
+
+  await create.get("select").setValue("boolean");
+  await create.get("input[type=text]").setValue("OPEN");
+  await create.get(".switch").trigger("click");
+  await save(create);
+  expect(operationOf(asked[1])).toEqual({ op: "create_constant", file: "f1", id: expect.stringMatching(UUID), name: "OPEN", type: "boolean", value: true });
+
+  await press(fold(view, "CLOSING"), "Delete");
+  await press(fold(view, "CLOSING"), "Delete CLOSING");
+  expect(asked[2]?.body).toEqual({ revision: "sha256:two", operation: { op: "delete_constant", constant: "c1" } });
+});
+
+test("a project with no file of variables says where one is made", async () => {
+  boardWith(json(project({ files: [file("project.json", manifest())] })));
+  const view = show("variables");
+  await flushPromises();
+  const part = view.findAll("section").find((each) => each.find("h2").text() === "Variables");
+
+  expect(part?.text()).toContain("this project has none yet");
+  expect(part?.findComponent(RouterLinkStub).props("to")).toEqual({ name: "project", params: { id: PROJECT_ID, part: "files" } });
+});
+
+test("each file of variables is a section with what it holds; one whose id cannot be read takes nothing new", async () => {
+  const files = [
+    file("project.json", manifest()),
+    file("night/extra.vars", { id: "f2", constants: [CLOSING], variables: [] }),
+    vars([brightness()], [], 7),
+  ];
+  boardWith(json(project({ files })));
+  const view = show("variables");
+  await flushPromises();
+  const [night, shop] = view.findAll("section").filter((each) => each.find(".file-heading").exists());
+
+  expect([night?.get("h2").text(), shop?.get("h2").text()]).toEqual(["night/extra.vars", "shop.vars"]);
+  expect(night?.findAll(".fold summary").map((each) => each.text())).toEqual(["New variable", "CLOSINGText", "New constant"]);
+  expect(night?.text()).toContain("This file has no variables.");
+  expect(shop?.findAll(".fold summary").map((each) => each.text())).toEqual(["brightnessWhole number"]);
+  expect(shop?.text()).toContain("its id cannot be read");
+});
+
+test("a variable deleted leaves the next one as it was: its value, nothing to save, and closed", async () => {
+  boardWith(json(project()), json(project({ revision: "sha256:two" }, [greeting()])));
+  const view = show("variables");
+  await flushPromises();
+  const first = fold(view, "brightness");
+  (first.element as HTMLDetailsElement).open = true;
+
+  await press(first, "Delete");
+  await press(first, "Delete brightness");
+  const next = fold(view, "greeting");
+
+  expect(listed(view)).toEqual(["greetingText", "New variable", "New constant"]);
+  expect(field(next, INITIAL).element.value).toBe("Hello");
+  expect(next.get("select").element.value).toBe("text");
+  expect(next.get("button[type=submit]").attributes("disabled")).toBeDefined();
+  expect((next.element as HTMLDetailsElement).open).toBe(false);
+  expect(next.find("[role=status]").exists()).toBe(false);
+});
+
+test("a variable deleted leaves what is being typed in the ones after it", async () => {
+  const third = { id: "v3", name: "speed", type: "number", initial: 2 };
+  boardWith(json(project({}, [brightness(), greeting(), third])), json(project({ revision: "sha256:two" }, [greeting(), third])));
+  const view = show("variables");
+  await flushPromises();
+  await field(fold(view, "speed"), LABEL).setValue("Speed of the fan");
+
+  await press(fold(view, "brightness"), "Delete");
+  await press(fold(view, "brightness"), "Delete brightness");
+
+  expect(field(fold(view, "speed"), LABEL).element.value).toBe("Speed of the fan");
+  expect(field(fold(view, "greeting"), LABEL).element.value).toBe("");
+});
+
+test("a constant deleted leaves the next one as it was", async () => {
+  const limit = { id: "c2", name: "LIMIT", type: "integer", value: 500 };
+  const having = (constants: unknown[], revision: string) =>
+    project({ revision, files: [file("project.json", manifest()), vars([], constants)] });
+  boardWith(json(having([CLOSING, limit], "sha256:one")), json(having([limit], "sha256:two")));
+  const view = show("variables");
+  await flushPromises();
+
+  await press(fold(view, "CLOSING"), "Delete");
+  await press(fold(view, "CLOSING"), "Delete CLOSING");
+  const next = fold(view, "LIMIT");
+
+  expect(next.get<HTMLInputElement>("input[type=number]").element.value).toBe("500");
+  expect(next.get("button[type=submit]").attributes("disabled")).toBeDefined();
+});
+
+test("a variable another device gave another type is shown with the value it has now", async () => {
+  boardWith(json(project()), json(project({ revision: "sha256:two" }, [brightness({ type: "text", initial: "dim", min: undefined, max: undefined }), greeting()])));
+  const view = show("variables");
+  await flushPromises();
+
+  session.state = state({ projects: 1 });
+  await flushPromises();
+  const form = fold(view, "brightness");
+
+  expect(form.get("select").element.value).toBe("text");
+  expect(field(form, INITIAL).element.value).toBe("dim");
+  expect(form.get("button[type=submit]").attributes("disabled")).toBeDefined();
+});
+
+test("two variables with one id are two rows all the same", async () => {
+  boardWith(json(project({ valid: false }, [brightness(), brightness({ name: "copy" })])));
+  const view = show("variables");
+  await flushPromises();
+
+  expect(listed(view).slice(0, 2)).toEqual(["brightnessWhole number", "copyWhole number"]);
+});
+
+test("a constant whose value is none of its type says why it can be saved untouched", async () => {
+  const broken = { id: "c2", name: "LIMIT", type: "text", value: 500 };
+  const asked = boardWith(json(project({ valid: false, files: [file("project.json", manifest()), vars([], [CLOSING, broken])] })));
+  const view = show("variables");
+  await flushPromises();
+  const form = fold(view, "LIMIT");
+
+  expect(form.text()).toContain("Its value is not one of its type");
+  expect(fold(view, "CLOSING").text()).not.toContain("not one of its type");
+  await save(form);
+  expect(operationOf(asked[1])).toEqual({ op: "set_constant", constant: "c2", value: "" });
+});
+
+test("who seems to use a name is looked for only when it is about to be said", async () => {
+  const parse = vi.spyOn(JSON, "parse");
+  const parsedToShow = async (variables: unknown[]): Promise<number> => {
+    parse.mockClear();
+    boardWith(json(project({}, variables)));
+    const view = show("variables");
+    await flushPromises();
+    view.unmount();
+    return parse.mock.calls.length;
+  };
+
+  // Showing more variables reads the files no more times: none looks for who uses it.
+  expect(await parsedToShow([brightness(), greeting(), { id: "v3", name: "speed", type: "number", initial: 2 }])).toBe(
+    await parsedToShow([brightness()]),
+  );
+
+  boardWith(json(used()));
+  const view = show("variables");
+  await flushPromises();
+  parse.mockClear();
+  await press(fold(view, "brightness"), "Delete");
+  expect(parse.mock.calls.length).toBeGreaterThan(0);
+  expect(fold(view, "brightness").findAll(".paths li").map((each) => each.text())).toEqual(["scenes/open.sec"]);
+  parse.mockRestore();
 });

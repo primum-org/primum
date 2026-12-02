@@ -99,16 +99,65 @@ function variableAt(path: string, index: number, entry: unknown): VariableRead |
   };
 }
 
-/** The variables of a project, by file and in the order of each. */
-export function variablesOf(project: ProjectBody): VariableRead[] {
+/** A constant of a `.vars` file and where it is. */
+export interface ConstantRead {
+  readonly path: string;
+  readonly pointer: string;
+  readonly id: string;
+  readonly name: string;
+  readonly type: Variable["type"];
+  // null for one that is not a value of its type: the form starts empty.
+  readonly value: Value | null;
+}
+
+function constantAt(path: string, index: number, entry: unknown): ConstantRead | null {
+  if (!isObject(entry) || typeof entry.id !== "string" || !isType(entry.type)) return null;
+  return {
+    path,
+    pointer: `/constants/${index}`,
+    id: entry.id,
+    name: text(entry.name) ?? "",
+    type: entry.type,
+    value: valueOf(entry.type, entry.value),
+  };
+}
+
+/** A `.vars` file: the variables and the constants a form can show, in its order. Its id
+ * is what a new one names its file by; null for a file that has none to read, where
+ * nothing can be created. */
+export interface VarsFileRead {
+  readonly path: string;
+  readonly id: string | null;
+  readonly variables: readonly VariableRead[];
+  readonly constants: readonly ConstantRead[];
+}
+
+function entriesOf<T>(listed: unknown, read: (index: number, entry: unknown) => T | null): T[] {
+  if (!Array.isArray(listed)) return [];
+  return listed.flatMap((entry: unknown, index) => read(index, entry) ?? []);
+}
+
+/** The `.vars` files of a project, by path. */
+export function varsFilesOf(project: ProjectBody): VarsFileRead[] {
   return project.files
     .filter((file) => file.path.endsWith(VARIABLES_SUFFIX))
-    .flatMap((file) => {
-      const listed = objectAt(project, file.path)?.variables;
-      if (!Array.isArray(listed)) return [];
-      return listed.flatMap((entry: unknown, index) => variableAt(file.path, index, entry) ?? []);
+    .map((file) => {
+      const held = objectAt(project, file.path);
+      return {
+        path: file.path,
+        id: text(held?.id),
+        variables: entriesOf(held?.variables, (index, entry) => variableAt(file.path, index, entry)),
+        constants: entriesOf(held?.constants, (index, entry) => constantAt(file.path, index, entry)),
+      };
     });
 }
+
+const PLACE = new Set(["path", "pointer"]);
+
+/** What a variable or a constant is, apart from where: the same while only its place in
+ * its file changes, as when the one before it is deleted. */
+export const whatIs = (read: VariableRead | ConstantRead): string =>
+  JSON.stringify(read, (key: string, value: unknown) => (PLACE.has(key) ? undefined : value));
 
 /** The issues that are of one place of a file: the place itself, or anything inside it. */
 export function issuesAt(issues: readonly IssueBody[], path: string, pointer = ""): IssueBody[] {
@@ -126,11 +175,13 @@ export const errorsOf = (project: ProjectBody): number =>
 
 // --- From what a form holds to the operation that makes it so ---------------------------
 
-type Draft<T> = { -readonly [K in keyof T]: T[K] };
+export type Draft<T> = { -readonly [K in keyof T]: T[K] };
 // A field for numbers gives a number, or "" when it is empty.
 export type NumberField = number | "";
 
 export interface VariableDraft {
+  name: string;
+  type: Variable["type"];
   label: string;
   initial: Value | "";
   min: NumberField;
@@ -140,14 +191,21 @@ export interface VariableDraft {
   setting: boolean;
 }
 
-export const isNumeric = (variable: VariableRead): boolean =>
-  variable.type === "number" || variable.type === "integer";
+export const isNumeric = (type: Variable["type"]): boolean => type === "number" || type === "integer";
 
-const fallback = (variable: VariableRead): Value | "" => (variable.type === "boolean" ? false : "");
+/** What a field for a value of `type` holds before anything is given: No, or nothing. */
+export const emptyOf = (type: Variable["type"]): Value | "" => (type === "boolean" ? false : "");
+
+/** What a field holds once its type is another: a number stays a number, and anything
+ * else starts again, since a text is no number and a yes is neither. */
+export const retyped = (value: Value | "", from: Variable["type"], to: Variable["type"]): Value | "" =>
+  isNumeric(from) && isNumeric(to) ? value : emptyOf(to);
 
 export const draftOfVariable = (variable: VariableRead): VariableDraft => ({
+  name: variable.name,
+  type: variable.type,
   label: variable.label ?? "",
-  initial: variable.initial ?? fallback(variable),
+  initial: variable.initial ?? emptyOf(variable.type),
   min: variable.min ?? "",
   max: variable.max ?? "",
   step: variable.step ?? "",
@@ -155,32 +213,46 @@ export const draftOfVariable = (variable: VariableRead): VariableDraft => ({
   setting: variable.setting,
 });
 
-/** Whether a form holds an initial value of the variable's type: a number has none while
- * its field is empty, and there is no operation to send. */
-export const hasInitial = (variable: VariableRead, draft: VariableDraft): boolean =>
-  !isNumeric(variable) || typeof draft.initial === "number";
+/** Whether a field holds a value of `type`: a number has none while its field is empty. */
+export const isValue = (type: Variable["type"], value: Value | ""): value is Value =>
+  !isNumeric(type) || typeof value === "number";
+
+/** Whether a form holds an initial value of the type it says: without one there is no
+ * operation to send. */
+export const hasInitial = (draft: VariableDraft): boolean => isValue(draft.type, draft.initial);
+
+const LIMITS = ["min", "max", "step"] as const;
 
 /** The operation that leaves a variable as its form says, with only what differs from what
- * the project has; null when nothing does. An optional field left empty is taken away. */
+ * the project has; null when nothing does. An optional field left empty is taken away. A
+ * type that is another goes with the value to start with, which must be one of it, and
+ * one that is no number takes the limits and the step the variable had away
+ * (docs/specs/operations.md). A name left empty is not a change: there is none to give. */
 export function variableOperation(variable: VariableRead, draft: VariableDraft): Operation | null {
   const change: Draft<Operation> = { op: "set_variable", variable: variable.id };
   const clear: Clearable[] = [];
+  const name = draft.name.trim();
+  const typed = draft.type !== variable.type;
+  if (name !== "" && name !== variable.name) change.name = name;
+  if (typed) change.type = draft.type;
   if (draft.label === "") {
     if (variable.label !== null) clear.push("label");
   } else if (draft.label !== variable.label) change.label = draft.label;
-  if (draft.initial !== variable.initial && hasInitial(variable, draft)) change.initial = draft.initial;
-  if (isNumeric(variable)) {
-    for (const field of ["min", "max", "step"] as const) {
-      const wanted = draft[field];
-      if (typeof wanted !== "number") {
-        if (variable[field] !== null) clear.push(field);
-      } else if (wanted !== variable[field]) change[field] = wanted;
-    }
+  if ((typed || draft.initial !== variable.initial) && isValue(draft.type, draft.initial)) change.initial = draft.initial;
+  for (const field of LIMITS) {
+    const wanted = isNumeric(draft.type) ? draft[field] : "";
+    if (typeof wanted === "number") {
+      if (wanted !== variable[field]) change[field] = wanted;
+    } else if (variable[field] !== null && (typed || isNumeric(variable.type))) clear.push(field);
   }
   if (draft.persistent !== variable.persistent) change.persistent = draft.persistent;
   if (draft.setting !== variable.setting) change.setting = draft.setting;
   return finished(change, clear);
 }
+
+/** The limits and the step a variable has that it would lose with the type its form says. */
+export const lostWith = (variable: VariableRead, draft: VariableDraft): boolean =>
+  !isNumeric(draft.type) && draft.type !== variable.type && LIMITS.some((field) => variable[field] !== null);
 
 /** The operation that leaves the manifest as its form says; null when nothing differs. */
 export function manifestOperation(manifest: ManifestRead, draft: ManifestRead): Operation | null {
@@ -195,10 +267,10 @@ export function manifestOperation(manifest: ManifestRead, draft: ManifestRead): 
   return finished(change, clear);
 }
 
-// Whatever names what it changes (`op`, `variable`) is not a change.
-const NAMING = new Set(["op", "variable"]);
+// Whatever names what it changes (`op`, `variable`, `constant`) is not a change.
+const NAMING = new Set(["op", "variable", "constant"]);
 
-function finished(change: Draft<Operation>, clear: Clearable[]): Operation | null {
+export function finished(change: Draft<Operation>, clear: Clearable[]): Operation | null {
   if (clear.length > 0) change.clear = clear;
   return Object.keys(change).some((field) => !NAMING.has(field)) ? change : null;
 }

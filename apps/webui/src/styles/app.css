@@ -27,7 +27,7 @@ body {
 
 #app { min-height: 100dvh; display: flex; flex-direction: column; }
 
-h1, h2, p { margin: 0; }
+h1, h2, h3, p { margin: 0; }
 h1 { font-family: var(--font-family-display); font-size: var(--font-size-xl); font-weight: 500; color: var(--color-text-primary); }
 /* Section labels: uppercase mono, as the brandbook's labels. */
 h2 {
@@ -38,6 +38,18 @@ h2 {
   text-transform: uppercase;
   color: var(--color-text-secondary);
 }
+/* What a section is split in: the same label, a step under its section's. */
+h3 {
+  margin-top: var(--space-3);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+/* A section that is a file is called by its path, written as it is. */
+.file-heading { font-size: var(--font-size-sm); text-transform: none; color: var(--color-text-primary); overflow-wrap: anywhere; }
 .secondary { color: var(--color-text-secondary); font-size: var(--font-size-sm); }
 
 :focus-visible {
