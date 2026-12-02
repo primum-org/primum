@@ -101,14 +101,16 @@ Sequences and their clips follow the same rules (decision 0048), with these of t
   operation. A field cleared goes back to the value the sequence has without it.
 - **A track has no operation.** It is the clips of one element: `create_clip` says the
   `element`, and the clip goes last on the first track of that element, or on a new track,
-  last, when the sequence has none. `delete_clip` of the last clip of a track takes the
+  last, when the sequence has none; the track says the element as an id is written, in
+  small letters. `delete_clip` of the last clip of a track takes the
   track away. A clip does not say its element, its track does: `set_clip` moves none to
   another element.
 - **An operation judges the shape of a clip, not what it asks.** What refuses one is what
   its schema says (a time or a length below zero, an action that is no name) and an
   argument that is not one thing: with `value` and `valueOf` at once
   (`schema.unexpected_field`, `valueOf`) or with neither (`schema.missing_field`,
-  `value`), which no other part of the project could make right. Whether its
+  `value`), or a name two of its arguments have (`operation.argument_repeated`, `name`,
+  at the second), which no other part of the project could make right. Whether its
   element is there and has that action, whether the action takes those arguments, whether
   another clip of the track is in its way and whether a name it takes a value from is seen
   depend on the rest of the project and on the drivers: the clip is created or changed,

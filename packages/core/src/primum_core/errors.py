@@ -180,6 +180,7 @@ class CoreErrorCode(StrEnum):
     OPERATION_UNKNOWN_BOARD = "operation.unknown_board"  # id
     OPERATION_UNKNOWN_ELEMENT = "operation.unknown_element"  # id
     OPERATION_UNKNOWN_CLIP = "operation.unknown_clip"  # id
+    OPERATION_ARGUMENT_REPEATED = "operation.argument_repeated"  # name
     OPERATION_WRONG_FILE_KIND = "operation.wrong_file_kind"  # path, extension
     OPERATION_UNKNOWN_FILE = "operation.unknown_file"  # id
     OPERATION_PATH_UNSAFE = "operation.path_unsafe"  # path

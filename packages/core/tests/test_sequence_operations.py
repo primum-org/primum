@@ -252,6 +252,23 @@ def test_an_argument_is_a_value_or_the_name_of_one_not_both_and_not_neither() ->
     ]
 
 
+def test_an_argument_given_twice_is_refused_at_the_second() -> None:
+    twice = [{"name": "to", "value": 1}, {"name": "ms", "value": 5}, {"name": "to", "value": 2}]
+
+    created = _refused(_new_clip(arguments=twice))
+    changed = _refused({"op": "set_clip", "clip": RISE, "arguments": twice})
+
+    code = CoreErrorCode.OPERATION_ARGUMENT_REPEATED
+    assert created == [(code, {"name": "to"}, None)]
+    assert changed == [(code, {"name": "to"}, "/tracks/0/clips/0/arguments/2")]
+
+
+def test_the_element_of_a_new_track_is_written_as_an_id_is() -> None:
+    files = _applied(_new_clip(element=NEW.replace("9", "A"), id=NEW.replace("9", "B")))
+
+    assert _tracks(files)[2] == (NEW.replace("9", "a"), [NEW.replace("9", "b")])
+
+
 def test_a_clip_whose_argument_already_had_both_is_changed_and_is_fixed() -> None:
     both = {"name": "to", "value": 1, "valueOf": "brightness"}
     rise = {"id": RISE, "atMs": 0, "durationMs": 2000, "action": "fade", "arguments": [both]}

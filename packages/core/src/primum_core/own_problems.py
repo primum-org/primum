@@ -8,13 +8,14 @@ the file neither hides its own nor counts against an operation on it.
 """
 
 from collections.abc import Callable, Iterator
+from dataclasses import replace
 from pathlib import PurePosixPath
 
 from primum_core.documents import at, written
-from primum_core.errors import Issue, Location
+from primum_core.errors import CoreErrorCode, Issue, Location
 from primum_core.formats import file_id, read_manifest
 from primum_core.json_values import JsonObject, is_array, is_object
-from primum_core.pointers import Step
+from primum_core.pointers import Step, pointer
 from primum_core.schema_validation import validate, validate_definition
 from primum_core.values import EXPECTED, check_value
 from primum_core.variants import (
@@ -200,10 +201,21 @@ def clip_issues(path: PurePosixPath, steps: tuple[Step, ...]) -> IssuesOf:
 
 def _argument_issues(clip: object, steps: tuple[Step, ...], location: Location) -> Iterator[Issue]:
     """Each argument of a clip that reads as one, judged as reading the project judges it. A
-    ``null`` says nothing, as reading takes it."""
+    ``null`` says nothing, as reading takes it. And a name given twice, said at the second:
+    reading says it too, once it knows the action (``action.param_duplicate``), but which
+    of the two stands is no question of the driver's."""
     arguments = clip.get("arguments") if is_object(clip) else None
+    seen: set[str] = set()
     for index, argument in enumerate(arguments if is_array(arguments) else ()):
         if not is_object(argument):
             continue
+        place = (*steps, "arguments", index)
         written, named = argument.get("value") is not None, argument.get("valueOf") is not None
-        yield from check_one_value(written, named, (*steps, "arguments", index), location)
+        yield from check_one_value(written, named, place, location)
+        name = argument.get("name")
+        if not isinstance(name, str):
+            continue
+        if name in seen:
+            code = CoreErrorCode.OPERATION_ARGUMENT_REPEATED
+            yield Issue(code, {"name": name}, replace(location, pointer=pointer(place)))
+        seen.add(name)

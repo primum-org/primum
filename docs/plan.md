@@ -1700,6 +1700,12 @@ control on the API there is · 5.4 the project on the board and the first edit o
   - Review of a: an argument with `value` and `valueOf` at once, or with neither, was
     written to the file; it is a problem of the clip's own, and `create_clip` and
     `set_clip` refuse it now, with a test that failed before.
+  - Second review of a: two arguments of one name are refused
+    (`operation.argument_repeated`), and the element of a new track is written in small
+    letters, as ids are; both with tests that failed before.
+  - For b: `atMs` and `durationMs` have a minimum and no maximum in the format
+    (`common.schema.json`), so a clip may be put 31 years in; the preview must not
+    compute or draw as if times were small.
   - Noted in a, not done: operations on the parameters and the blocks of a sequence; a
     clip moved to another element; the order of tracks; a track with no clips written by
     hand is not tidied.

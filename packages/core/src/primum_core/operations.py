@@ -477,7 +477,9 @@ def _with_new(
         return {**document, listed.field: [*groups, item]}
     index = int(steps[1])
     if index == len(groups):
-        group: JsonObject = {grouped.by: operation[grouped.by], grouped.items: [item]}
+        # Written as an id is, whatever letters it came in.
+        named = str(UUID(str(operation[grouped.by])))
+        group: JsonObject = {grouped.by: named, grouped.items: [item]}
         return {**document, listed.field: [*groups, group]}
     old = as_object(groups[index])
     group = {**old, grouped.items: [*as_list(old[grouped.items]), item]}
