@@ -22,7 +22,9 @@ own" is for a clip, and how much of a sequence the first editor changes.
 - **Tracks are implicit** (Joan's choice). A track is born with the first clip of its
   element and goes with the last. `create_clip` says the element; nothing else does.
 - **The problems of a clip's own are its shape**, as an element's (decision 0044): what
-  its schema says. An action its element does not have, an argument the action does not
+  its schema says, and each argument being a value or the name of one, not both and not
+  neither: the schema cannot say it, and nothing outside the clip changes it. An action
+  its element does not have, an argument the action does not
   take, an overlap with another clip, an element that is not there are the project's:
   the operation is applied and `load_workspace` lists them. `apply_operation` is still
   given no drivers.

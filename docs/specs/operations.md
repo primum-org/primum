@@ -105,7 +105,10 @@ Sequences and their clips follow the same rules (decision 0048), with these of t
   track away. A clip does not say its element, its track does: `set_clip` moves none to
   another element.
 - **An operation judges the shape of a clip, not what it asks.** What refuses one is what
-  its schema says: a time or a length below zero, an action that is no name. Whether its
+  its schema says (a time or a length below zero, an action that is no name) and an
+  argument that is not one thing: with `value` and `valueOf` at once
+  (`schema.unexpected_field`, `valueOf`) or with neither (`schema.missing_field`,
+  `value`), which no other part of the project could make right. Whether its
   element is there and has that action, whether the action takes those arguments, whether
   another clip of the track is in its way and whether a name it takes a value from is seen
   depend on the rest of the project and on the drivers: the clip is created or changed,

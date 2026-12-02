@@ -1697,6 +1697,9 @@ control on the API there is · 5.4 the project on the board and the first edit o
   - Found on the way in a: taking away something nested (a clip inside a track) removed
     the whole item of the outer list; `_without` only ever met flat lists before. Covered
     by the tests of `delete_clip`.
+  - Review of a: an argument with `value` and `valueOf` at once, or with neither, was
+    written to the file; it is a problem of the clip's own, and `create_clip` and
+    `set_clip` refuse it now, with a test that failed before.
   - Noted in a, not done: operations on the parameters and the blocks of a sequence; a
     clip moved to another element; the order of tracks; a track with no clips written by
     hand is not tidied.

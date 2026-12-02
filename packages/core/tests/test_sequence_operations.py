@@ -237,6 +237,34 @@ def test_set_clip_gives_its_arguments_whole_and_takes_them_away() -> None:
     assert "arguments" not in _clip(cleared, 0, 0)
 
 
+def test_an_argument_is_a_value_or_the_name_of_one_not_both_and_not_neither() -> None:
+    both = [{"name": "to", "value": 1, "valueOf": "brightness"}]
+    neither = [{"name": "to", "value": 40}, {"name": "ms"}]
+
+    created = _refused(_new_clip(arguments=both))
+    changed = _refused({"op": "set_clip", "clip": RISE, "arguments": neither})
+
+    unexpected = {"field": "tracks[0].clips[2].arguments[0].valueOf"}
+    missing = {"field": "tracks[0].clips[0].arguments[1].value"}
+    assert created == [(CoreErrorCode.SCHEMA_UNEXPECTED_FIELD, unexpected, None)]
+    assert changed == [
+        (CoreErrorCode.SCHEMA_MISSING_FIELD, missing, "/tracks/0/clips/0/arguments/1")
+    ]
+
+
+def test_a_clip_whose_argument_already_had_both_is_changed_and_is_fixed() -> None:
+    both = {"name": "to", "value": 1, "valueOf": "brightness"}
+    rise = {"id": RISE, "atMs": 0, "durationMs": 2000, "action": "fade", "arguments": [both]}
+    files = _project(tracks=[{"element": LED, "clips": [rise]}])
+
+    moved = _applied({"op": "set_clip", "clip": RISE, "atMs": 100}, files)
+    one = [{"name": "to", "value": 1}]
+    fixed = _applied({"op": "set_clip", "clip": RISE, "arguments": one}, files)
+
+    assert _clip(moved, 0, 0)["arguments"] == [both]
+    assert _clip(fixed, 0, 0)["arguments"] == one
+
+
 def test_set_clip_does_not_move_a_clip_to_another_element() -> None:
     refused = _refused({"op": "set_clip", "clip": RISE, "element": LAMP})
 

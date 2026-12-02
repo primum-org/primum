@@ -7,13 +7,13 @@ place in its file, so one whose file does not validate is judged too: a problem 
 the file neither hides its own nor counts against an operation on it.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import PurePosixPath
 
 from primum_core.documents import at, written
 from primum_core.errors import Issue, Location
 from primum_core.formats import file_id, read_manifest
-from primum_core.json_values import JsonObject, is_object
+from primum_core.json_values import JsonObject, is_array, is_object
 from primum_core.pointers import Step
 from primum_core.schema_validation import validate, validate_definition
 from primum_core.values import EXPECTED, check_value
@@ -21,6 +21,7 @@ from primum_core.variants import (
     ELEMENT_CASES,
     VariableValues,
     check_element_case,
+    check_one_value,
     check_variable_values,
 )
 from primum_core.workspace import MANIFEST
@@ -182,7 +183,8 @@ def _is_own(issue: Issue) -> bool:
 
 
 def clip_issues(path: PurePosixPath, steps: tuple[Step, ...]) -> IssuesOf:
-    """The problems of the clip at ``steps``, on its own: what its schema says. Whether its
+    """The problems of the clip at ``steps``, on its own: what its schema says, and each of
+    its arguments being a value or the name of one, not both and not neither. Whether its
     element is there and has that action, whether the action takes those arguments and
     whether another clip of its track is in its way depend on the rest of the project and on
     the drivers: ``load_workspace`` says so, an operation does not."""
@@ -190,6 +192,18 @@ def clip_issues(path: PurePosixPath, steps: tuple[Step, ...]) -> IssuesOf:
     def issues_of(document: JsonObject) -> frozenset[Issue]:
         location = Location(path, file_id=file_id(document))
         clip = at(document, steps)
-        return frozenset(validate_definition(SEQUENCE_SCHEMA, "clip", clip, location, steps))
+        malformed = frozenset(validate_definition(SEQUENCE_SCHEMA, "clip", clip, location, steps))
+        return malformed | frozenset(_argument_issues(clip, steps, location))
 
     return issues_of
+
+
+def _argument_issues(clip: object, steps: tuple[Step, ...], location: Location) -> Iterator[Issue]:
+    """Each argument of a clip that reads as one, judged as reading the project judges it. A
+    ``null`` says nothing, as reading takes it."""
+    arguments = clip.get("arguments") if is_object(clip) else None
+    for index, argument in enumerate(arguments if is_array(arguments) else ()):
+        if not is_object(argument):
+            continue
+        written, named = argument.get("value") is not None, argument.get("valueOf") is not None
+        yield from check_one_value(written, named, (*steps, "arguments", index), location)
