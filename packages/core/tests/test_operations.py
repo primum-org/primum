@@ -175,7 +175,12 @@ WRONG_SHAPES: list[tuple[object, tuple[CoreErrorCode, dict[str, object], None]]]
                 "field": "op",
                 "allowed": (
                     "set_project",
+                    "create_variable",
                     "set_variable",
+                    "delete_variable",
+                    "create_constant",
+                    "set_constant",
+                    "delete_constant",
                     "create_file",
                     "move_file",
                     "delete_file",

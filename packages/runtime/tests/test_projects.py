@@ -296,6 +296,35 @@ def test_operations_on_files_change_which_files_the_project_kept_has(
     assert deleted.kept.revision == stored.kept.revision
 
 
+def test_operations_on_variables_and_constants_change_what_a_vars_file_lists(
+    kept: Projects, tmp_path: Path
+) -> None:
+    stored = kept.store(_primum(_files()))
+    variable = {"op": "create_variable", "file": make_id(60), "id": make_id(70)}
+    constant = {"op": "create_constant", "file": make_id(60), "id": make_id(71)}
+
+    one = kept.apply(
+        SHOP, stored.kept.revision, {**variable, "name": "mode", "type": "text", "initial": "day"}
+    )
+    two = kept.apply(
+        SHOP, one.kept.revision, {**constant, "name": "limit", "type": "integer", "value": 5}
+    )
+    renamed = kept.apply(
+        SHOP, two.kept.revision, {"op": "set_constant", "constant": make_id(71), "name": "top"}
+    )
+    less = kept.apply(
+        SHOP, renamed.kept.revision, {"op": "delete_constant", "constant": make_id(71)}
+    )
+    back = kept.apply(SHOP, less.kept.revision, {"op": "delete_variable", "variable": make_id(70)})
+
+    assert b'"mode"' in one.files[PurePosixPath("shop.vars")]
+    assert b'"top"' in renamed.files[PurePosixPath("shop.vars")]
+    assert open_projects(tmp_path).get(SHOP) == back
+    assert json.loads(back.files[PurePosixPath("shop.vars")]) == json.loads(
+        stored.files[PurePosixPath("shop.vars")]
+    )
+
+
 def test_a_file_operation_core_refuses_changes_nothing_and_says_why(kept: Projects) -> None:
     stored = kept.store(_primum(_files()))
     create = {"op": "create_file", "id": make_id(70), "path": "../close.sec", "name": "Close"}

@@ -4,13 +4,13 @@ and written as Primum writes them. What the operations share (``primum_core.oper
 """
 
 import json
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from pathlib import PurePosixPath
 from uuid import UUID
 
 from primum_core.errors import CoreErrorCode, Issue, Location
-from primum_core.formats import decode
-from primum_core.json_values import JsonObject, is_object
+from primum_core.formats import PROJECT_FILE_FORMATS, decode
+from primum_core.json_values import JsonObject, is_array, is_object
 
 type Files = Mapping[PurePosixPath, bytes]
 type Document = dict[str, object]
@@ -43,3 +43,48 @@ def is_id(value: object, wanted: UUID) -> bool:
         return UUID(value) == wanted
     except ValueError:
         return False
+
+
+def file_with_id(files: Files, wanted: UUID) -> PurePosixPath | tuple[Issue, ...]:
+    """Where the project file with that id is, looked for in the JSON of every project file,
+    whatever problems it has. One that is not a JSON object cannot be looked in: when the
+    file is not found, its problem comes with the answer. An id that two files have names
+    neither. The manifest is no file to move or take away: it is not looked in."""
+    found: list[PurePosixPath] = []
+    unsearched: list[Issue] = []
+    for path in sorted(files):
+        if path.suffix.lower() not in PROJECT_FILE_FORMATS:
+            continue
+        document = json_object(path, files[path])
+        if isinstance(document, Issue):
+            unsearched.append(document)
+        elif is_id(document.get(ID_FIELD), wanted):
+            found.append(path)
+    if not found:
+        return (Issue(CoreErrorCode.OPERATION_UNKNOWN_FILE, {"id": str(wanted)}), *unsearched)
+    if len(found) > 1:
+        return (Issue(CoreErrorCode.ID_DUPLICATE, {"id": str(wanted)}),)
+    return found[0]
+
+
+def documents(files: Files) -> Iterator[object]:
+    """What every file of the project that reads as JSON holds, the manifest too."""
+    for path in sorted(files):
+        document = decode(files[path], Location(path))
+        if not isinstance(document, Issue):
+            yield document
+
+
+def holds_id(document: object, wanted: UUID) -> bool:
+    """Whether anything in ``document`` has that id, at any depth: a file, an element, a
+    variable, a clip. Walked with a list of what is left: a file may be nested deep."""
+    left = [document]
+    while left:
+        value = left.pop()
+        if is_object(value):
+            if is_id(value.get(ID_FIELD), wanted):
+                return True
+            left.extend(value.values())
+        elif is_array(value):
+            left.extend(value)
+    return False
