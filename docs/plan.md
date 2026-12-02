@@ -1596,6 +1596,18 @@ control on the API there is · 5.4 the project on the board and the first edit o
     instead of being applied: the schema takes it for an integer and the model that reads
     the operation did not. The operation's numbers are now read as a file's are, once, on
     the way in; with a test that failed before.
+  - **c-1, what the board knows of hardware and the project's page in parts: code done**
+    (decision 0045). c is three pull requests: c-1, this; c-2, the screens of variables
+    and constants; c-3, the ones of boards and elements. `GET /api/hardware` gives the
+    board profiles and the driver manifests as their files are. The project's page is
+    four parts with an address each (Summary, Files, Variables, Hardware), all kept in
+    the page so that what is typed in one stays. Hardware lists boards and elements and
+    changes nothing yet. Tried on the simulator with a phone-sized browser, not on a Pi
+    or a real phone.
+  - Noted in c-1, not done: a problem does not lead to the part its file is in; no part
+    says how many problems it has; the names of the element types are written in the
+    web UI's catalog, one for each type it knows, and a type it does not know is shown
+    as the file writes it; the constants are not shown anywhere yet (c-2).
   - Noted in a-2, not done: a rename that rewrites every use; moving a variable to
     another `.vars` file or place in its list; exports and imports of a `.vars` file;
     one option of an element's configuration changed by itself; an operation that checks

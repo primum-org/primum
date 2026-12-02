@@ -52,6 +52,7 @@ A decision is never edited to say something else: write a new one that supersede
 | [0042](0042-the-explorer-shows-the-files-as-a-tree-and-changes-a-folder-file-by-file.md) | The file explorer of the web UI: a section of the project's page, a row a file with its form to rename, move and delete; the browser makes the id of a new file; a whole folder is changed file by file and may stop part of the way | Accepted |
 | [0043](0043-variables-and-constants-are-created-renamed-retyped-and-deleted-one-at-a-time.md) | `create_`, `set_` and `delete_` for variables and constants; a rename or a change of type changes that one alone and may leave the project with problems; a new one must have none of its own | Accepted |
 | [0044](0044-an-operation-on-an-element-judges-its-shape-not-its-wiring.md) | `create_`, `set_` and `delete_` for boards and elements; an operation judges an element's shape, and its pin, board and driver options are the project's to say; a type changes with what it needs; `config` is replaced whole | Accepted |
+| [0045](0045-the-board-gives-what-it-knows-of-hardware-and-a-project-is-shown-in-parts.md) | `GET /api/hardware` gives the board profiles and driver manifests as their files are; the project's page is four parts with an address each, all kept in the page | Accepted |
 
 ## Template
 

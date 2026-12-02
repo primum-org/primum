@@ -9,6 +9,7 @@ from primum_runtime.control import State
 from primum_runtime.errors import ErrorParam, PrimumError
 from primum_runtime.pairing import MAX_NAME, Device
 from primum_runtime.projects import Kept, Project
+from primum_runtime.shipped import Shipped
 from primum_runtime.trace import Entry, Trace
 
 if TYPE_CHECKING:  # deploy imports nothing of this module, but it is the API's own
@@ -434,6 +435,22 @@ class ProjectOperation(_Body):
 
     revision: str
     operation: dict[str, object]
+
+
+class KnownHardwareBody(_Body):
+    """The boards and the element types this version knows: each profile and each manifest
+    as its file is (``schemas/board-profile.schema.json``, ``schemas/driver.schema.json``),
+    boards by model and drivers by element type."""
+
+    boards: list[dict[str, object]]
+    drivers: list[dict[str, object]]
+
+    @classmethod
+    def of(cls, shipped: Shipped) -> "KnownHardwareBody":
+        return cls(
+            boards=[dict(board) for board in shipped.boards],
+            drivers=[dict(driver) for driver in shipped.drivers],
+        )
 
 
 # What every route may answer instead of its own body: said once, so that the description

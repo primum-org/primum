@@ -1,6 +1,7 @@
 <script setup lang="ts">
-// One project the board keeps: what it says of itself, its files and its variables, changed with
-// operations made on the revision this device saw. A change the project refuses says why
+// One project the board keeps, a part at a time (parts.ts): what it says of itself and its
+// problems, its files, its variables and its hardware, changed with operations made on the
+// revision this device saw. A change the project refuses says why
 // next to the form it came from; one made on a project that changed meanwhile is not made,
 // and the project is read again. Nothing here changes what the board runs.
 import { computed, ref, watch } from "vue";
@@ -10,12 +11,16 @@ import { api, ApiError, projectArchive } from "@/api/client";
 import type { ProjectBody } from "@/api/types";
 import AppIcon from "@/components/AppIcon.vue";
 import FileExplorer from "@/components/FileExplorer.vue";
+import HardwareList from "@/components/HardwareList.vue";
 import IssueList from "@/components/IssueList.vue";
 import ProblemNotice from "@/components/ProblemNotice.vue";
 import ProjectForm from "@/components/ProjectForm.vue";
+import ProjectParts from "@/components/ProjectParts.vue";
 import VariableForm from "@/components/VariableForm.vue";
 import type { Operation } from "@/generated/formats";
 import { t } from "@/i18n";
+import { askKnown, known } from "@/known";
+import type { Part } from "@/parts";
 import { problemOfAsking, problemOfOrder, type Problem } from "@/problem";
 import { errorsOf, issuesAt, manifestOf, variablesOf } from "@/project";
 import type { Outcome } from "@/saving";
@@ -24,7 +29,7 @@ import { when } from "@/when";
 
 const STALE = "project.revision_stale";
 
-const props = defineProps<{ id: string }>();
+const props = withDefaults(defineProps<{ id: string; part?: Part }>(), { part: "summary" });
 
 const project = ref<ProjectBody | null>(null);
 const problem = ref<Problem | null>(null);
@@ -72,6 +77,16 @@ watch(
     // over it is saved on the other while the board answers.
     if (before !== undefined && id !== before) forget();
     if (online) void load();
+  },
+  { immediate: true },
+);
+
+// What the board knows of boards and drivers is asked for when the part that shows it is
+// opened, and again when the board is back if it had not answered.
+watch(
+  [() => props.part, () => session.online],
+  ([part, online]) => {
+    if (part === "hardware" && online) void askKnown();
   },
   { immediate: true },
 );
@@ -124,34 +139,45 @@ const name = computed(() => project.value?.name ?? t("projects.unnamed"));
   <p v-else-if="project === null" class="secondary">{{ t("editor.unknown") }}</p>
 
   <template v-if="project">
-    <section class="panel" aria-labelledby="project-name">
-      <h2 id="project-name" class="title">{{ name }}</h2>
-      <p v-if="project.changedAt" class="secondary">
-        {{ t("projects.changed", { when: when(project.changedAt) }) }}
-      </p>
-      <p v-if="project.valid" class="stated">
-        <AppIcon name="s-ok" />
-        <span>{{ t("editor.valid") }}</span>
-      </p>
-      <p v-else class="notice notice-warning">
-        <AppIcon name="s-warn" />
-        <span class="notice-text">{{ t("editor.invalid", { count: errors }) }}</span>
-      </p>
-      <p class="secondary">{{ t("editor.not_running") }}</p>
-      <a class="button" :href="projectArchive(project.id)" download>
-        {{ t("editor.download") }}
-      </a>
-    </section>
+    <h2 id="project-name" class="title">{{ name }}</h2>
+    <ProjectParts :id="id" :current="part" />
 
-    <section class="list" aria-labelledby="project-heading">
-      <h2 id="project-heading">{{ t("editor.project") }}</h2>
-      <ProjectForm v-if="manifest" :manifest="manifest" :change="change" />
-      <p v-else class="secondary">{{ t("editor.manifest_unreadable") }}</p>
-    </section>
+    <!-- Every part is there, and the others are out of sight: what is typed in one is
+         still there after a look at another. -->
+    <div v-show="part === 'summary'" class="part-shown">
+      <div class="panel">
+        <p v-if="project.changedAt" class="secondary">
+          {{ t("projects.changed", { when: when(project.changedAt) }) }}
+        </p>
+        <p v-if="project.valid" class="stated">
+          <AppIcon name="s-ok" />
+          <span>{{ t("editor.valid") }}</span>
+        </p>
+        <p v-else class="notice notice-warning">
+          <AppIcon name="s-warn" />
+          <span class="notice-text">{{ t("editor.invalid", { count: errors }) }}</span>
+        </p>
+        <p class="secondary">{{ t("editor.not_running") }}</p>
+        <a class="button" :href="projectArchive(project.id)" download>
+          {{ t("editor.download") }}
+        </a>
+      </div>
 
-    <FileExplorer :project="project" :change="change" />
+      <section class="list" aria-labelledby="project-heading">
+        <h2 id="project-heading">{{ t("editor.project") }}</h2>
+        <ProjectForm v-if="manifest" :manifest="manifest" :change="change" />
+        <p v-else class="secondary">{{ t("editor.manifest_unreadable") }}</p>
+      </section>
 
-    <section class="list" aria-labelledby="variables-heading">
+      <section v-if="project.problems.length > 0" class="list" aria-labelledby="problems-heading">
+        <h2 id="problems-heading">{{ t("editor.problems") }}</h2>
+        <IssueList :issues="project.problems" places />
+      </section>
+    </div>
+
+    <FileExplorer v-show="part === 'files'" :project="project" :change="change" />
+
+    <section v-show="part === 'variables'" class="list" aria-labelledby="variables-heading">
       <h2 id="variables-heading">{{ t("editor.variables") }}</h2>
       <p v-if="variables.length === 0" class="secondary">{{ t("editor.no_variables") }}</p>
       <div v-else class="folds">
@@ -162,9 +188,8 @@ const name = computed(() => project.value?.name ?? t("projects.unnamed"));
       </div>
     </section>
 
-    <section v-if="project.problems.length > 0" class="list" aria-labelledby="problems-heading">
-      <h2 id="problems-heading">{{ t("editor.problems") }}</h2>
-      <IssueList :issues="project.problems" places />
-    </section>
+    <div v-show="part === 'hardware'" class="part-shown">
+      <HardwareList :project="project" :known="known" />
+    </div>
   </template>
 </template>

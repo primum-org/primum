@@ -277,6 +277,9 @@ main {
 .row-held > p { flex: 1; }
 .row-state { padding: 0 var(--space-2); }
 .row-state.active { font-weight: 600; }
+/* What a row that only shows says of its thing, under its name: each fact after the other,
+   on as many lines as they take. */
+.row-facts { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); padding-bottom: var(--space-2); }
 /* What a row says under its controls: a test under way, who commands it. */
 .row-note { flex-basis: 100%; padding-bottom: var(--space-2); }
 /* A change that stops things, asked for a second time under the row, saying so. */
@@ -478,6 +481,34 @@ main {
 }
 .tab[aria-current="page"] {
   border-top-color: var(--color-brand-primary);
+  color: var(--color-brand-primary);
+}
+
+/* The parts of a project, under its name: the same marks as the screens' tabs, on the
+   side they are on. */
+.parts { display: flex; border-bottom: var(--size-rule-md) solid var(--rule); }
+.part {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--size-touch-target);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-bottom: var(--size-rule-strong) solid transparent;
+  color: var(--color-text-secondary);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+/* A part made of several sections: spaced as the sections of a screen are. */
+.part-shown { display: flex; flex-direction: column; gap: inherit; }
+.part[aria-current="page"] {
+  border-bottom-color: var(--color-brand-primary);
   color: var(--color-brand-primary);
 }
 
