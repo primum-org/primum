@@ -3,7 +3,7 @@
 // starts with or has. Its id is made here; the board says whether the name can be one.
 // What else a variable has (limits, label, whether it is a setting) is given once it is
 // there, in its own form.
-import { computed, reactive, ref, watch } from "vue";
+import { computed, reactive, ref } from "vue";
 
 import SaveOutcome from "@/components/SaveOutcome.vue";
 import ValueField from "@/components/ValueField.vue";
@@ -18,12 +18,13 @@ const props = defineProps<{ what: "variable" | "constant"; file: string; change:
 
 const draft = reactive(emptyDraft());
 const { working, saved, outcome, save } = useSaving(props.change);
-watch(
-  () => draft.type,
-  (type, before) => {
-    draft.value = retyped(draft.value, before, type);
+const chosen = computed({
+  get: () => draft.type,
+  set: (to) => {
+    draft.value = retyped(draft.value, draft.type, to);
+    draft.type = to;
   },
-);
+});
 const able = computed(() => session.online && !working.value && isComplete(draft));
 // The one last asked for was made and nothing was typed since: the form says so until then.
 const fresh = ref(false);
@@ -54,7 +55,7 @@ async function submit(): Promise<void> {
       </label>
       <label class="form-field">
         <span>{{ t("values.type") }}</span>
-        <select v-model="draft.type" class="field" :disabled="!session.online">
+        <select v-model="chosen" class="field" :disabled="!session.online">
           <option v-for="type in VALUE_TYPES" :key="type" :value="type">{{ typeName(type) }}</option>
         </select>
       </label>

@@ -16,6 +16,14 @@ import type { Change } from "@/saving";
 const props = defineProps<{ project: ProjectBody; change: Change }>();
 
 const files = computed(() => varsFilesOf(props.project));
+
+// A form is of its variable or constant, whatever its place in the list: when the one
+// before it is deleted it stays as it was, open or not and with what was being typed. Two
+// with one id (a file made by hand) are told apart by their place.
+function keyOf(all: readonly { id: string; pointer: string }[], one: { id: string; pointer: string }): string {
+  const twin = all.some((other) => other.id === one.id && other.pointer !== one.pointer);
+  return twin ? one.id + one.pointer : one.id;
+}
 </script>
 
 <template>
@@ -33,7 +41,7 @@ const files = computed(() => varsFilesOf(props.project));
       <p v-if="file.variables.length === 0" class="secondary">{{ t("values.no_variables") }}</p>
       <div class="folds">
         <VariableForm
-          v-for="variable in file.variables" :key="variable.pointer" :variable="variable" :project="project"
+          v-for="variable in file.variables" :key="keyOf(file.variables, variable)" :variable="variable" :project="project"
           :problems="issuesAt(project.problems, variable.path, variable.pointer)" :change="change"
         />
         <ValueCreate v-if="file.id" what="variable" :file="file.id" :change="change" />
@@ -42,7 +50,7 @@ const files = computed(() => varsFilesOf(props.project));
       <p v-if="file.constants.length === 0" class="secondary">{{ t("values.no_constants") }}</p>
       <div class="folds">
         <ConstantForm
-          v-for="constant in file.constants" :key="constant.pointer" :constant="constant" :project="project"
+          v-for="constant in file.constants" :key="keyOf(file.constants, constant)" :constant="constant" :project="project"
           :problems="issuesAt(project.problems, constant.path, constant.pointer)" :change="change"
         />
         <ValueCreate v-if="file.id" what="constant" :file="file.id" :change="change" />

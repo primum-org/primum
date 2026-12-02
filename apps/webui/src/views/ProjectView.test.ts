@@ -529,6 +529,12 @@ const used = (over: Partial<ReturnType<typeof project>> = {}) =>
     ...over,
   });
 const UUID = /^[0-9a-f-]{36}$/;
+// What the sections of the `.vars` files list, in order.
+const listed = (view: View): string[] =>
+  view
+    .findAll("section")
+    .filter((each) => each.find(".file-heading").exists())
+    .flatMap((each) => each.findAll(".fold summary").map((summary) => summary.text()));
 const operationOf = (asked: { body: unknown } | undefined): unknown => (asked?.body as { operation: unknown }).operation;
 const press = async (within: DOMWrapper<Element>, word: string): Promise<void> => {
   const button = within.findAll("button").find((each) => each.text() === word);
@@ -718,4 +724,75 @@ test("each file of variables is a section with what it holds; one whose id canno
   expect(night?.text()).toContain("This file has no variables.");
   expect(shop?.findAll(".fold summary").map((each) => each.text())).toEqual(["brightnessWhole number"]);
   expect(shop?.text()).toContain("its id cannot be read");
+});
+
+test("a variable deleted leaves the next one as it was: its value, nothing to save, and closed", async () => {
+  boardWith(json(project()), json(project({ revision: "sha256:two" }, [greeting()])));
+  const view = show("variables");
+  await flushPromises();
+  const first = fold(view, "brightness");
+  (first.element as HTMLDetailsElement).open = true;
+
+  await press(first, "Delete");
+  await press(first, "Delete brightness");
+  const next = fold(view, "greeting");
+
+  expect(listed(view)).toEqual(["greetingText", "New variable", "New constant"]);
+  expect(field(next, INITIAL).element.value).toBe("Hello");
+  expect(next.get("select").element.value).toBe("text");
+  expect(next.get("button[type=submit]").attributes("disabled")).toBeDefined();
+  expect((next.element as HTMLDetailsElement).open).toBe(false);
+  expect(next.find("[role=status]").exists()).toBe(false);
+});
+
+test("a variable deleted leaves what is being typed in the ones after it", async () => {
+  const third = { id: "v3", name: "speed", type: "number", initial: 2 };
+  boardWith(json(project({}, [brightness(), greeting(), third])), json(project({ revision: "sha256:two" }, [greeting(), third])));
+  const view = show("variables");
+  await flushPromises();
+  await field(fold(view, "speed"), LABEL).setValue("Speed of the fan");
+
+  await press(fold(view, "brightness"), "Delete");
+  await press(fold(view, "brightness"), "Delete brightness");
+
+  expect(field(fold(view, "speed"), LABEL).element.value).toBe("Speed of the fan");
+  expect(field(fold(view, "greeting"), LABEL).element.value).toBe("");
+});
+
+test("a constant deleted leaves the next one as it was", async () => {
+  const limit = { id: "c2", name: "LIMIT", type: "integer", value: 500 };
+  const having = (constants: unknown[], revision: string) =>
+    project({ revision, files: [file("project.json", manifest()), vars([], constants)] });
+  boardWith(json(having([CLOSING, limit], "sha256:one")), json(having([limit], "sha256:two")));
+  const view = show("variables");
+  await flushPromises();
+
+  await press(fold(view, "CLOSING"), "Delete");
+  await press(fold(view, "CLOSING"), "Delete CLOSING");
+  const next = fold(view, "LIMIT");
+
+  expect(next.get<HTMLInputElement>("input[type=number]").element.value).toBe("500");
+  expect(next.get("button[type=submit]").attributes("disabled")).toBeDefined();
+});
+
+test("a variable another device gave another type is shown with the value it has now", async () => {
+  boardWith(json(project()), json(project({ revision: "sha256:two" }, [brightness({ type: "text", initial: "dim", min: undefined, max: undefined }), greeting()])));
+  const view = show("variables");
+  await flushPromises();
+
+  session.state = state({ projects: 1 });
+  await flushPromises();
+  const form = fold(view, "brightness");
+
+  expect(form.get("select").element.value).toBe("text");
+  expect(field(form, INITIAL).element.value).toBe("dim");
+  expect(form.get("button[type=submit]").attributes("disabled")).toBeDefined();
+});
+
+test("two variables with one id are two rows all the same", async () => {
+  boardWith(json(project({ valid: false }, [brightness(), brightness({ name: "copy" })])));
+  const view = show("variables");
+  await flushPromises();
+
+  expect(listed(view).slice(0, 2)).toEqual(["brightnessWhole number", "copyWhole number"]);
 });

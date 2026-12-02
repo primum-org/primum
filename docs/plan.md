@@ -1610,6 +1610,16 @@ control on the API there is · 5.4 the project on the board and the first edit o
     that deletes, asked for twice. A rename and a deletion list the files that seem to
     write the name. A change of type says what the variable loses and is one operation.
     Tried on the simulator with a phone-sized browser, not on a Pi or a real phone.
+  - After review of c-2: deleting a variable left the form of the next one with the
+    state of the deleted one (open, its value emptied, Save enabled with nothing touched,
+    so that saving anything would have sent a wrong `initial`). Three causes: the forms
+    were keyed by their place in the list, so the one after took the instance of the one
+    deleted (they are keyed by id now, and by id and place for two with one id); the
+    value was started again whenever the type of the form changed, also when it came
+    from the project with its value (only a type chosen in the form does it now); and a
+    form read the project again when only its place changed, dropping what was being
+    typed in every variable after the one deleted. The same in the form of a constant.
+    With tests that failed before, which look at what is left on the screen.
   - Noted in c-2, not done: the warning of who writes a name is a search for the word,
     and does not look at the `exports` of the file itself; the `exports` and `imports`
     of a `.vars` file are not shown; a variable cannot be moved to another file or

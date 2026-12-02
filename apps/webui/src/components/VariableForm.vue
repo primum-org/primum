@@ -22,6 +22,7 @@ import {
   lostWith,
   retyped,
   variableOperation,
+  whatIs,
   type VariableRead,
 } from "@/project";
 import { useSaving, type Change } from "@/saving";
@@ -41,18 +42,21 @@ const draft = reactive(draftOfVariable(props.variable));
 const { working, saved, outcome, save } = useSaving(props.change);
 // What the project has replaces what the form holds when this variable changes: after a
 // change made here, or one made from another device. A change to another variable leaves
-// what is being typed here alone.
+// what is being typed here alone, also one that moves this one up its list.
 watch(
-  () => JSON.stringify(props.variable),
+  () => whatIs(props.variable),
   () => Object.assign(draft, draftOfVariable(props.variable)),
 );
-// A value of the type before is none of the new one, unless both are numbers.
-watch(
-  () => draft.type,
-  (type, before) => {
-    draft.initial = retyped(draft.initial, before, type);
+// The type as the person chooses it: a value of the type before is none of the new one,
+// unless both are numbers. Only a choice made here starts the value again: a type that
+// comes from the project comes with its value.
+const chosen = computed({
+  get: () => draft.type,
+  set: (to) => {
+    draft.initial = retyped(draft.initial, draft.type, to);
+    draft.type = to;
   },
-);
+});
 
 const numeric = computed(() => isNumeric(draft.type));
 const named = computed(() => draft.name.trim() !== "");
@@ -100,7 +104,7 @@ async function submit(): Promise<void> {
         </div>
         <label class="form-field">
           <span>{{ t("values.type") }}</span>
-          <select v-model="draft.type" class="field" :disabled="!session.online">
+          <select v-model="chosen" class="field" :disabled="!session.online">
             <option v-for="type in VALUE_TYPES" :key="type" :value="type">{{ typeName(type) }}</option>
           </select>
           <span v-if="draft.type !== variable.type">{{ t("values.type_changed") }}</span>

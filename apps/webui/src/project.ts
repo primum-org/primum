@@ -152,6 +152,13 @@ export function varsFilesOf(project: ProjectBody): VarsFileRead[] {
     });
 }
 
+const PLACE = new Set(["path", "pointer"]);
+
+/** What a variable or a constant is, apart from where: the same while only its place in
+ * its file changes, as when the one before it is deleted. */
+export const whatIs = (read: VariableRead | ConstantRead): string =>
+  JSON.stringify(read, (key: string, value: unknown) => (PLACE.has(key) ? undefined : value));
+
 /** The issues that are of one place of a file: the place itself, or anything inside it. */
 export function issuesAt(issues: readonly IssueBody[], path: string, pointer = ""): IssueBody[] {
   return issues.filter(

@@ -10,7 +10,7 @@ import IssueList from "@/components/IssueList.vue";
 import SaveOutcome from "@/components/SaveOutcome.vue";
 import ValueField from "@/components/ValueField.vue";
 import { t } from "@/i18n";
-import { isValue, retyped, type ConstantRead } from "@/project";
+import { isValue, retyped, whatIs, type ConstantRead } from "@/project";
 import { useSaving, type Change } from "@/saving";
 import { session } from "@/session";
 import { constantOperation, deleteConstant, draftOfConstant, VALUE_TYPES, writersOf } from "@/variables";
@@ -27,15 +27,18 @@ const props = defineProps<{
 const draft = reactive(draftOfConstant(props.constant));
 const { working, saved, outcome, save } = useSaving(props.change);
 watch(
-  () => JSON.stringify(props.constant),
+  () => whatIs(props.constant),
   () => Object.assign(draft, draftOfConstant(props.constant)),
 );
-watch(
-  () => draft.type,
-  (type, before) => {
-    draft.value = retyped(draft.value, before, type);
+// Only a type chosen here starts the value again: one that comes from the project comes
+// with its value.
+const chosen = computed({
+  get: () => draft.type,
+  set: (to) => {
+    draft.value = retyped(draft.value, draft.type, to);
+    draft.type = to;
   },
-);
+});
 
 const named = computed(() => draft.name.trim() !== "");
 const valued = computed(() => isValue(draft.type, draft.value));
@@ -77,7 +80,7 @@ async function submit(): Promise<void> {
         </div>
         <label class="form-field">
           <span>{{ t("values.type") }}</span>
-          <select v-model="draft.type" class="field" :disabled="!session.online">
+          <select v-model="chosen" class="field" :disabled="!session.online">
             <option v-for="type in VALUE_TYPES" :key="type" :value="type">{{ typeName(type) }}</option>
           </select>
           <span v-if="draft.type !== constant.type">{{ t("values.type_changed") }}</span>
