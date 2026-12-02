@@ -5,6 +5,7 @@ import { known } from "@/known";
 import type { Part } from "@/parts";
 import { mustPair, session } from "@/session";
 import { board, json, state } from "@/testing/board";
+import { hardwareFile, KNOWN, led, MAIN_BOARD, mainBoard } from "@/testing/hardware";
 import { BRIGHTNESS, brightness, file, greeting, issue, manifest, project, PROJECT_ID } from "@/testing/project";
 import ProjectView from "@/views/ProjectView.vue";
 
@@ -396,33 +397,24 @@ test("two changes asked at once are made one after the other, the second on the 
 
 // --- The parts of a project ------------------------------------------------------------------
 
-const RELAY_BOARD = "8dcf0ea7-1b21-4f87-b33c-213ece6b96da";
-const hardware = (boards: unknown[], elements: unknown[]) =>
-  file("shop.hw", { id: "h1", kind: "hardware", schemaVersion: 1, boards, elements });
 const wired = () =>
   project({
     files: [
       file("project.json", manifest()),
-      hardware(
-        [{ id: RELAY_BOARD, name: "Main board", model: "rpi4b" }],
-        [
-          { id: "e1", name: "Window LED", board: RELAY_BOARD, type: "pwm_output", pin: 18 },
-          { id: "e2", name: "Sensor", board: RELAY_BOARD, type: "thermometer", pin: 99 },
-        ],
-      ),
+      hardwareFile([mainBoard()], [led(), { id: "e2", name: "Probe", board: MAIN_BOARD, type: "thermometer", pin: 99 }]),
     ],
   });
-const KNOWN = {
-  boards: [{ model: "rpi4b", name: "Raspberry Pi 4 Model B", pins: [{ physical: 12, kind: "gpio", gpio: 18, line: 18 }] }],
-  drivers: [],
-};
 const shownHeadings = (view: View): string[] =>
   view
     .findAll("h2")
     .filter((each) => each.element.closest('[style*="display: none"]') === null)
     .map((each) => each.text());
+// What the rows of the hardware say, folded.
 const rows = (view: View): string[][] =>
-  view.findAll(".row").map((row) => row.findAll(".row-name, .row-facts > span").map((each) => each.text()));
+  view
+    .findAll(".fold summary")
+    .filter((each) => each.find(".row-name").exists() && each.element.closest("section")?.querySelector(".file-heading")?.textContent === "shop.hw")
+    .map((row) => row.findAll("span").map((each) => each.text()));
 
 test("a project is shown a part at a time, and the links to the parts say which one is open", async () => {
   boardWith(json(project({ valid: false, problems: [issue()] })));
@@ -442,7 +434,7 @@ test("a project is shown a part at a time, and the links to the parts say which 
   await view.setProps({ part: "variables" });
   expect(shownHeadings(view)).toEqual(["Shop window", "shop.vars"]);
   await view.setProps({ part: "hardware" });
-  expect(shownHeadings(view)).toEqual(["Shop window", "Boards", "Elements"]);
+  expect(shownHeadings(view)).toEqual(["Shop window", "Hardware"]);
   expect(view.get("nav").findAll("[aria-current=page]").map((link) => link.text())).toEqual(["Hardware"]);
 });
 
@@ -466,9 +458,9 @@ test("the hardware is said with what the board knows of it: the name of the mode
   expect(asked.map((each) => each.path)).toEqual([`/api/projects/${PROJECT_ID}`, "/api/hardware"]);
   expect(rows(view)).toEqual([
     ["Main board", "Raspberry Pi 4 Model B"],
-    ["Window LED", "Level output (dimmable LED)", "Main board", "GPIO 18, pin 12 of the header"],
+    ["Window LED", "Level output (dimmable LED)", "GPIO 18, pin 12 of the header"],
     // A type and a pin this version knows nothing of are said as the file writes them.
-    ["Sensor", "thermometer", "Main board", "GPIO 99"],
+    ["Probe", "thermometer", "GPIO 99"],
   ]);
 });
 
@@ -493,7 +485,11 @@ test("a board that does not say what it knows leaves the hardware as the project
   await flushPromises();
 
   expect(rows(view)[0]).toEqual(["Main board", "rpi4b"]);
-  expect(rows(view)[1]).toEqual(["Window LED", "Level output (dimmable LED)", "Main board", "GPIO 18"]);
+  expect(rows(view)[1]).toEqual(["Window LED", "Level output (dimmable LED)", "GPIO 18"]);
+  // Nothing new is made, and nothing is rewired, with what the board has not said.
+  expect(view.text()).toContain("The board has not said which boards and drivers it knows.");
+  expect(view.text()).not.toContain("New element");
+  expect(view.text()).not.toContain("New board");
 
   session.online = false;
   await flushPromises();
@@ -502,15 +498,17 @@ test("a board that does not say what it knows leaves the hardware as the project
 
   expect(asked).toHaveLength(4);
   expect(rows(view)[0]).toEqual(["Main board", "Raspberry Pi 4 Model B"]);
+  expect(view.text()).toContain("New element");
 });
 
-test("a project with no hardware says so", async () => {
+test("a project with no hardware file says where one is made", async () => {
   boardWith(json(project()), json(KNOWN));
   const view = show("hardware");
   await flushPromises();
+  const part = view.findAll("section").find((each) => each.find("h2").text() === "Hardware");
 
-  expect(view.text()).toContain("This project has no boards.");
-  expect(view.text()).toContain("This project has no elements.");
+  expect(part?.text()).toContain("this project has none yet");
+  expect(part?.findComponent(RouterLinkStub).props("to")).toEqual({ name: "project", params: { id: PROJECT_ID, part: "files" } });
 });
 
 // --- Variables and constants -----------------------------------------------------------------

@@ -154,9 +154,9 @@ export function varsFilesOf(project: ProjectBody): VarsFileRead[] {
 
 const PLACE = new Set(["path", "pointer"]);
 
-/** What a variable or a constant is, apart from where: the same while only its place in
+/** What something read from a file is, apart from where: the same while only its place in
  * its file changes, as when the one before it is deleted. */
-export const whatIs = (read: VariableRead | ConstantRead): string =>
+export const whatIs = (read: { readonly path: string; readonly pointer: string }): string =>
   JSON.stringify(read, (key: string, value: unknown) => (PLACE.has(key) ? undefined : value));
 
 /** The issues that are of one place of a file: the place itself, or anything inside it. */
@@ -267,10 +267,17 @@ export function manifestOperation(manifest: ManifestRead, draft: ManifestRead): 
   return finished(change, clear);
 }
 
-// Whatever names what it changes (`op`, `variable`, `constant`) is not a change.
-const NAMING = new Set(["op", "variable", "constant"]);
+// The field of each operation that names what it changes, which is not a change. By
+// operation: `board` names the board of `set_board`, and is a change in `set_element`.
+const NAMING: Partial<Record<Operation["op"], keyof Operation>> = {
+  set_variable: "variable",
+  set_constant: "constant",
+  set_board: "board",
+  set_element: "element",
+};
 
 export function finished(change: Draft<Operation>, clear: Clearable[]): Operation | null {
   if (clear.length > 0) change.clear = clear;
-  return Object.keys(change).some((field) => !NAMING.has(field)) ? change : null;
+  const naming = NAMING[change.op];
+  return Object.keys(change).some((field) => field !== "op" && field !== naming) ? change : null;
 }

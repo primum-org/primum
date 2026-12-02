@@ -54,6 +54,7 @@ A decision is never edited to say something else: write a new one that supersede
 | [0044](0044-an-operation-on-an-element-judges-its-shape-not-its-wiring.md) | `create_`, `set_` and `delete_` for boards and elements; an operation judges an element's shape, and its pin, board and driver options are the project's to say; a type changes with what it needs; `config` is replaced whole | Accepted |
 | [0045](0045-the-board-gives-what-it-knows-of-hardware-and-a-project-is-shown-in-parts.md) | `GET /api/hardware` gives the board profiles and driver manifests as their files are; the project's page is four parts with an address each, all kept in the page | Accepted |
 | [0046](0046-the-screens-of-variables-and-constants-warn-and-the-board-judges.md) | The Variables part is a section for each `.vars` file with forms to create, rename, retype and delete; a rename or a deletion lists who seems to write the name; the board judges names and values | Accepted |
+| [0047](0047-the-hardware-forms-offer-what-the-board-knows-and-refuse-nothing.md) | The Hardware part makes, changes and deletes boards and elements; pins come from the profile and options from the manifest; a pin in use or reserved says so and can be chosen; I2C devices are shown, not made | Accepted |
 
 ## Template
 

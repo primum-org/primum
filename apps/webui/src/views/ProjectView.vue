@@ -11,7 +11,7 @@ import { api, ApiError, projectArchive } from "@/api/client";
 import type { ProjectBody } from "@/api/types";
 import AppIcon from "@/components/AppIcon.vue";
 import FileExplorer from "@/components/FileExplorer.vue";
-import HardwareList from "@/components/HardwareList.vue";
+import HardwarePart from "@/components/HardwarePart.vue";
 import IssueList from "@/components/IssueList.vue";
 import ProblemNotice from "@/components/ProblemNotice.vue";
 import ProjectForm from "@/components/ProjectForm.vue";
@@ -178,8 +178,6 @@ const name = computed(() => project.value?.name ?? t("projects.unnamed"));
 
     <VariablesPart v-show="part === 'variables'" :project="project" :change="change" />
 
-    <div v-show="part === 'hardware'" class="part-shown">
-      <HardwareList :project="project" :known="known" />
-    </div>
+    <HardwarePart v-show="part === 'hardware'" :project="project" :known="known" :change="change" />
   </template>
 </template>

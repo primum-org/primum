@@ -1638,6 +1638,24 @@ control on the API there is · 5.4 the project on the board and the first edit o
     and does not look at the `exports` of the file itself; the `exports` and `imports`
     of a `.vars` file are not shown; a variable cannot be moved to another file or
     place; the row of a file keeps its own copy of the button that deletes.
+  - **c-3, the screens of boards and elements: code done** (decision 0047). The Hardware
+    part is a section for each `.hw` file with forms to make, change and delete boards
+    and elements. The pins come from the profile of the element's board and say who uses
+    them, what the board keeps them for and which bus they are a signal of, without
+    keeping any from being chosen; the options come from the manifest of the type, with
+    their limits and defaults; a new input cannot be sent without its `pull`. An I2C
+    device is shown, renamed and deleted, not made. Tried on the simulator with a
+    phone-sized browser, not on a Pi or a real phone. With this, every pull request of 5.5 is written; none was tried on a Pi.
+  - Found on the way in c-3: a change of an element's board alone was taken for no
+    change (the field `board` was counted as the name of what `set_board` changes in
+    every operation); it is counted by operation now, with a test that failed before.
+  - Noted in c-3, not done: an option is called by the name its manifest gives it, and
+    its choices too (`pull`, `up`), in any language; no drawing of the header; a pin is
+    not checked against the profile before it is sent; an I2C device cannot be made or
+    rewired (phase 6); a board deleted does not say which files use its elements; the
+    files that use an element are found by its id in their text; an element cannot be
+    moved to another `.hw` file; nothing is tried on the hardware from here (the Control
+    screen does, on what is deployed).
   - Noted in c-1, not done: a problem does not lead to the part its file is in; no part
     says how many problems it has; the names of the element types are written in the
     web UI's catalog, one for each type it knows, and a type it does not know is shown
