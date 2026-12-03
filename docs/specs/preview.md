@@ -45,7 +45,9 @@ A segment:
   goes from its start to its end over the length of the clip (`engine-semantics.md`).
   Without a `from` it starts from the level the element has when the fade first commands
   it: where the segment before ends, or the safe state. Its time counts from when its clip
-  starts, so one that is handed the element late joins where it would be by then.
+  starts, so one that is handed the element late joins where it would be by then. A
+  component included twice fades twice, each from its own start: its clips come again
+  with the same ids, and each time is told apart by when it starts.
 - **A variable an argument reads has its initial value**, and `variables` says which were
   read. A persistent variable or a setting may have another value on a board that runs.
 - **It is the sequence alone.** No other sequence runs, so its priority and its exclusive
@@ -57,7 +59,8 @@ A segment:
   is: times have no maximum in the format.
 - An element with no clip in the sequence, own or included, is not in the preview.
 
-The preview agrees with the engine: a test starts every sequence of the test show alone on
+The preview agrees with the engine: a test starts every sequence of the test show, and two
+that include a component twice, alone on
 a simulated board and asks, inside every segment, that the output is where the preview says
 (`packages/runtime/tests/test_preview_agrees.py`).
 

@@ -227,7 +227,8 @@ def _segments(motions: list[_Motion], rest: float, end: int, held: bool) -> Iter
     if held:
         pieces.append((end, None))
     level = rest
-    started_from: dict[UUID, float] = {}
+    # By clip and start: a component included twice gives the same clip twice.
+    started_from: dict[tuple[UUID, int], float] = {}
     for start, until in pieces:
         in_force = [motion for motion in motions if motion.in_force(start)]
         if not in_force:
@@ -238,7 +239,8 @@ def _segments(motions: list[_Motion], rest: float, end: int, held: bool) -> Iter
         # A fade with no start of its own starts from where the element is when it is first
         # handed it, and its time counts from when it started.
         base = started_from.setdefault(
-            motion.clip, level if motion.from_level is None else motion.from_level
+            (motion.clip, motion.start),
+            level if motion.from_level is None else motion.from_level,
         )
         first = _level_at(motion, base, start)
         level = first if until is None else _level_at(motion, base, until)

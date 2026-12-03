@@ -175,6 +175,65 @@ def test_a_block_is_previewed_at_its_place_on_the_element_it_is_given(
     assert preview.variables == ()
 
 
+def _rise_twice(
+    project: Project,
+    ids: Ids,
+    *own: dict[str, object],
+    starts: tuple[int, int] | None = None,
+) -> None:
+    """*Show* includes the component *Rise* (a fade of the lamp to 80, a second long) at 0
+    and at 3 s, and has ``own`` clips. With ``starts``, each block gives the fade where to
+    start from; without, it starts from where the lamp is."""
+    _lamp(project, ids)
+    target = {"id": ids(TARGET), "name": "target", "type": "element"}
+    start = {"id": ids(LEVEL), "name": "start", "type": "number"}
+    fade = _clip(ids, 33, 0, 1000, "fade", to=80)
+    if starts is not None:
+        fade = _clip(ids, 33, 0, 1000, "fade", to=80, from_={"valueOf": "start"})
+    project.add(
+        "rise.sec",
+        "sequence",
+        ids(DIM),
+        name="Rise",
+        parameters=[target] if starts is None else [target, start],
+        tracks=[{"element": ids(TARGET), "clips": [fade]}],
+    )
+    blocks: list[dict[str, object]] = []
+    for index, at_ms in enumerate((0, 3000)):
+        given: list[dict[str, object]] = [{"parameter": ids(TARGET), "element": ids(LAMP)}]
+        if starts is not None:
+            given.append({"parameter": ids(LEVEL), "value": starts[index]})
+        block = {"id": ids(24 + index), "sequence": ids(DIM), "atMs": at_ms}
+        blocks.append({**block, "arguments": given})
+    tracks = [{"element": ids(LAMP), "clips": list(own)}]
+    project.add("show.sec", "sequence", ids(SHOW), name="Show", tracks=tracks, blocks=blocks)
+
+
+def test_a_component_included_twice_starts_each_fade_from_where_the_element_is_then(
+    project: Project, ids: Ids
+) -> None:
+    _rise_twice(project, ids, _clip(ids, 21, 2000, 0, "set", level=20))
+
+    assert _pieces(_preview(project, ids)) == [
+        (0, 1000, 0, 80, 33),
+        (1000, 2000, 0, 0, None),
+        (2000, 3000, 20, 20, 21),
+        (3000, 4000, 20, 80, 33),
+    ]
+
+
+def test_a_component_included_twice_starts_each_fade_from_what_its_block_gives(
+    project: Project, ids: Ids
+) -> None:
+    _rise_twice(project, ids, starts=(10, 50))
+
+    assert _pieces(_preview(project, ids)) == [
+        (0, 1000, 10, 80, 33),
+        (1000, 3000, 0, 0, None),
+        (3000, 4000, 50, 80, 33),
+    ]
+
+
 def test_a_clip_years_in_is_as_many_pieces_as_one_a_second_in(project: Project, ids: Ids) -> None:
     years = 10**12
     _show(project, ids, _clip(ids, 21, years, 1000, "fade", from_=0, to=100))
