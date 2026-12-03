@@ -56,6 +56,7 @@ A decision is never edited to say something else: write a new one that supersede
 | [0046](0046-the-screens-of-variables-and-constants-warn-and-the-board-judges.md) | The Variables part is a section for each `.vars` file with forms to create, rename, retype and delete; a rename or a deletion lists who seems to write the name; the board judges names and values | Accepted |
 | [0047](0047-the-hardware-forms-offer-what-the-board-knows-and-refuse-nothing.md) | The Hardware part makes, changes and deletes boards and elements; pins come from the profile and options from the manifest; a pin in use or reserved says so and can be chosen; I2C devices are shown, not made | Accepted |
 | [0048](0048-a-sequence-is-edited-clip-by-clip-and-its-tracks-follow.md) | Four operations edit a sequence: `set_sequence` and create, set and delete of clips; tracks are implicit, born with the first clip of an element and gone with the last; a clip is judged by its shape, not by what its element can do | Accepted |
+| [0049](0049-a-preview-is-worked-out-by-core-in-segments-and-given-by-the-board.md) | `core` works out what a sequence does alone as segments of level per element; only a project with no errors has a preview; variables at their initial value; the board gives it by sequence id; a test holds it to the engine | Accepted |
 
 ## Template
 

@@ -914,3 +914,53 @@ def test_the_projects_stay_across_a_restart_and_with_a_fixed_package(tmp_path: P
         read = client.get(f"/api/projects/{SHOP}").json()
 
     assert read == stored
+
+
+def test_a_sequence_of_a_project_is_previewed_and_nothing_changes(tmp_path: Path) -> None:
+    blink: dict[str, object] = {"atMs": 1000, "durationMs": 500, "action": "on"}
+    files = _files() | {"blink.sec": make_sequence(40, "Blink", 4, blink)}
+    with _service(tmp_path) as client:
+        revision = client.put("/api/projects", content=_primum(files)).json()["revision"]
+        blinked = client.get(f"/api/projects/{SHOP}/sequences/{make_id(40)}/preview")
+        held = client.get(f"/api/projects/{SHOP}/sequences/{make_id(30)}/preview")
+        after = client.get(f"/api/projects/{SHOP}").json()
+
+    assert blinked.status_code == 200, blinked.text
+    rest = {"startMs": 0, "endMs": 1000, "startLevel": 0, "endLevel": 0, "clip": None}
+    on = {"startMs": 1000, "endMs": 1500, "startLevel": 100, "endLevel": 100, "clip": make_id(41)}
+    assert blinked.json() == {
+        "sequence": make_id(40),
+        "revision": revision,
+        "durationMs": 1500,
+        "holds": False,
+        "elements": [{"element": make_id(4), "restLevel": 0, "segments": [rest, on]}],
+        "variables": [],
+    }
+    stays = {"startMs": 0, "endMs": None, "startLevel": 100, "endLevel": 100, "clip": make_id(31)}
+    assert (held.json()["holds"], held.json()["elements"][0]["segments"]) == (True, [stays])
+    assert after["revision"] == revision
+
+
+def test_a_project_with_errors_has_no_preview_and_says_which(tmp_path: Path) -> None:
+    with _service(tmp_path) as client:
+        client.put("/api/projects", content=_primum(_with_a_problem()))
+        refused = client.get(f"/api/projects/{SHOP}/sequences/{make_id(30)}/preview")
+
+    assert refused.status_code == 422
+    assert refused.json()["code"] == "project.preview_refused"
+    assert [(issue["code"], issue["severity"]) for issue in refused.json()["issues"]] == [
+        ("ref.unknown", "error")
+    ]
+
+
+def test_what_is_no_sequence_of_the_project_has_no_preview(tmp_path: Path) -> None:
+    with _service(tmp_path) as client:
+        client.put("/api/projects", content=_primum(_files()))
+        no_sequence = client.get(f"/api/projects/{SHOP}/sequences/{make_id(4)}/preview")
+        no_project = client.get(f"/api/projects/{make_id(9)}/sequences/{make_id(30)}/preview")
+        no_id = client.get(f"/api/projects/{SHOP}/sequences/on/preview")
+
+    assert (no_sequence.status_code, no_sequence.json()["code"]) == (422, "project.preview_refused")
+    assert [issue["code"] for issue in no_sequence.json()["issues"]] == ["preview.unknown_sequence"]
+    assert (no_project.status_code, no_project.json()["code"]) == (404, "project.unknown")
+    assert no_id.status_code == 422

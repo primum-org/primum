@@ -36,6 +36,7 @@ from primum_core.formats import decode, file_id, read_manifest
 from primum_core.generated.model import BoardProfile, Driver
 from primum_core.json_values import as_object, is_object
 from primum_core.operations import apply_operation
+from primum_core.preview import Preview, preview_sequence
 from primum_core.workspace import MANIFEST, load_workspace
 from primum_runtime.board import available_boards, load_profile
 from primum_runtime.deployed import TEMPORARY_SUFFIX, write_whole
@@ -188,6 +189,23 @@ class Projects:
                 return self._checked(before, files)
             refusal = ErrorCode.PROJECT_OPERATION_REFUSED
             return self._write(path, project, applied.value, refusal, at)
+
+    def preview(self, project: UUID, sequence: UUID) -> tuple[Kept, Preview]:
+        """What a sequence of a project kept does started on its own, worked out by
+        ``core`` and moving nothing, with the project it is of (its revision).
+
+        ``project.preview_refused``, with the issues, when the project has errors (those
+        are the issues) or the sequence has no preview (``preview.unknown_sequence``,
+        ``preview.of_component``); ``project.unknown``, ``project.unreadable``."""
+        kept, files = self._unpacked(self._path(project))
+        loaded = load_workspace(files, self._profiles, self._drivers, self._time_zones)
+        if loaded.value is None:
+            errors = tuple(issue for issue in loaded.issues if issue.severity is Severity.ERROR)
+            raise Refused(ErrorCode.PROJECT_PREVIEW_REFUSED, errors)
+        previewed = preview_sequence(loaded.value, sequence)
+        if previewed.value is None:
+            raise Refused(ErrorCode.PROJECT_PREVIEW_REFUSED, previewed.issues)
+        return kept, previewed.value
 
     def settle(self) -> None:
         """Drop what a power cut left half written."""

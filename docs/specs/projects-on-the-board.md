@@ -80,6 +80,7 @@ when the issue is of what was asked, not of a file).
 | `GET /api/projects/{id}/archive` | The `.primum` file, as kept (`application/zip`) | the same |
 | `GET /api/hardware` | `{boards: [board profile], drivers: [driver manifest]}`: what this version knows and checks its projects against, each as its file is (`board-profiles.md`, `drivers.md`), boards by model and drivers by element type. Read when the service starts | |
 | `POST /api/projects/{id}/operations` with `{"revision": "sha256:…", "operation": {…}}` | Applies the operation (`operations.md`) and answers the project after it | `project.revision_stale` (409: `revision`); `project.operation_refused` (422, with `issues`); `project.unknown`; `project.unreadable`; `project.unwritable` |
+| `GET /api/projects/{id}/sequences/{sequence}/preview` | What the sequence does started on its own, worked out and moving nothing (`preview.md`): `{sequence, revision, durationMs, holds, elements, variables}` | `project.preview_refused` (422, with `issues`: the errors of the project, or why the sequence has none); `project.unknown`; `project.unreadable` |
 
 Reading, checking and writing a project are off the event loop. Its answer is written on
 the loop, and is bounded by the limits above: for the largest project taken (8 MiB of

@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 from pydantic import BaseModel, ConfigDict, Field
 
 from primum_core.errors import Issue
+from primum_core.preview import Preview
 from primum_runtime.control import State
 from primum_runtime.errors import ErrorParam, PrimumError
 from primum_runtime.pairing import MAX_NAME, Device
@@ -426,6 +427,74 @@ def _text(content: bytes) -> str | None:
         return content.decode("utf-8")
     except UnicodeDecodeError:
         return None
+
+
+class PreviewSegmentBody(_Body):
+    """A piece of an element's time in which its level (0 to 100) is flat or goes in a
+    straight line from ``startLevel`` to ``endLevel``. ``endMs`` is null for the piece a
+    sequence that holds stays in; ``clip`` is null while nothing commands the element."""
+
+    startMs: int  # noqa: N815 (the name in the JSON body)
+    endMs: int | None  # noqa: N815
+    startLevel: float  # noqa: N815
+    endLevel: float  # noqa: N815
+    clip: str | None
+
+
+class PreviewElementBody(_Body):
+    element: str
+    restLevel: float  # noqa: N815 (the name in the JSON body)
+    segments: list[PreviewSegmentBody]
+
+
+class PreviewVariableBody(_Body):
+    """A variable an argument reads, and the value the preview took for it: its initial one."""
+
+    id: str
+    name: str
+    value: float | bool | str
+
+
+class PreviewBody(_Body):
+    """What a sequence does started on its own (``docs/specs/preview.md``), and the revision
+    of the project it was worked out from."""
+
+    sequence: str
+    revision: str
+    durationMs: int  # noqa: N815 (the name in the JSON body)
+    holds: bool
+    elements: list[PreviewElementBody]
+    variables: list[PreviewVariableBody]
+
+    @classmethod
+    def of(cls, kept: Kept, preview: Preview) -> "PreviewBody":
+        return cls(
+            sequence=str(preview.sequence),
+            revision=kept.revision,
+            durationMs=preview.duration_ms,
+            holds=preview.holds,
+            elements=[
+                PreviewElementBody(
+                    element=str(element.element),
+                    restLevel=element.rest_level,
+                    segments=[
+                        PreviewSegmentBody(
+                            startMs=segment.start_ms,
+                            endMs=segment.end_ms,
+                            startLevel=segment.start_level,
+                            endLevel=segment.end_level,
+                            clip=None if segment.clip is None else str(segment.clip),
+                        )
+                        for segment in element.segments
+                    ],
+                )
+                for element in preview.elements
+            ],
+            variables=[
+                PreviewVariableBody(id=str(read.id), name=read.name, value=read.value)
+                for read in preview.variables
+            ],
+        )
 
 
 class ProjectOperation(_Body):
