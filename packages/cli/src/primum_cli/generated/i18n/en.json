@@ -503,6 +503,10 @@
       "message": "The change was not made: the project would be left with a problem.",
       "hint": "Read what each problem says, and change the values it names."
     },
+    "project.preview_refused": {
+      "message": "The preview cannot be worked out.",
+      "hint": "Read what each problem says: a project with errors has no preview until they are fixed."
+    },
     "project.too_large": {
       "message": "The file is larger than a project can be.",
       "hint": "Check that the file is the .primum of the project."
@@ -1122,6 +1126,14 @@
     "driver.duplicate_type": {
       "message": "More than one driver serves the element type {type}.",
       "hint": "Keep one manifest per element type."
+    },
+    "preview.unknown_sequence": {
+      "message": "The project has no sequence {id}.",
+      "hint": "It may have been deleted. Load the project again."
+    },
+    "preview.of_component": {
+      "message": "{sequence} has parameters: it is never started on its own, so it has no preview of its own.",
+      "hint": "Preview a sequence that includes it."
     },
     "package.no_board": {
       "message": "The project has no board, so there is nothing to build a package for.",

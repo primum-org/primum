@@ -13,9 +13,11 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import Response
 
+from primum_core.preview import Preview
 from primum_runtime.api.models import (
     ERROR_RESPONSES,
     KeptProjectBody,
+    PreviewBody,
     ProjectBody,
     ProjectOperation,
     ProjectsBody,
@@ -72,6 +74,9 @@ class ProjectStore:
             self._tell()
         return after
 
+    async def preview(self, project: UUID, sequence: UUID) -> tuple[Kept, Preview]:
+        return await asyncio.to_thread(self._projects.preview, project, sequence)
+
     def _tell(self) -> None:
         self.changes += 1
         self._changed()
@@ -121,3 +126,11 @@ async def apply_operation(project_id: UUID, body: ProjectOperation, store: Store
     """Change a project with an operation (``docs/specs/operations.md``), made on the
     revision the caller saw. The answer is the project after it, with its new revision."""
     return ProjectBody.read(await store.apply(project_id, body.revision, body.operation))
+
+
+@router.get("/projects/{project_id}/sequences/{sequence_id}/preview", responses=_REFUSALS)
+async def sequence_preview(project_id: UUID, sequence_id: UUID, store: StoreDep) -> PreviewBody:
+    """What a sequence of a project does started on its own: the level of each element it
+    commands over time, worked out and moving nothing (``docs/specs/preview.md``)."""
+    kept, preview = await store.preview(project_id, sequence_id)
+    return PreviewBody.of(kept, preview)

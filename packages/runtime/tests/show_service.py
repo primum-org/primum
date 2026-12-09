@@ -65,7 +65,12 @@ def _pulse(number: int, name: str, half_ms: int) -> bytes:
 
 
 def document() -> dict[str, object]:
-    """A Pi with an LED and a lamp, and four sequences:
+    """The deployment package of the show (``show_files``)."""
+    return compiled(show_files())
+
+
+def show_files() -> dict[str, bytes]:
+    """The show as a project, by path: a Pi with an LED and a lamp, and these sequences:
 
     - *Blink*: the LED on for a second, from 1 s to 2 s; then it ends;
     - *On*: the LED on, held until it is stopped;
@@ -90,7 +95,7 @@ def document() -> dict[str, object]:
     speed = {"id": make_id(62), "name": "speed", "type": "number", "initial": 1.5}
     variables = [limited, {**speed, "min": 0, "max": 10, "setting": True}]
     dim = {"atMs": 0, "durationMs": 1000, "action": "set"}
-    files = {
+    return {
         "project.json": make_file("project", 1, name="Arbiter"),
         "hardware.hw": make_file("hardware", 2, boards=[board], elements=elements),
         "shop.vars": make_file("variables", 60, constants=[], variables=variables),
@@ -128,7 +133,6 @@ def document() -> dict[str, object]:
             90, "Rise", 5, _fade(1000, {"name": "to", "valueOf": "brightness"}), whenDone="hold"
         ),
     }
-    return compiled(files)
 
 
 def compiled(files: dict[str, bytes]) -> dict[str, object]:

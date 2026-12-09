@@ -600,6 +600,163 @@
         "title": "PairingRequest",
         "type": "object"
       },
+      "PreviewBody": {
+        "additionalProperties": false,
+        "description": "What a sequence does started on its own (``docs/specs/preview.md``), and the revision\nof the project it was worked out from.",
+        "properties": {
+          "durationMs": {
+            "title": "Durationms",
+            "type": "integer"
+          },
+          "elements": {
+            "items": {
+              "$ref": "#/components/schemas/PreviewElementBody"
+            },
+            "title": "Elements",
+            "type": "array"
+          },
+          "holds": {
+            "title": "Holds",
+            "type": "boolean"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          },
+          "sequence": {
+            "title": "Sequence",
+            "type": "string"
+          },
+          "variables": {
+            "items": {
+              "$ref": "#/components/schemas/PreviewVariableBody"
+            },
+            "title": "Variables",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sequence",
+          "revision",
+          "durationMs",
+          "holds",
+          "elements",
+          "variables"
+        ],
+        "title": "PreviewBody",
+        "type": "object"
+      },
+      "PreviewElementBody": {
+        "additionalProperties": false,
+        "properties": {
+          "element": {
+            "title": "Element",
+            "type": "string"
+          },
+          "restLevel": {
+            "title": "Restlevel",
+            "type": "number"
+          },
+          "segments": {
+            "items": {
+              "$ref": "#/components/schemas/PreviewSegmentBody"
+            },
+            "title": "Segments",
+            "type": "array"
+          }
+        },
+        "required": [
+          "element",
+          "restLevel",
+          "segments"
+        ],
+        "title": "PreviewElementBody",
+        "type": "object"
+      },
+      "PreviewSegmentBody": {
+        "additionalProperties": false,
+        "description": "A piece of an element's time in which its level (0 to 100) is flat or goes in a\nstraight line from ``startLevel`` to ``endLevel``. ``endMs`` is null for the piece a\nsequence that holds stays in; ``clip`` is null while nothing commands the element.",
+        "properties": {
+          "clip": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clip"
+          },
+          "endLevel": {
+            "title": "Endlevel",
+            "type": "number"
+          },
+          "endMs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Endms"
+          },
+          "startLevel": {
+            "title": "Startlevel",
+            "type": "number"
+          },
+          "startMs": {
+            "title": "Startms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "startMs",
+          "endMs",
+          "startLevel",
+          "endLevel",
+          "clip"
+        ],
+        "title": "PreviewSegmentBody",
+        "type": "object"
+      },
+      "PreviewVariableBody": {
+        "additionalProperties": false,
+        "description": "A variable an argument reads, and the value the preview took for it: its initial one.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "value"
+        ],
+        "title": "PreviewVariableBody",
+        "type": "object"
+      },
       "ProjectBody": {
         "additionalProperties": false,
         "description": "A project the board keeps: its files, and the problems it has as a whole, warnings\nincluded. ``valid`` is whether a package can be built from it: no problem is an error.",
@@ -1870,6 +2027,67 @@
           }
         },
         "summary": "Apply Operation"
+      }
+    },
+    "/api/projects/{project_id}/sequences/{sequence_id}/preview": {
+      "get": {
+        "description": "What a sequence of a project does started on its own: the level of each element it\ncommands over time, worked out and moving nothing (``docs/specs/preview.md``).",
+        "operationId": "sequence_preview_api_projects__project_id__sequences__sequence_id__preview_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "sequence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sequence Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewBody"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalBody"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Sequence Preview"
       }
     },
     "/api/sequences/{sequence_id}/start": {
