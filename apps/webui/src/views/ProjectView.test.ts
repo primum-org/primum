@@ -422,11 +422,12 @@ test("a project is shown a part at a time, and the links to the parts say which 
   await flushPromises();
   const links = view.findAllComponents(RouterLinkStub).filter((link) => link.classes("part"));
 
-  expect(links.map((link) => link.text())).toEqual(["Summary", "Files", "Variables", "Hardware"]);
+  expect(links.map((link) => link.text())).toEqual(["Summary", "Files", "Variables", "Hardware", "Sequences"]);
+  // Each names no item: the address of a part does not keep the sequence that was open.
   expect(links.map((link): unknown => link.props("to"))).toEqual(
-    ["", "files", "variables", "hardware"].map((part) => ({ name: "project", params: { id: PROJECT_ID, part } })),
+    ["", "files", "variables", "hardware", "sequences"].map((part) => ({ name: "project", params: { id: PROJECT_ID, part, item: "" } })),
   );
-  expect(links.map((link) => link.attributes("aria-current"))).toEqual(["page", undefined, undefined, undefined]);
+  expect(links.map((link) => link.attributes("aria-current"))).toEqual(["page", undefined, undefined, undefined, undefined]);
   expect(shownHeadings(view)).toEqual(["Shop window", "Project", "Problems"]);
 
   await view.setProps({ part: "files" });
@@ -436,6 +437,8 @@ test("a project is shown a part at a time, and the links to the parts say which 
   await view.setProps({ part: "hardware" });
   expect(shownHeadings(view)).toEqual(["Shop window", "Hardware"]);
   expect(view.get("nav").findAll("[aria-current=page]").map((link) => link.text())).toEqual(["Hardware"]);
+  await view.setProps({ part: "sequences" });
+  expect(shownHeadings(view)).toEqual(["Shop window", "Sequences"]);
 });
 
 test("what is being typed in one part is still there after a look at another", async () => {

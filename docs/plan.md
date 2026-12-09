@@ -1726,6 +1726,25 @@ control on the API there is · 5.4 the project on the board and the first edit o
     be understood of a project with errors; several sequences at once and priorities; a
     preview of a component with values for its parameters; the rule of fades is written
     in the controller and in `core`, kept equal by a test and not by sharing the code.
+  - **c, the screen: code done** (decision 0050). A fifth part of the project's page,
+    *Sequences*, lists them, and each has a page with its own address: its preview drawn
+    and played (a line of level per element, a cursor that plays, stops and is dragged,
+    asked for again after every change), what it says of itself, and its clips by track,
+    each a form with its times in seconds, its action and a value or a name for each
+    parameter. The names come from the board with the project (`names`,
+    `scopes.names_to_take`): the web UI works out no scope. A project with errors says it
+    has no preview and leads to its problems; a component says it has none. Blocks and
+    parameters are shown, not changed. Tried by hand on the simulated board, not on a Pi
+    or a real phone.
+  - Found on the way in c: a property of a Vue component that may be a yes or no reads an
+    empty text as a yes unless text is named first in its type, so an emptied number
+    became `true`; the argument field names text first, with a test. `ValueField.vue`
+    declares its value the other way round and was not looked at.
+  - Noted in c, not done: clips dragged on a timeline; a new clip on an element parameter
+    of a component; operations on blocks and parameters; words for people for actions and
+    their parameters (manifests have none); only the names of a parameter's type offered;
+    the names an automation sees (for 5.7); the open part scrolled into view when the
+    five parts do not fit a narrow screen.
 
 ## Phase 6 · Hardware manager
 

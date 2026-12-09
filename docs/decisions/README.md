@@ -57,6 +57,7 @@ A decision is never edited to say something else: write a new one that supersede
 | [0047](0047-the-hardware-forms-offer-what-the-board-knows-and-refuse-nothing.md) | The Hardware part makes, changes and deletes boards and elements; pins come from the profile and options from the manifest; a pin in use or reserved says so and can be chosen; I2C devices are shown, not made | Accepted |
 | [0048](0048-a-sequence-is-edited-clip-by-clip-and-its-tracks-follow.md) | Four operations edit a sequence: `set_sequence` and create, set and delete of clips; tracks are implicit, born with the first clip of an element and gone with the last; a clip is judged by its shape, not by what its element can do | Accepted |
 | [0049](0049-a-preview-is-worked-out-by-core-in-segments-and-given-by-the-board.md) | `core` works out what a sequence does alone as segments of level per element; only a project with no errors has a preview; variables at their initial value; the board gives it by sequence id; a test holds it to the engine | Accepted |
+| [0050](0050-a-sequence-has-a-page-and-the-board-gives-the-names-it-may-take.md) | A sequence has a page with its own address in a fifth part, *Sequences*; times are written in seconds; an argument is a value written or a name, and the board gives with the project the names each sequence may take; the screen judges nothing | Accepted |
 
 ## Template
 

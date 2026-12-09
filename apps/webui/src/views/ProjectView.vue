@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // One project the board keeps, a part at a time (parts.ts): what it says of itself and its
-// problems, its files, its variables and its hardware, changed with operations made on the
+// problems, its files, its variables, its hardware and its sequences, changed with operations made on the
 // revision this device saw. A change the project refuses says why
 // next to the form it came from; one made on a project that changed meanwhile is not made,
 // and the project is read again. Nothing here changes what the board runs.
@@ -16,6 +16,7 @@ import IssueList from "@/components/IssueList.vue";
 import ProblemNotice from "@/components/ProblemNotice.vue";
 import ProjectForm from "@/components/ProjectForm.vue";
 import ProjectParts from "@/components/ProjectParts.vue";
+import SequencesPart from "@/components/SequencesPart.vue";
 import VariablesPart from "@/components/VariablesPart.vue";
 import type { Operation } from "@/generated/formats";
 import { t } from "@/i18n";
@@ -29,7 +30,7 @@ import { when } from "@/when";
 
 const STALE = "project.revision_stale";
 
-const props = withDefaults(defineProps<{ id: string; part?: Part }>(), { part: "summary" });
+const props = withDefaults(defineProps<{ id: string; part?: Part; item?: string | null }>(), { part: "summary", item: null });
 
 const project = ref<ProjectBody | null>(null);
 const problem = ref<Problem | null>(null);
@@ -81,12 +82,13 @@ watch(
   { immediate: true },
 );
 
-// What the board knows of boards and drivers is asked for when the part that shows it is
-// opened, and again when the board is back if it had not answered.
+// What the board knows of boards and drivers is asked for when a part that shows it is
+// opened (the hardware, and the sequences for the actions of each element), and again
+// when the board is back if it had not answered.
 watch(
   [() => props.part, () => session.online],
   ([part, online]) => {
-    if (part === "hardware" && online) void askKnown();
+    if ((part === "hardware" || part === "sequences") && online) void askKnown();
   },
   { immediate: true },
 );
@@ -179,5 +181,10 @@ const name = computed(() => project.value?.name ?? t("projects.unnamed"));
     <VariablesPart v-show="part === 'variables'" :project="project" :change="change" />
 
     <HardwarePart v-show="part === 'hardware'" :project="project" :known="known" :change="change" />
+
+    <SequencesPart
+      v-show="part === 'sequences'" :project="project" :known="known" :item="part === 'sequences' ? item : null"
+      :change="change"
+    />
   </template>
 </template>

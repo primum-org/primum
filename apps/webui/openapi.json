@@ -759,7 +759,7 @@
       },
       "ProjectBody": {
         "additionalProperties": false,
-        "description": "A project the board keeps: its files, and the problems it has as a whole, warnings\nincluded. ``valid`` is whether a package can be built from it: no problem is an error.",
+        "description": "A project the board keeps: its files, and the problems it has as a whole, warnings\nincluded. ``valid`` is whether a package can be built from it: no problem is an error.\n``names`` are the names an argument of each sequence may take its value from\n(``valueOf``), whatever problems the project has: a form offers them.",
         "properties": {
           "changedAt": {
             "anyOf": [
@@ -794,6 +794,13 @@
             ],
             "title": "Name"
           },
+          "names": {
+            "items": {
+              "$ref": "#/components/schemas/SequenceNamesBody"
+            },
+            "title": "Names",
+            "type": "array"
+          },
           "problems": {
             "items": {
               "$ref": "#/components/schemas/IssueBody"
@@ -817,7 +824,8 @@
           "changedAt",
           "valid",
           "files",
-          "problems"
+          "problems",
+          "names"
         ],
         "title": "ProjectBody",
         "type": "object"
@@ -953,6 +961,28 @@
         "title": "ScheduleStateBody",
         "type": "object"
       },
+      "SequenceNamesBody": {
+        "additionalProperties": false,
+        "properties": {
+          "names": {
+            "items": {
+              "$ref": "#/components/schemas/TakeableNameBody"
+            },
+            "title": "Names",
+            "type": "array"
+          },
+          "sequence": {
+            "title": "Sequence",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sequence",
+          "names"
+        ],
+        "title": "SequenceNamesBody",
+        "type": "object"
+      },
       "SequenceStateBody": {
         "additionalProperties": false,
         "properties": {
@@ -1077,6 +1107,36 @@
           "revision"
         ],
         "title": "StateBody",
+        "type": "object"
+      },
+      "TakeableNameBody": {
+        "additionalProperties": false,
+        "description": "A name an argument may take its value from: a ``parameter`` of the sequence, or a\n``constant`` or a ``variable`` its folder sees, and the type of value it stands for.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "parameter",
+              "constant",
+              "variable"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "type"
+        ],
+        "title": "TakeableNameBody",
         "type": "object"
       },
       "TraceBody": {

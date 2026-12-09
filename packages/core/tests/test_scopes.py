@@ -1,8 +1,12 @@
 """Names of constants and variables: visible by folder, exported and imported, used."""
 
+from pathlib import PurePosixPath
+from uuid import UUID
+
 import pytest
 
 from primum_core.errors import CoreErrorCode, Severity
+from primum_core.workspace import sequence_names
 from project_builder import Ids, Project
 
 
@@ -539,3 +543,58 @@ def test_a_value_set_on_a_variable_limited_on_one_side_is_held_to_that_side(
     assert [pointer for _, _, _, pointer in project.found(severity=Severity.ERROR)] == [
         "/do/1/value"
     ]
+
+
+def _names(project: Project, ids: Ids, sequence: int) -> list[tuple[str, str, str]]:
+    taken = sequence_names(project.files)[UUID(ids(sequence))]
+    return [(each.name, each.kind, each.value_type) for each in taken]
+
+
+def _component(project: Project, ids: Ids, path: str, number: int) -> Project:
+    parameters = [
+        {"id": ids(number + 1), "name": "target", "type": "element"},
+        {"id": ids(number + 2), "name": "level", "type": "number"},
+    ]
+    return project.add(path, "sequence", ids(number), name="Dim", parameters=parameters, tracks=[])
+
+
+def test_a_sequence_may_take_its_parameters_and_the_names_its_folder_sees(
+    project: Project, ids: Ids
+) -> None:
+    top = {"id": ids(12), "name": "top", "type": "number", "value": 80}
+    project.add(
+        "shop.vars",
+        "variables",
+        ids(10),
+        constants=[top],
+        variables=[_variable(ids, 11, "visits")],
+    )
+    hidden = _variable(ids, 21, "hidden")
+    project.add("other/other.vars", "variables", ids(20), constants=[], variables=[hidden])
+    _component(project, ids, "scenes/dim.sec", 40)
+    project.add("show.sec", "sequence", ids(50), name="Show", tracks=[])
+
+    assert _names(project, ids, 40) == [
+        ("level", "parameter", "number"),
+        ("top", "constant", "number"),
+        ("visits", "variable", "integer"),
+    ]
+    assert _names(project, ids, 50) == [
+        ("top", "constant", "number"),
+        ("visits", "variable", "integer"),
+    ]
+
+
+def test_the_names_to_take_are_given_whatever_is_wrong_with_the_project(
+    project: Project, ids: Ids
+) -> None:
+    project.add(
+        "shop.vars", "variables", ids(10), constants=[], variables=[_variable(ids, 11, "visits")]
+    )
+    project.files[PurePosixPath("broken.vars")] = b"{"
+    clip = {"id": ids(51), "atMs": 0, "durationMs": 0, "action": "on"}
+    tracks = [{"element": ids(99), "clips": [clip]}]
+    project.add("show.sec", "sequence", ids(50), name="Show", tracks=tracks)
+
+    assert not project.is_valid()
+    assert _names(project, ids, 50) == [("visits", "variable", "integer")]

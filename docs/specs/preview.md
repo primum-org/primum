@@ -74,3 +74,17 @@ worked out from. Nothing that runs changes, and the project does not either.
 |---|---|
 | `project.preview_refused` (422, with `issues`) | The project has errors: `issues` are its errors, without its warnings. Or the sequence has no preview: `preview.unknown_sequence` (`id`), `preview.of_component` |
 | `project.unknown` (404), `project.unreadable` (500) | As reading the project |
+
+## On the screen
+
+The page of a sequence (decision 0050) asks for its preview when it opens and after every
+change of the project, by its revision; an answer of another revision than the project
+shown is dropped. It draws a line for each element, time across and level up, from the
+segments as they come: two points for each segment with an end. Its cursor plays at the
+speed of the clock from where it is, stops at `durationMs`, starts over from there, and
+is dragged; next to each element is its level at the cursor, by the rule of a segment
+above. `holds` and `variables` are said in words under the drawing.
+
+A project that is not `valid` is not asked for a preview: the page says why and links to
+the project's problems. A sequence with parameters is not asked for one either: the page
+says a component has none. Any other refusal shows its issues.

@@ -1,0 +1,379 @@
+// The Sequences part of a project's page: the list, and the page of one sequence with
+// its preview, what it says of itself and its clips.
+
+import { enableAutoUnmount, flushPromises, mount, RouterLinkStub, type DOMWrapper } from "@vue/test-utils";
+import { afterEach, expect, test, vi } from "vitest";
+
+import { known } from "@/known";
+import { board, json, state, type Asked } from "@/testing/board";
+import { hardwareFile, KNOWN, LED, led } from "@/testing/hardware";
+import { file, issue, manifest, project, PROJECT_ID } from "@/testing/project";
+import { FADE_UP, fadeUp, preview, sequenceFile, SHOW } from "@/testing/sequences";
+import ProjectView from "@/views/ProjectView.vue";
+
+type Files = Parameters<typeof project>[0];
+type ProjectFile = ReturnType<typeof file>;
+const having = (sequences: ProjectFile[] = [sequenceFile()], over: Files = {}) =>
+  project({ files: [file("project.json", manifest()), hardwareFile(), ...sequences], ...over });
+
+interface Answers {
+  // What the board answers each time the preview is asked for; the last one, from then on.
+  previews?: Response[];
+  // What it answers each operation; the project as it was, when none is left.
+  changes?: Response[];
+  hardware?: Response;
+}
+
+// A board that answers each question by what is asked, whatever the order.
+function boardWith(first: ReturnType<typeof project>, { previews = [json(preview())], changes = [], hardware = json(KNOWN) }: Answers = {}) {
+  const asked: Asked[] = board(state(), () => {
+    const last = asked.at(-1);
+    if (last?.path.endsWith("/preview")) return (previews.length > 1 ? previews.shift() : previews[0]?.clone()) ?? json(preview());
+    if (last?.path.endsWith("/hardware")) return hardware.clone();
+    if (last?.method === "POST") return changes.shift() ?? json(first);
+    return json(first);
+  });
+  return asked;
+}
+
+async function show(item: string | null = SHOW) {
+  const view = mount(ProjectView, {
+    props: { id: PROJECT_ID, part: "sequences", item },
+    global: { stubs: { RouterLink: RouterLinkStub } },
+  });
+  await flushPromises();
+  return view;
+}
+type View = Awaited<ReturnType<typeof show>>;
+
+const section = (view: View, heading: string): DOMWrapper<Element> => {
+  const found = view.findAll("section").find((each) => each.find("h2").exists() && each.get("h2").text() === heading);
+  if (found === undefined) throw new Error(`no section ${heading}`);
+  return found;
+};
+const fold = (view: View, name: string): DOMWrapper<Element> => {
+  const found = view.findAll(".fold").find((each) => each.get("summary").text().startsWith(name));
+  if (found === undefined) throw new Error(`no row ${name}`);
+  return found;
+};
+const labelled = (form: DOMWrapper<Element>, label: string): DOMWrapper<Element> => {
+  const found = form.findAll("label").find((each) => each.get("span").text() === label);
+  if (found === undefined) throw new Error(`no field ${label}`);
+  return found;
+};
+const argument = (form: DOMWrapper<Element>, name: string): DOMWrapper<Element> => {
+  const found = form.findAll("fieldset").find((each) => each.get("legend").text() === name);
+  if (found === undefined) throw new Error(`no parameter ${name}`);
+  return found;
+};
+const save = async (form: DOMWrapper<Element>): Promise<void> => {
+  await form.get("form").trigger("submit");
+  await flushPromises();
+};
+const press = async (within: DOMWrapper<Element>, word: string): Promise<void> => {
+  const button = within.findAll("button").find((each) => each.text() === word);
+  if (button === undefined) throw new Error(`no button ${word}`);
+  await button.trigger("click");
+  await flushPromises();
+};
+const submit = (form: DOMWrapper<Element>) => form.get("button[type=submit]");
+const operations = (asked: Asked[]): unknown[] =>
+  asked.filter((each) => each.method === "POST").map((each) => (each.body as { operation: unknown }).operation);
+const previewsAsked = (asked: Asked[]): number => asked.filter((each) => each.path.endsWith("/preview")).length;
+const linkTo = (link: { props(name: string): unknown }): unknown => (link.props("to") as { params: unknown }).params;
+const UUID = /^[0-9a-f-]{36}$/;
+const BRIGHTNESS = { name: "brightness", kind: "variable" as const, type: "integer" };
+
+enableAutoUnmount(afterEach);
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  known.value = null;
+});
+
+test("the sequences of a project are listed, each a link to its own address", async () => {
+  const dim = sequenceFile({ id: "s2", name: "Dim", parameters: [{ id: "p1", name: "level", type: "number" }] }, [], "scenes/dim.sec");
+  const asked = boardWith(having([sequenceFile(), dim], { problems: [issue({ path: "show.sec", pointer: "/tracks/0" })] }));
+  const view = await show(null);
+
+  const rows = section(view, "Sequences").findAll("li");
+  expect(rows.map((row) => row.text())).toEqual(["ShowClips: 1Problems: 1", "DimComponent: other sequences include it"]);
+  expect(rows.map((row) => linkTo(row.getComponent(RouterLinkStub)))).toEqual([
+    { id: PROJECT_ID, part: "sequences", item: SHOW },
+    { id: PROJECT_ID, part: "sequences", item: "s2" },
+  ]);
+  expect(previewsAsked(asked)).toBe(0);
+});
+
+test("a project without sequences says where one is made", async () => {
+  boardWith(having([]));
+  const view = await show(null);
+
+  expect(section(view, "Sequences").text()).toContain("this project has none yet");
+  expect(linkTo(section(view, "Sequences").getComponent(RouterLinkStub))).toMatchObject({ part: "files" });
+});
+
+test("an address that names no sequence of the project says so above the ones it has", async () => {
+  boardWith(having());
+  const view = await show("gone");
+
+  expect(section(view, "Sequences").get("[role=status]").text()).toBe("This project has no sequence at that address. These are the ones it has.");
+  expect(section(view, "Sequences").findAll("li")).toHaveLength(1);
+});
+
+test("a sequence has a page with its preview drawn, what it says of itself and its clips by track", async () => {
+  const asked = boardWith(having());
+  const view = await show();
+
+  expect(view.get("#sequence-name").text()).toBe("Show");
+  expect(asked.map((each) => each.path)).toContain(`/api/projects/${PROJECT_ID}/sequences/${SHOW}/preview`);
+  const drawn = section(view, "Preview");
+  expect(drawn.get(".preview-name").text()).toBe("Window LED0 %");
+  expect(drawn.get(".preview-chart").attributes("aria-label")).toBe("Level of Window LED over time");
+  expect(drawn.get("polyline").attributes("points")).toBe("0,100 333.33,100 333.33,100 1000,20");
+  expect(drawn.get(".transport-time").text()).toBe("0 s of 3 s");
+  expect(drawn.text()).toContain("goes back to what it was doing before");
+  const clips = section(view, "Clips");
+  expect(clips.get(".track-heading").text()).toBe("1Window LED");
+  expect(clips.findAll(".fold summary").map((each) => each.text())).toEqual(["fadeAt 1 s, for 2 s", "New clip"]);
+});
+
+test("the preview plays at the speed of the clock, stops at its end and follows the cursor", async () => {
+  const frames: ((now: number) => void)[] = [];
+  vi.stubGlobal("requestAnimationFrame", (frame: (now: number) => void) => frames.push(frame));
+  vi.stubGlobal("cancelAnimationFrame", () => undefined);
+  const clock = vi.spyOn(performance, "now").mockReturnValue(10_000);
+  boardWith(having());
+  const view = await show();
+  const drawn = section(view, "Preview");
+  const pass = async (ms: number): Promise<void> => {
+    clock.mockReturnValue(clock.getMockImplementation()?.() ?? 0);
+    frames.pop()?.(10_000 + ms);
+    await flushPromises();
+  };
+
+  await press(drawn, "Play");
+  await pass(2000);
+
+  expect(drawn.get(".transport-time").text()).toBe("2 s of 3 s");
+  expect(drawn.get(".preview-name").text()).toBe("Window LED40 %");
+  expect(drawn.get(".preview-cursor").attributes("x1")).toBe("666.67");
+  expect(drawn.findAll("button").map((each) => each.text())).toEqual(["Pause"]);
+
+  await pass(5000);
+
+  expect(drawn.get(".transport-time").text()).toBe("3 s of 3 s");
+  expect(drawn.get(".preview-name").text()).toBe("Window LED80 %");
+  expect(drawn.findAll("button").map((each) => each.text())).toEqual(["Play"]);
+  expect(frames).toHaveLength(0);
+
+  await drawn.get("input[type=range]").setValue(1500);
+
+  expect(drawn.get(".transport-time").text()).toBe("1.5 s of 3 s");
+  expect(drawn.get(".preview-name").text()).toBe("Window LED20 %");
+});
+
+test("a sequence that holds says so, and the variables the preview read say their value", async () => {
+  const held = preview({ holds: true, variables: [{ id: "v1", name: "brightness", value: 80 }] });
+  boardWith(having(), { previews: [json(held)] });
+  const view = await show();
+
+  expect(section(view, "Preview").text()).toContain("At its end it stays as it is until it is stopped.");
+  expect(section(view, "Preview").text()).toContain("It reads brightness, taken here with the value it starts with: 80.");
+});
+
+test("a project with errors has no preview: it is not asked for, and its problems are a link away", async () => {
+  const wrong = issue({ code: "ref.unknown", path: "show.sec", pointer: "/tracks/0/clips/0/action", params: {} });
+  const asked = boardWith(having([sequenceFile()], { valid: false, problems: [wrong] }));
+  const view = await show();
+
+  expect(previewsAsked(asked)).toBe(0);
+  expect(section(view, "Preview").get("[role=status]").text()).toBe(
+    "The preview is worked out only for a project without errors, and this one has some.",
+  );
+  expect(linkTo(section(view, "Preview").getComponent(RouterLinkStub))).toMatchObject({ part: "" });
+  expect(fold(view, "fade").get("summary").text()).toContain("Problems: 1");
+});
+
+test("a component has no preview and shows what it takes", async () => {
+  const parameters = [
+    { id: "p1", name: "target", type: "element" },
+    { id: "p2", name: "level", type: "number" },
+  ];
+  const asked = boardWith(having([sequenceFile({ parameters, tracks: [{ element: "p1", clips: [fadeUp()] }] })]));
+  const view = await show();
+
+  expect(previewsAsked(asked)).toBe(0);
+  expect(section(view, "Preview").text()).toContain("A component has no preview of its own");
+  expect(section(view, "What it takes").findAll("li").map((row) => row.text())).toEqual(["targetElement", "levelNumber"]);
+  expect(section(view, "Clips").get(".track-heading").text()).toBe("1target");
+});
+
+test("a preview the board refuses says why", async () => {
+  const refusal = { code: "project.preview_refused", params: {}, issues: [issue({ code: "preview.unknown_sequence", params: { id: SHOW }, path: null, pointer: null })] };
+  boardWith(having(), { previews: [json(refusal, 422)] });
+  const view = await show();
+
+  expect(section(view, "Preview").find(".preview-chart").exists()).toBe(false);
+  expect(section(view, "Preview").findAll(".issue")).toHaveLength(1);
+});
+
+test("the preview is asked for again after a change is saved", async () => {
+  const after = having([sequenceFile({}, [fadeUp({ atMs: 0 })])], { revision: "sha256:two" });
+  const sooner = preview({ revision: "sha256:two", durationMs: 2000 });
+  const asked = boardWith(having(), { previews: [json(preview()), json(sooner)], changes: [json(after)] });
+  const view = await show();
+  const form = fold(view, "fade");
+
+  await labelled(form, "Starts at (seconds)").get("input").setValue(0);
+  await save(form);
+
+  expect(operations(asked)).toEqual([{ op: "set_clip", clip: FADE_UP, atMs: 0 }]);
+  expect(previewsAsked(asked)).toBe(2);
+  expect(section(view, "Preview").get(".transport-time").text()).toBe("0 s of 2 s");
+  expect(form.get("[role=status]").text()).toBe("Saved in the project.");
+});
+
+test("what a sequence says of itself is saved as one change", async () => {
+  const asked = boardWith(having());
+  const view = await show();
+  const about = section(view, "What it says of itself");
+
+  expect(submit(about).attributes("disabled")).toBeDefined();
+  await labelled(about, "Name").get("input").setValue("Opening");
+  await labelled(about, "Priority").get("input").setValue(2);
+  await press(about, "No");
+  await save(about);
+
+  expect(operations(asked)).toEqual([{ op: "set_sequence", sequence: SHOW, name: "Opening", priority: 2, whenDone: "hold" }]);
+});
+
+test("a clip takes a value written or a name the sequence sees, as the board gives them", async () => {
+  const asked = boardWith(having([sequenceFile()], { names: [{ sequence: SHOW, names: [BRIGHTNESS] }] }));
+  const view = await show();
+  const to = argument(fold(view, "fade"), "to");
+
+  expect(labelled(to, "Where its value comes from").findAll("option").map((each) => each.text())).toEqual([
+    "Written here",
+    "brightness · variable, Whole number",
+  ]);
+  expect((labelled(to, "Value").get("input").element as HTMLInputElement).value).toBe("80");
+  await labelled(to, "Where its value comes from").get("select").setValue("brightness");
+  expect(to.findAll("label")).toHaveLength(1);
+  await save(fold(view, "fade"));
+
+  expect(operations(asked)).toEqual<unknown>([
+    {
+      op: "set_clip",
+      clip: FADE_UP,
+      arguments: [
+        { name: "from", value: 0 },
+        { name: "to", valueOf: "brightness" },
+      ],
+    },
+  ]);
+});
+
+test("a name the clip takes that the sequence does not see is shown as it is", async () => {
+  boardWith(having([sequenceFile({}, [fadeUp({ arguments: [{ name: "to", valueOf: "gone" }] })])]));
+  const view = await show();
+  const to = argument(fold(view, "fade"), "to");
+
+  expect(labelled(to, "Where its value comes from").findAll("option").map((each) => each.text())).toEqual([
+    "Written here",
+    "gone · not a name this sequence sees",
+  ]);
+  expect(argument(fold(view, "fade"), "from").findAll("label").map((each) => each.get("span").text())).toEqual(["Value"]);
+});
+
+test("a clip that would lose a value its action needs is not saved, and says which", async () => {
+  boardWith(having());
+  const view = await show();
+  const form = fold(view, "fade");
+
+  await labelled(argument(form, "to"), "Value").get("input").setValue("");
+  await labelled(argument(form, "from"), "Value").get("input").setValue("");
+
+  expect(argument(form, "to").text()).toContain("This action needs it");
+  expect(argument(form, "from").text()).toContain("It can be left empty.");
+  expect(submit(form).attributes("disabled")).toBeDefined();
+});
+
+test("another action starts the values again and goes with its own", async () => {
+  const asked = boardWith(having());
+  const view = await show();
+  const form = fold(view, "fade");
+
+  expect(labelled(form, "What it does").findAll("option").map((each) => each.text())).toEqual(["on", "off", "set", "fade"]);
+  await labelled(form, "What it does").get("select").setValue("set");
+  expect(form.findAll("legend").map((each) => each.text())).toEqual(["level"]);
+  expect(submit(form).attributes("disabled")).toBeDefined();
+  await labelled(argument(form, "level"), "Value").get("input").setValue(50);
+  await save(form);
+
+  expect(operations(asked)).toEqual([{ op: "set_clip", clip: FADE_UP, action: "set", arguments: [{ name: "level", value: 50 }] }]);
+});
+
+test("a new clip is made on an element the sequence can command, with the actions of its type", async () => {
+  const asked = boardWith(having());
+  const view = await show();
+  const form = fold(view, "New clip");
+
+  expect(labelled(form, "Element").findAll("option").map((each) => each.text())).toEqual(["Choose an element", "Window LED"]);
+  expect(submit(form).attributes("disabled")).toBeDefined();
+  await labelled(form, "Element").get("select").setValue(LED);
+  await labelled(form, "What it does").get("select").setValue("set");
+  await labelled(form, "Starts at (seconds)").get("input").setValue(3.5);
+  await labelled(form, "Lasts (seconds)").get("input").setValue(0.25);
+  await labelled(argument(form, "level"), "Value").get("input").setValue(10);
+  await save(form);
+
+  expect(operations(asked)).toEqual([
+    {
+      op: "create_clip",
+      file: SHOW,
+      id: expect.stringMatching(UUID),
+      element: LED,
+      atMs: 3500,
+      durationMs: 250,
+      action: "set",
+      arguments: [{ name: "level", value: 10 }],
+    },
+  ]);
+  expect((labelled(form, "Starts at (seconds)").get("input").element as HTMLInputElement).value).toBe("3.75");
+});
+
+test("a clip is deleted after asking twice", async () => {
+  const asked = boardWith(having());
+  const view = await show();
+  const form = fold(view, "fade");
+
+  await press(form, "Delete");
+  expect(operations(asked)).toEqual([]);
+  await press(form, "Delete fade at 1 s");
+
+  expect(operations(asked)).toEqual([{ op: "delete_clip", clip: FADE_UP }]);
+});
+
+test("a clip whose actions are not known has its times and its button", async () => {
+  const asked = boardWith(having([sequenceFile()]), { hardware: json({ boards: [], drivers: [] }) });
+  const view = await show();
+  const form = fold(view, "fade");
+
+  expect(form.text()).toContain("What it does and its values cannot be changed from here");
+  expect(form.findAll("fieldset")).toHaveLength(0);
+  await labelled(form, "Lasts (seconds)").get("input").setValue(4);
+  await save(form);
+
+  expect(operations(asked)).toEqual([{ op: "set_clip", clip: FADE_UP, durationMs: 4000 }]);
+});
+
+test("what a sequence includes is shown with a link to it", async () => {
+  const dim = sequenceFile({ id: "s2", name: "Dim" }, [], "dim.sec");
+  boardWith(having([sequenceFile({ blocks: [{ id: "b1", sequence: "s2", atMs: 500 }] }), dim, file("extra.hw", { id: "h2", boards: [], elements: [led({ id: "x" })] })]));
+  const view = await show();
+  const blocks = section(view, "Sequences it includes");
+
+  expect(blocks.findAll("li").map((row) => row.text())).toEqual(["DimStarts at 0.5 s"]);
+  expect(linkTo(blocks.getComponent(RouterLinkStub))).toEqual({ id: PROJECT_ID, part: "sequences", item: "s2" });
+});

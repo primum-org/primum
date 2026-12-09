@@ -71,7 +71,7 @@ export function manifestOf(project: ProjectBody): ManifestRead | null {
   };
 }
 
-const isType = (value: unknown): value is Variable["type"] => TYPES.some((type) => type === value);
+export const isType = (value: unknown): value is Variable["type"] => TYPES.some((type) => type === value);
 
 function valueOf(type: Variable["type"], value: unknown): Value | null {
   if (type === "boolean") return typeof value === "boolean" ? value : null;
@@ -274,6 +274,8 @@ const NAMING: Partial<Record<Operation["op"], keyof Operation>> = {
   set_constant: "constant",
   set_board: "board",
   set_element: "element",
+  set_sequence: "sequence",
+  set_clip: "clip",
 };
 
 export function finished(change: Draft<Operation>, clear: Clearable[]): Operation | null {

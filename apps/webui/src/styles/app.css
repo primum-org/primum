@@ -500,10 +500,12 @@ main {
 
 /* The parts of a project, under its name: the same marks as the screens' tabs, on the
    side they are on. */
-.parts { display: flex; border-bottom: var(--size-rule-md) solid var(--rule); }
+/* Each is as wide as its word, and they share what is left; on a screen too narrow for
+   all of them they are dragged sideways, so that no word is cut in two. */
+.parts { display: flex; overflow-x: auto; border-bottom: var(--size-rule-md) solid var(--rule); }
 .part {
-  flex: 1;
-  min-width: 0;
+  flex: 1 0 auto;
+  padding: 0 var(--space-1);
   min-height: var(--size-touch-target);
   display: flex;
   align-items: center;
@@ -556,3 +558,48 @@ main {
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
+
+/* A sequence on its page. A track has the colour of its place and says its number too:
+   the colour alone tells nothing to who does not see it. */
+.track-heading { display: flex; align-items: center; gap: var(--space-2); text-transform: none; }
+.track-mark {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--size-icon-24);
+  height: var(--size-icon-24);
+  border-radius: var(--radius-sm);
+  background: var(--track);
+  color: var(--color-neutral-0);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+}
+/* One parameter of a clip: where its value comes from, and the value. */
+.argument {
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  border: var(--size-rule-md) solid var(--rule);
+}
+.argument > legend { padding: 0 var(--space-2); font-family: var(--font-family-mono); }
+
+/* The preview of a sequence: play and the time, the cursor, and a drawing per element. */
+.transport { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.transport > .button { display: inline-flex; align-items: center; gap: var(--space-2); }
+.transport-time { font-family: var(--font-family-mono); }
+.list ul.preview-tracks { display: flex; flex-direction: column; gap: var(--space-3); border: 0; }
+.preview-name { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
+.preview-chart {
+  display: block;
+  width: 100%;
+  height: calc(var(--space-7) * 2);
+  background: var(--color-surface-sunken);
+  border: var(--size-rule-md) solid var(--color-border-default);
+}
+/* Drawn at the width the screen gives it, whatever the drawing is stretched to. */
+.preview-line { fill: none; stroke: var(--track); stroke-width: var(--size-rule-strong); vector-effect: non-scaling-stroke; }
+.preview-cursor { stroke: var(--color-text-primary); stroke-width: var(--size-rule-md); vector-effect: non-scaling-stroke; }

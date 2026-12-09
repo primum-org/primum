@@ -87,6 +87,18 @@ against is in [`drivers.md`](drivers.md).
 A constant or variable that nothing uses, is not exported and is not a setting is a warning:
 `name.unused`.
 
+### The names a sequence may take
+
+`scopes.names_to_take` gives, for each sequence, the names a `valueOf` of it resolves to:
+its parameters that are not elements, in the order it lists them, then the constants and
+variables its folder sees, by name, each with its kind (`parameter`, `constant`,
+`variable`) and the type of value it stands for. A name of the folder that is also a
+parameter is given once, as the parameter. It is for whoever offers names instead of
+judging one written: the board gives them with a project (`projects-on-the-board.md`,
+decision 0050), worked out from the `.vars` and `.sec` files that read
+(`workspace.sequence_names`), whatever else is wrong with the project. Names of every
+type are given: which fit a parameter is a check of the project's (`drivers.md`).
+
 ## Components
 
 A sequence with `parameters` is a component. Another sequence includes it with a block,
@@ -117,3 +129,4 @@ parameters.
 - Which board owns a variable (decision 0005): a package is for one board, which owns them
   all; open again with projects on several boards.
 - Element parameters that no track plays are not reported.
+- The names an automation sees are not given with a project, only those of sequences.

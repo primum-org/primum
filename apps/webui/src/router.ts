@@ -3,7 +3,7 @@
 
 import { createRouter, createWebHashHistory, type Router } from "vue-router";
 
-import { partOf } from "@/parts";
+import { itemOf, partOf } from "@/parts";
 import { mustPair, refreshPairing, session } from "@/session";
 import ActivityView from "@/views/ActivityView.vue";
 import ControlView from "@/views/ControlView.vue";
@@ -21,10 +21,10 @@ export function createAppRouter(): Router {
       { path: "/projects", name: "projects", component: ProjectsView },
       {
         // A word after the project that is no part of it shows the first one.
-        path: "/projects/:id/:part?",
+        path: "/projects/:id/:part?/:item?",
         name: "project",
         component: ProjectView,
-        props: (route) => ({ id: route.params.id, part: partOf(route.params.part) }),
+        props: (route) => ({ id: route.params.id, part: partOf(route.params.part), item: itemOf(route.params.item) }),
       },
       { path: "/settings", name: "settings", component: SettingsView },
       { path: "/pair", name: "pair", component: PairView },
