@@ -1745,11 +1745,18 @@ control on the API there is · 5.4 the project on the board and the first edit o
     track went with its last clip, and lost what was typed in them. Keyed by its id now,
     with its place only for two of one id, as the variables and the hardware are; with a
     test that failed before.
+  - Second review of c: a name of the folder that an element parameter also has was
+    offered as a name to take, though `check_scopes` reads it as the parameter
+    (`name.not_a_value`); every parameter hides it now, with a test that failed before.
+    `writtenEnd`, which nothing used, is gone. Two tracks of one element (a file made by
+    hand) had one key in the list; each has its own now. Its test passed before too: Vue
+    draws them right until the list is reordered, and says nothing until then.
   - Noted in c, not done: clips dragged on a timeline; a new clip on an element parameter
     of a component; operations on blocks and parameters; words for people for actions and
     their parameters (manifests have none); only the names of a parameter's type offered;
     the names an automation sees (for 5.7); the open part scrolled into view when the
-    five parts do not fit a narrow screen.
+    five parts do not fit a narrow screen; when one of two tracks of one element goes,
+    the forms of the other are made again.
 
 ## Phase 6 · Hardware manager
 

@@ -423,3 +423,26 @@ test("two clips with one id, in a file made by hand, are each a form of its own"
 
   expect(section(view, "Clips").findAll(".fold summary").map((each) => each.text())).toEqual(["fadeAt 1 s, for 2 s", "fadeAt 4 s, for 2 s", "New clip"]);
 });
+
+test("two tracks of one element, in a file made by hand, are each shown with its clips", async () => {
+  const warned = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  const later = fadeUp({ id: "d2e1b9f5-0c88-4f1d-b6b2-1e4c7a2f3b44", atMs: 4000 });
+  const tracks = [
+    { element: LED, clips: [fadeUp()] },
+    { element: LED, clips: [later] },
+  ];
+  // The first clip moved: the list of tracks is drawn again, which is when Vue tells
+  // two of them apart.
+  const moved = [{ element: LED, clips: [fadeUp({ atMs: 0 })] }, tracks[1]];
+  const after = having([sequenceFile({ tracks: moved })], { revision: "sha256:two" });
+  boardWith(having([sequenceFile({ tracks })]), { changes: [json(after)] });
+  const view = await show();
+  const clips = section(view, "Clips");
+
+  expect(clips.findAll(".track-heading").map((each) => each.text())).toEqual(["1Window LED", "2Window LED"]);
+  await labelled(fold(view, "fadeAt 1 s"), "Starts at (seconds)").get("input").setValue(0);
+  await save(fold(view, "fadeAt 1 s"));
+
+  expect(clips.findAll(".fold summary").map((each) => each.text())).toEqual(["fadeAt 0 s, for 2 s", "fadeAt 4 s, for 2 s", "New clip"]);
+  expect(warned.mock.calls.filter(([message]) => String(message).includes("Duplicate keys"))).toEqual([]);
+});

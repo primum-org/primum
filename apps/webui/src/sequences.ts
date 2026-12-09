@@ -171,11 +171,6 @@ export function sequencesOf(project: ProjectBody): SequenceRead[] {
 export const namesFor = (project: ProjectBody, sequence: string): readonly TakeableName[] =>
   project.names.find((each) => each.sequence === sequence)?.names ?? [];
 
-/** When the last clip a sequence writes ends, in milliseconds: its own clips, not what its
- * blocks add, which the preview knows. */
-export const writtenEnd = (sequence: SequenceRead): number =>
-  Math.max(0, ...sequence.tracks.flatMap((track) => track.clips.map((clip) => (clip.atMs ?? 0) + (clip.durationMs ?? 0))));
-
 // --- Time: written in seconds, kept in milliseconds --------------------------------------
 
 export const secondsOf = (ms: number): number => ms / MS_IN_A_SECOND;

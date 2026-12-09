@@ -146,11 +146,13 @@ def _takeable(sequence: Sequence, visible: Mapping[str, _Entry]) -> tuple[Takeab
         for parameter in sequence.parameters
         if parameter.type != "element"
     }
-    # A parameter is the innermost scope: a name of the folder that is also one is its.
+    # A parameter is the innermost scope: a name of the folder that is also one is the
+    # parameter's, an element one included, which is then no value to take.
+    hidden = {parameter.name for parameter in sequence.parameters}
     seen = [
         Takeable(name, entry.definition.kind, entry.definition.value_type)
         for name, entry in sorted(visible.items())
-        if name not in own
+        if name not in hidden
     ]
     return (*own.values(), *seen)
 

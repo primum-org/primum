@@ -598,3 +598,14 @@ def test_the_names_to_take_are_given_whatever_is_wrong_with_the_project(
 
     assert not project.is_valid()
     assert _names(project, ids, 50) == [("visits", "variable", "integer")]
+
+
+def test_a_name_of_the_folder_that_an_element_parameter_has_is_not_one_to_take(
+    project: Project, ids: Ids
+) -> None:
+    target = {"id": ids(12), "name": "target", "type": "number", "value": 80}
+    project.add("shop.vars", "variables", ids(10), constants=[target], variables=[])
+    _component(project, ids, "dim.sec", 40)
+
+    # The parameter is the innermost scope: `target` is the element, never the constant.
+    assert _names(project, ids, 40) == [("level", "parameter", "number")]

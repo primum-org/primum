@@ -17,7 +17,7 @@ import { hardwareFilesOf } from "@/hardware";
 import { t } from "@/i18n";
 import { isType, issuesAt } from "@/project";
 import type { Change } from "@/saving";
-import { namesFor, secondsText, trackColor, type BlockRead, type ClipRead, type SequenceRead } from "@/sequences";
+import { namesFor, secondsText, trackColor, type BlockRead, type ClipRead, type SequenceRead, type TrackRead } from "@/sequences";
 import { typeName } from "@/valueTypes";
 
 const props = defineProps<{
@@ -46,6 +46,13 @@ const problems = computed(() =>
 function keyOf(clip: ClipRead): string {
   const twin = clips.value.some((other) => other.id === clip.id && other.pointer !== clip.pointer);
   return twin ? clip.id + clip.pointer : clip.id;
+}
+
+// A track is of its element, wherever it is among the others. Two of one element (a file
+// made by hand) are told apart by their place.
+function trackKey(track: TrackRead, place: number): string {
+  const twin = props.sequence.tracks.some((other, at) => other.element === track.element && at !== place);
+  return twin ? `${track.element}/${place}` : track.element;
 }
 
 /** What a track is of: an element of the project, or an element the sequence takes. */
@@ -79,7 +86,7 @@ const parameterType = (type: string): string => (type === "element" ? t("sequenc
   <section class="list" aria-labelledby="sequence-clips">
     <h2 id="sequence-clips">{{ t("sequences.clips") }}</h2>
     <p v-if="clips.length === 0" class="secondary">{{ t("sequences.no_clips") }}</p>
-    <template v-for="(track, index) in sequence.tracks" :key="track.element">
+    <template v-for="(track, index) in sequence.tracks" :key="trackKey(track, index)">
       <h3 class="track-heading">
         <span class="track-mark" :style="{ '--track': trackColor(index) }">{{ index + 1 }}</span>
         <span>{{ elementName(track.element) }}</span>

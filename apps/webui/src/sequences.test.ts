@@ -19,7 +19,6 @@ import {
   sequenceOperation,
   sequencesOf,
   withAction,
-  writtenEnd,
   type ClipRead,
   type SequenceRead,
 } from "@/sequences";
@@ -123,11 +122,6 @@ describe("times", () => {
     expect(secondsOf(1500)).toBe(1.5);
     expect(msOf(0.1 + 0.2)).toBe(300);
     expect(msOf(2.0004)).toBe(2000);
-  });
-
-  it("the last clip written says when a sequence ends", () => {
-    expect(writtenEnd(show())).toBe(3000);
-    expect(writtenEnd(show({}, []))).toBe(0);
   });
 });
 
