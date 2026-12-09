@@ -1740,6 +1740,11 @@ control on the API there is · 5.4 the project on the board and the first edit o
     empty text as a yes unless text is named first in its type, so an emptied number
     became `true`; the argument field names text first, with a test. `ValueField.vue`
     declares its value the other way round and was not looked at.
+  - Review of c: the form of a clip was keyed by its id and its place in the file, so
+    deleting a clip closed the ones after it, and the ones of the tracks after when a
+    track went with its last clip, and lost what was typed in them. Keyed by its id now,
+    with its place only for two of one id, as the variables and the hardware are; with a
+    test that failed before.
   - Noted in c, not done: clips dragged on a timeline; a new clip on an element parameter
     of a component; operations on blocks and parameters; words for people for actions and
     their parameters (manifests have none); only the names of a parameter's type offered;

@@ -17,7 +17,7 @@ import { hardwareFilesOf } from "@/hardware";
 import { t } from "@/i18n";
 import { isType, issuesAt } from "@/project";
 import type { Change } from "@/saving";
-import { namesFor, secondsText, trackColor, type BlockRead, type SequenceRead } from "@/sequences";
+import { namesFor, secondsText, trackColor, type BlockRead, type ClipRead, type SequenceRead } from "@/sequences";
 import { typeName } from "@/valueTypes";
 
 const props = defineProps<{
@@ -38,6 +38,15 @@ const problems = computed(() =>
     (issue) => !clips.value.some((clip) => issuesAt([issue], clip.path, clip.pointer).length > 0),
   ),
 );
+
+// A form is of its clip, whatever its place in the file: when a clip before it is deleted,
+// or a whole track before its own goes with its last clip, it stays as it was, open or not
+// and with what was being typed. Two with one id (a file made by hand) are told apart by
+// their place.
+function keyOf(clip: ClipRead): string {
+  const twin = clips.value.some((other) => other.id === clip.id && other.pointer !== clip.pointer);
+  return twin ? clip.id + clip.pointer : clip.id;
+}
 
 /** What a track is of: an element of the project, or an element the sequence takes. */
 function elementName(id: string): string {
@@ -77,7 +86,7 @@ const parameterType = (type: string): string => (type === "element" ? t("sequenc
       </h3>
       <div class="folds">
         <ClipForm
-          v-for="clip in track.clips" :key="clip.id + clip.pointer" :clip="clip" :file="sequence.id" :elements="elements"
+          v-for="clip in track.clips" :key="keyOf(clip)" :clip="clip" :file="sequence.id" :elements="elements"
           :known="known" :names="names" :problems="issuesAt(project.problems, clip.path, clip.pointer)" :change="change"
         />
       </div>

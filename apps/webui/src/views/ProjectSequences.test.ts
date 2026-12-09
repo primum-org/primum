@@ -377,3 +377,49 @@ test("what a sequence includes is shown with a link to it", async () => {
   expect(blocks.findAll("li").map((row) => row.text())).toEqual(["DimStarts at 0.5 s"]);
   expect(linkTo(blocks.getComponent(RouterLinkStub))).toEqual({ id: PROJECT_ID, part: "sequences", item: "s2" });
 });
+
+test("a clip being changed keeps what was typed, and stays open, when one before it is deleted", async () => {
+  const LATER = "d2e1b9f5-0c88-4f1d-b6b2-1e4c7a2f3b44";
+  const OTHER = "e3f2cab6-1d99-4a2e-87c3-2f5d8b3a4c55";
+  const relay = { id: "relay", name: "Relay", board: "b", type: "digital_output", pin: 5 };
+  const hardware = hardwareFile(undefined, [led(), relay]);
+  const later = fadeUp({ id: LATER, atMs: 4000 });
+  const other = { id: OTHER, atMs: 0, durationMs: 1000, action: "on" };
+  const files = (first: unknown[]) => [
+    file("project.json", manifest()),
+    hardware,
+    sequenceFile({ tracks: [...first, { element: "relay", clips: [other] }] }),
+  ];
+  // The LED's track with both clips, then with the first deleted, then gone with its last.
+  const before = project({ files: files([{ element: LED, clips: [fadeUp(), later] }]) });
+  const without = project({ files: files([{ element: LED, clips: [later] }]), revision: "sha256:two" });
+  const gone = project({ files: files([]), revision: "sha256:three" });
+  boardWith(before, { changes: [json(without), json(gone)] });
+  const view = await show();
+  const opened = (name: string) => fold(view, name).element as HTMLDetailsElement;
+  const typed = (name: string, label: string) => (labelled(fold(view, name), label).get("input").element as HTMLInputElement).value;
+
+  opened("fadeAt 4 s").open = true;
+  await labelled(fold(view, "fadeAt 4 s"), "Lasts (seconds)").get("input").setValue(7);
+  opened("on").open = true;
+  await labelled(fold(view, "on"), "Lasts (seconds)").get("input").setValue(9);
+
+  await press(fold(view, "fadeAt 1 s"), "Delete");
+  await press(fold(view, "fadeAt 1 s"), "Delete fade at 1 s");
+
+  expect(section(view, "Clips").findAll(".fold summary").map((each) => each.text())).toEqual(["fadeAt 4 s, for 2 s", "onAt 0 s, for 1 s", "New clip"]);
+  expect([opened("fadeAt 4 s").open, typed("fadeAt 4 s", "Lasts (seconds)")]).toEqual([true, "7"]);
+
+  await press(fold(view, "fadeAt 4 s"), "Delete");
+  await press(fold(view, "fadeAt 4 s"), "Delete fade at 4 s");
+
+  expect(section(view, "Clips").findAll(".fold summary").map((each) => each.text())).toEqual(["onAt 0 s, for 1 s", "New clip"]);
+  expect([opened("on").open, typed("on", "Lasts (seconds)")]).toEqual([true, "9"]);
+});
+
+test("two clips with one id, in a file made by hand, are each a form of its own", async () => {
+  boardWith(having([sequenceFile({}, [fadeUp(), fadeUp({ atMs: 4000 })])]));
+  const view = await show();
+
+  expect(section(view, "Clips").findAll(".fold summary").map((each) => each.text())).toEqual(["fadeAt 1 s, for 2 s", "fadeAt 4 s, for 2 s", "New clip"]);
+});
