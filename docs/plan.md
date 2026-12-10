@@ -1681,7 +1681,7 @@ control on the API there is · 5.4 the project on the board and the first edit o
     selector is refused with the rest of what is not seen; letters of two scripts that
     look alike are not told apart; no operation on a whole folder (one per file, each a
     revision); a file that is not JSON or has no id cannot be named, so it cannot be
-    moved or deleted; an automation cannot be created (it has no empty form) until 5.7;
+    moved or deleted; an automation could not be created (it has no empty form) until 5.7 a;
     nothing is kept of a deleted file; `create_file` does not look at how many files the
     project has (the board's writer refuses past 2000).
 - [ ] **5.6 Sequence editor with simulated preview**, in three pull requests: a, the
@@ -1766,6 +1766,34 @@ control on the API there is · 5.4 the project on the board and the first edit o
     the names an automation sees (for 5.7); the open part scrolled into view when the
     five parts do not fit a narrow screen; when one of two tracks of one element goes,
     the forms of the other are made again.
+- [ ] **5.7 Automations and schedules**, in three pull requests: a, the operations on
+  events, schedules and automations; b and c, the screens.
+  - **a, the operations: code done** (decision 0051, `specs/operations.md`).
+    `set_event`, `set_schedule` and `set_automation` change a file named by its id; the
+    times and windows of a schedule and the `when`, `during` and `do` of an automation
+    are given whole; `create_file` makes an automation when given its `when` and `do`.
+    An operation is refused for the shape of what it leaves (the schema, the fields of
+    an event's source and of each action, a window that closes when it opens, an `if`
+    that cannot be read), not for what it names.
+  - Review of a: a list given whole could replace a broken one with another broken at
+    the same place (also `arguments` in `set_clip`), since the problems it had were taken
+    off the ones it has; what is given whole is judged as new now, with tests that failed
+    before. `create_file` of an automation takes `enabled`, `during` and `if` too. A
+    condition too long is said once; a list given empty is taken away; the ids named are
+    written in small letters; the rule of the empty window is in one place
+    (`schedules.never_opens`).
+    Second review: `create_file` refused a `during` given empty, which `set_automation`
+    takes as none; it is not written now, with a test that failed before.
+    Third review: an `if` that could not be read was replaced by another unreadable at
+    the same position, since only lists and objects counted as given whole; every field
+    given another value is judged as new now, for every operation, with a test that
+    failed before. The test that walks every state of a variable follows the rule.
+    Fourth review: `1` given for `true` counted as the same value; values are compared as
+    they are written now, with a test that failed before.
+  - Noted in a, not done: the web UI still offers no automation to create (its form is
+    for the screens); an operation for one time, window or action alone; ids for the
+    steps of a `do`; a problem in a time or a window is said by the field of the
+    operation (`times[0].at`), with no place in the file.
 
 ## Phase 6 · Hardware manager
 

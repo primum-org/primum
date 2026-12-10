@@ -34,6 +34,12 @@ DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")  # as ``datetime.weekda
 LATE = timedelta(seconds=90)
 
 
+def never_opens(opens: object, closes: object) -> bool:
+    """Whether a window that opens and closes at these times is empty: it closes as it
+    opens. The one place that says so, for a file, a package and an operation."""
+    return opens == closes
+
+
 class TimeOfSchedule(Protocol):
     @property
     def days(self) -> tuple[str, ...]: ...
@@ -127,7 +133,7 @@ def check_schedules(
             continue
         schedules[file.content.id] = file.content
         for index, window in enumerate(file.content.windows):
-            if window.from_ == window.to:
+            if never_opens(window.from_, window.to):
                 at = replace(file.location, pointer=f"/windows/{index}")
                 yield Issue(CoreErrorCode.SCHEDULE_WINDOW_EMPTY, {"from": window.from_}, at)
     for file in files:

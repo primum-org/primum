@@ -37,6 +37,7 @@ from primum_core.generated.model import (
 )
 from primum_core.json_values import as_object, is_array, is_object
 from primum_core.pointers import Step, field_name, pointer
+from primum_core.schedules import never_opens
 from primum_core.schema_validation import validate
 from primum_core.values import EXPECTED, NUMERIC, Value, as_written, fits
 from primum_core.variants import ACTION_CASES, ELEMENT_CASES, EVENT_CASES, is_a_step
@@ -153,7 +154,7 @@ def check_package(package: Package, location: Location) -> Iterator[Issue]:
         yield Issue(CoreErrorCode.PROJECT_TIME_ZONE_MISSING, {}, check.at("timeZone"))
     for index, schedule in enumerate(package.schedules):
         for number, window in enumerate(schedule.windows):
-            if window.from_ == window.to:
+            if never_opens(window.from_, window.to):
                 at = check.at("schedules", index, "windows", number)
                 yield Issue(CoreErrorCode.SCHEDULE_WINDOW_EMPTY, {"from": window.from_}, at)
     for index, element in enumerate(package.elements):

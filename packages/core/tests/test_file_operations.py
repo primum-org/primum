@@ -125,12 +125,12 @@ def test_create_file_leaves_the_files_given_alone_and_gives_the_others_back_as_t
     assert all(files[path] is content for path, content in given.items())
 
 
-def test_create_file_of_an_automation_is_refused_since_it_has_no_empty_form(
+def test_create_file_of_an_automation_needs_what_starts_it_and_what_it_does(
     shop: Project, ids: Ids
 ) -> None:
     assert _refused(shop, _create(ids, "close.auto", name="Close")) == [
-        (CoreErrorCode.SCHEMA_TOO_FEW_ITEMS, {"field": "when", "min": 1}),
-        (CoreErrorCode.SCHEMA_TOO_FEW_ITEMS, {"field": "do", "min": 1}),
+        (CoreErrorCode.SCHEMA_MISSING_FIELD, {"field": "when"}),
+        (CoreErrorCode.SCHEMA_MISSING_FIELD, {"field": "do"}),
     ]
 
 
