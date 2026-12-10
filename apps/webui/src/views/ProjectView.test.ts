@@ -14,8 +14,13 @@ function boardWith(...answers: Response[]) {
   return board(state(), () => answers.shift() ?? json(project()));
 }
 
+// How the project stands on the board has tests of its own (DeployPanel.test.ts): here it
+// asks the board for nothing.
 const show = (part: Part = "summary") =>
-  mount(ProjectView, { props: { id: PROJECT_ID, part }, global: { stubs: { RouterLink: RouterLinkStub } } });
+  mount(ProjectView, {
+    props: { id: PROJECT_ID, part },
+    global: { stubs: { RouterLink: RouterLinkStub, DeployPanel: true } },
+  });
 type View = ReturnType<typeof show>;
 
 const OPERATIONS = `/api/projects/${PROJECT_ID}/operations`;
@@ -837,4 +842,25 @@ test("who seems to use a name is looked for only when it is about to be said", a
   expect(parse.mock.calls.length).toBeGreaterThan(0);
   expect(fold(view, "brightness").findAll(".paths li").map((each) => each.text())).toEqual(["scenes/open.sec"]);
   parse.mockRestore();
+});
+
+test("how the project stands on the board is said with what it says of itself, and nowhere else", async () => {
+  boardWith(json(project()));
+  const view = show();
+  await flushPromises();
+
+  expect(view.findComponent({ name: "DeployPanel" }).exists()).toBe(true);
+  await view.setProps({ part: "files" });
+  expect(view.findComponent({ name: "DeployPanel" }).exists()).toBe(false);
+});
+
+test("a package asked of a project that changed meanwhile has the project read again", async () => {
+  const asked = boardWith(json(project()), json(project({ revision: "sha256:two" })));
+  const view = show();
+  await flushPromises();
+
+  view.findComponent({ name: "DeployPanel" }).vm.$emit("stale");
+  await flushPromises();
+
+  expect(asked.map((each) => each.path)).toEqual([`/api/projects/${PROJECT_ID}`, `/api/projects/${PROJECT_ID}`]);
 });

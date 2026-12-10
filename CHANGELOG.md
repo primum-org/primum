@@ -224,6 +224,12 @@ All notable changes to this project are documented here. The format follows
   named from it, without what a file name cannot hold.
 - A project read from the board now says the constants and variables each folder sees
   (`seen`).
+- A project is put to work from its page, with no computer: *Prepare* has the board build
+  its package and keep it, and *Activate* runs it, saying first what stops. The page says
+  whether the board runs the project as it is now, as it was before the last changes,
+  another project or nothing.
+- `POST /api/projects/{id}/package` builds and stores the package of a project the board
+  keeps; `GET /api/package` says the project and the revision of each package.
 - `GET /api/hardware`: the board profiles and the driver manifests the board has.
 - A *Projects* tab in the web interface: the projects the board keeps, a `.primum` file
   given to the board or downloaded from it, and a project opened to see its problems and

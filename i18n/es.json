@@ -149,6 +149,19 @@
     "pairing.forgotten": "La placa ya no conoce este dispositivo. Vuelve a emparejarlo para seguir.",
     "tabs.projects": "Proyectos",
     "packages.stored": "Guardado el {when}",
+    "deploy.heading": "En la placa",
+    "deploy.unknown": "Preguntando a la placa qué ejecuta…",
+    "deploy.current": "La placa ejecuta este proyecto tal como está ahora.",
+    "deploy.behind": "La placa ejecuta este proyecto como era antes de los últimos cambios.",
+    "deploy.other": "La placa ejecuta otro proyecto: {project}.",
+    "deploy.idle": "La placa no ejecuta nada.",
+    "deploy.stopped": "La placa debería estar ejecutando un proyecto y no lo hace: Ajustes dice por qué.",
+    "deploy.invalid": "No se puede preparar hasta que se arreglen sus problemas.",
+    "deploy.prepare_hint": "Preparar comprueba el proyecto y lo deja listo en la placa. Lo que está en marcha no cambia todavía.",
+    "deploy.prepare": "Preparar",
+    "deploy.preparing": "Preparando…",
+    "deploy.ready": "Está preparado con los últimos cambios.",
+    "deploy.done": "La placa ejecuta ahora este proyecto tal como está.",
     "projects.heading": "Proyectos en la placa",
     "projects.about": "Lo que la placa guarda para cambiarlo desde aquí. Cambiar un proyecto no cambia lo que la placa ejecuta.",
     "projects.unknown": "Preguntando a la placa por sus proyectos…",
@@ -168,7 +181,7 @@
     "editor.unknown": "Preguntando a la placa por el proyecto…",
     "editor.valid": "No tiene problemas.",
     "editor.invalid": "Tiene problemas que hay que arreglar antes de que la placa pueda ejecutarlo ({count}). Están abajo.",
-    "editor.not_running": "Lo que cambies aquí queda guardado en el proyecto. Lo que la placa ejecuta solo cambia cuando el proyecto se despliega de nuevo.",
+    "editor.not_running": "Lo que cambies aquí queda guardado en el proyecto. Lo que la placa ejecuta solo cambia cuando el proyecto se prepara y se activa de nuevo.",
     "editor.download": "Descargar como fichero",
     "editor.project": "Proyecto",
     "editor.manifest_unreadable": "El fichero del propio proyecto, project.json, no se puede leer, así que no se puede cambiar desde aquí. Los problemas de abajo dicen por qué.",
@@ -647,6 +660,10 @@
     "project.preview_refused": {
       "message": "La vista previa no se puede calcular.",
       "hint": "Lee lo que dice cada problema: un proyecto con errores no tiene vista previa hasta que se arreglan."
+    },
+    "project.build_refused": {
+      "message": "El proyecto no se puede preparar para la placa.",
+      "hint": "Lee lo que dice cada problema: un proyecto con errores no se ejecuta en ningún sitio hasta que se arreglan."
     },
     "project.too_large": {
       "message": "El fichero es mayor de lo que puede ser un proyecto.",

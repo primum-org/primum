@@ -3,7 +3,8 @@
 // problems, its files, its variables, its hardware and its sequences, changed with operations made on the
 // revision this device saw. A change the project refuses says why
 // next to the form it came from; one made on a project that changed meanwhile is not made,
-// and the project is read again. Nothing here changes what the board runs.
+// and the project is read again. No change of the project changes what the board runs:
+// that is asked for apart, in two steps (DeployPanel).
 import { computed, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
 
@@ -11,6 +12,7 @@ import { api, ApiError, projectArchive } from "@/api/client";
 import type { ProjectBody } from "@/api/types";
 import AppIcon from "@/components/AppIcon.vue";
 import AutomationsPart from "@/components/AutomationsPart.vue";
+import DeployPanel from "@/components/DeployPanel.vue";
 import FileExplorer from "@/components/FileExplorer.vue";
 import HardwarePart from "@/components/HardwarePart.vue";
 import IssueList from "@/components/IssueList.vue";
@@ -177,6 +179,10 @@ const name = computed(() => project.value?.name ?? t("projects.unnamed"));
           {{ t("editor.download") }}
         </a>
       </div>
+
+      <!-- Not kept out of sight as the parts are: it holds nothing typed, and it asks the
+           board for its packages while it is there. -->
+      <DeployPanel v-if="part === 'summary'" :project="project" @stale="load" />
 
       <section class="list" aria-labelledby="project-heading">
         <h2 id="project-heading">{{ t("editor.project") }}</h2>

@@ -31,6 +31,7 @@ from pathlib import Path, PurePosixPath
 from uuid import UUID
 
 from primum_core.archive import read_archive, write_archive
+from primum_core.compiler import compile_package
 from primum_core.errors import CoreErrorCode, Issue, Location, Severity
 from primum_core.formats import decode, file_id, read_manifest
 from primum_core.generated.model import BoardProfile, Driver
@@ -205,12 +206,30 @@ class Projects:
         kept, files = self._unpacked(self._path(project))
         loaded = load_workspace(files, self._profiles, self._drivers, self._time_zones)
         if loaded.value is None:
-            errors = tuple(issue for issue in loaded.issues if issue.severity is Severity.ERROR)
-            raise Refused(ErrorCode.PROJECT_PREVIEW_REFUSED, errors)
+            raise Refused(ErrorCode.PROJECT_PREVIEW_REFUSED, _errors(loaded.issues))
         previewed = preview_sequence(loaded.value, sequence)
         if previewed.value is None:
             raise Refused(ErrorCode.PROJECT_PREVIEW_REFUSED, previewed.issues)
         return kept, previewed.value
+
+    def build(self, project: UUID, revision: str) -> bytes:
+        """The deployment package of a project kept, as ``primum build`` writes it,
+        compiled by ``core`` from the project the caller saw. Nothing is kept or run here.
+
+        ``project.revision_stale`` (``revision``, the one there is) when the project is no
+        longer the one the caller saw; ``project.build_refused``, with the issues, when
+        it has errors (those are the issues) or no package can be made of it;
+        ``project.unknown``, ``project.unreadable``."""
+        kept, files = self._unpacked(self._path(project))
+        if revision != kept.revision:
+            raise PrimumError(ErrorCode.PROJECT_REVISION_STALE, {"revision": kept.revision})
+        loaded = load_workspace(files, self._profiles, self._drivers, self._time_zones)
+        if loaded.value is None:
+            raise Refused(ErrorCode.PROJECT_BUILD_REFUSED, _errors(loaded.issues))
+        compiled = compile_package(loaded.value)
+        if compiled.value is None:
+            raise Refused(ErrorCode.PROJECT_BUILD_REFUSED, compiled.issues)
+        return (json.dumps(compiled.value, indent=2, ensure_ascii=False) + "\n").encode()
 
     def settle(self) -> None:
         """Drop what a power cut left half written."""
@@ -309,6 +328,10 @@ def open_projects(data_dir: Path) -> Projects:
     profiles = {model: load_profile(model) for model in available_boards()}
     time_zones = frozenset(zoneinfo.available_timezones()) or None
     return Projects(data_dir, profiles, load_manifests(), time_zones)
+
+
+def _errors(issues: tuple[Issue, ...]) -> tuple[Issue, ...]:
+    return tuple(issue for issue in issues if issue.severity is Severity.ERROR)
 
 
 def _revision(content: bytes) -> str:

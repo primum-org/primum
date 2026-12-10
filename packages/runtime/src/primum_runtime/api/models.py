@@ -279,6 +279,11 @@ class PackageBody(_Body):
     project: str | None  # its name; null for a package that is kept and no longer reads
     # When it was stored (ISO 8601, UTC); null if the board did not know the time then.
     storedAt: str | None  # noqa: N815 (the name in the JSON body)
+    # The id of its project; null for one stored before the board noted it.
+    projectId: str | None  # noqa: N815
+    # The revision of the project it was built from, for one the board built from a
+    # project it keeps; null for one given from outside.
+    revision: str | None
 
 
 class PackagesBody(_Body):
@@ -305,6 +310,8 @@ class PackagesBody(_Body):
                 hash=running.hash,
                 project=running.project.name,
                 storedAt=deployment.stored_at(running.hash),
+                projectId=str(running.project.id),
+                revision=deployment.built_from(running.hash),
             ),
             active=_kept(deployment, pointers.active),
             previous=_kept(deployment, pointers.previous),
@@ -321,6 +328,8 @@ def _kept(deployment: "Deployment", package: str | None) -> PackageBody | None:
         hash=package,
         project=deployment.project_of(package),
         storedAt=deployment.stored_at(package),
+        projectId=deployment.owner_of(package),
+        revision=deployment.built_from(package),
     )
 
 
@@ -551,6 +560,13 @@ class ProjectOperation(_Body):
 
     revision: str
     operation: dict[str, object]
+
+
+class ProjectRevision(_Body):
+    """The project a package is asked of, as the caller saw it:
+    ``{"revision": "sha256:…"}``."""
+
+    revision: str
 
 
 class KnownHardwareBody(_Body):

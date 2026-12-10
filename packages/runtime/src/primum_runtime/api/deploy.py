@@ -190,11 +190,22 @@ class Deployment:
         time then."""
         return self.pointers().stored.get(package)
 
+    def owner_of(self, package: str) -> str | None:
+        """The id of the project of a package that is kept, if it was noted when it was
+        stored."""
+        return self.pointers().owners.get(package)
+
+    def built_from(self, package: str) -> str | None:
+        """The revision of the project a package that is kept was built from, for one the
+        board built: one given from outside does not say."""
+        return self.pointers().built.get(package)
+
     def stop(self) -> None:
         self.running.close()
 
-    async def store(self, content: bytes) -> LoadedPackage:
+    async def store(self, content: bytes, revision: str | None = None) -> LoadedPackage:
         """Check a package and keep it, to be activated later. Nothing that runs changes.
+        ``revision`` is the one of the project the board built it from, if it did.
         ``package.fixed`` on a service that was told what to drive; what
         ``Deployed.check`` and ``Deployed.keep`` report for a package it does not take.
 
@@ -203,7 +214,7 @@ class Deployment:
         store = self._store()
         async with self._changing:
             loaded = await asyncio.to_thread(store.check, content)
-            await asyncio.to_thread(store.keep, loaded, content, self._parts.wall())
+            await asyncio.to_thread(store.keep, loaded, content, self._parts.wall(), revision)
         told = {"project": loaded.package.project.name, "package": loaded.package.hash}
         self.controller.note(Kind.PACKAGE_STORED, told)
         return loaded
@@ -305,6 +316,11 @@ class Deployment:
             params["problem"] = problem
         self.running = self._again(was, before, (Kind.PACKAGE_REFUSED, params))
         self._parts.broadcaster.publish(self.controller.state())
+
+    def takes_packages(self) -> None:
+        """``package.fixed`` on a service that was told what to drive: said before the
+        work of building a package it would not take."""
+        self._store()
 
     def _store(self) -> Deployed:
         if self._deployed is None:
