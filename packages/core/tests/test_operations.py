@@ -771,3 +771,15 @@ def test_an_operation_nested_deeper_than_any_is_refused_and_not_walked() -> None
 
 def test_every_op_of_the_schema_is_one_core_applies_and_no_other() -> None:
     assert tuple(KINDS) == OPS
+
+
+def test_a_value_is_another_when_it_is_written_another_way() -> None:
+    """``1`` and ``true`` are the same to Python and not to a file: one bad value for the
+    other is still a field given another value, judged as new."""
+    files = _with_visits(type="text", initial=1)
+
+    issues = _refused({"op": "set_variable", "variable": VISITS, "initial": True}, files)
+
+    assert [(code, place) for code, _, place in issues] == [
+        (CoreErrorCode.VALUE_EXPECTED_TEXT, "/variables/2/initial")
+    ]

@@ -1788,6 +1788,8 @@ control on the API there is · 5.4 the project on the board and the first edit o
     the same position, since only lists and objects counted as given whole; every field
     given another value is judged as new now, for every operation, with a test that
     failed before. The test that walks every state of a variable follows the rule.
+    Fourth review: `1` given for `true` counted as the same value; values are compared as
+    they are written now, with a test that failed before.
   - Noted in a, not done: the web UI still offers no automation to create (its form is
     for the screens); an operation for one time, window or action alone; ids for the
     steps of a `do`; a problem in a time or a window is said by the field of the

@@ -235,9 +235,18 @@ def _kept(
     item, given whole with another bad first item)."""
     old, new = as_object(at(was, steps)), as_object(at(now, steps))
     replaced = tuple(
-        pointer((*steps, name)) for name, value in new.items() if name in old and old[name] != value
+        pointer((*steps, name))
+        for name, value in new.items()
+        if name in old and _is_another(old[name], value)
     )
     return frozenset(issue for issue in before if not _is_under(issue, replaced))
+
+
+def _is_another(was: object, now: object) -> bool:
+    """Whether a field has another value, as a file tells values apart: ``1`` is not
+    ``true``, though Python says they are equal. ``now`` is to be written, so it holds only
+    JSON; a value that does not is another."""
+    return not _holds_only_json(was) or _dumped({"": was}) != _dumped({"": now})
 
 
 def _is_under(issue: Issue, places: tuple[str, ...]) -> bool:

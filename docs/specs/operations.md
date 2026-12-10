@@ -150,7 +150,7 @@ sequence: named by the id of the file, only what is given changes (decision 0051
   read by another that cannot. It holds for every operation that changes a field, a
   text or a number as much as a list: the `arguments` of a clip, the `config` of an
   element, the `initial` of a variable. A field given the value it had is not changed,
-  and keeps what it had.
+  and keeps what it had; values are told apart as a file writes them (`1` is not `true`).
 - **The ids named are written in small letters**, as an id is written: the `element` of an
   event, the `when` and `during` of an automation and the `sequence` of its actions.
 - **An operation judges the shape, not what is named.** What refuses one is what the
