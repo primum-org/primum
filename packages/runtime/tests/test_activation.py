@@ -48,6 +48,9 @@ def _document(
 
 FIRST, SECOND = _document("First", 17), _document("Second", 27)
 FIRST_HASH, SECOND_HASH = str(FIRST["hash"]), str(SECOND["hash"])
+# What a package given from outside says of its project: which, and no revision of it.
+GIVEN = {"projectId": make_id(1), "revision": None}
+REVISION = "sha256:" + "a" * 64  # of a project a package was built from
 
 
 def _bytes(document: dict[str, object]) -> bytes:
@@ -267,6 +270,31 @@ def test_a_package_stored_again_without_the_time_is_stored_at_no_known_time(
     assert kept.pointers().stored == {}
 
 
+def test_a_package_is_kept_with_its_project_and_the_revision_it_was_built_from(
+    kept: Deployed,
+) -> None:
+    kept.store(_bytes(FIRST), revision=REVISION)
+    built = kept.pointers()
+    kept.activate(FIRST_HASH)
+    kept.store(_bytes(SECOND))
+    kept.activate(SECOND_HASH)
+
+    after = kept.pointers()
+    assert (built.owners, built.built) == (
+        {FIRST_HASH: make_id(1)},
+        {FIRST_HASH: REVISION},
+    )
+    assert after.owners == {FIRST_HASH: make_id(1), SECOND_HASH: make_id(1)}
+    assert after.built == {FIRST_HASH: REVISION}  # the second was given from outside
+
+
+def test_a_package_given_again_from_outside_no_longer_says_a_revision(kept: Deployed) -> None:
+    kept.store(_bytes(FIRST), revision=REVISION)
+    kept.store(_bytes(FIRST))
+
+    assert kept.pointers().built == {}
+
+
 def test_the_packages_say_when_each_was_stored(tmp_path: Path) -> None:
     config = parse_config(["--simulate", "--no-pairing", "--data-dir", str(tmp_path)], {})
     now: list[datetime | None] = [NOON]
@@ -278,7 +306,12 @@ def test_the_packages_say_when_each_was_stored(tmp_path: Path) -> None:
 
     assert packages["running"]["storedAt"] == "2026-11-30T12:00:00+00:00"
     assert packages["active"]["storedAt"] == "2026-11-30T12:00:00+00:00"
-    assert packages["staged"] == {"hash": SECOND_HASH, "project": "Second", "storedAt": None}
+    assert packages["staged"] == {
+        "hash": SECOND_HASH,
+        "project": "Second",
+        "storedAt": None,
+        **GIVEN,
+    }
 
 
 def test_the_state_says_which_package_runs(tmp_path: Path) -> None:
@@ -327,7 +360,7 @@ def test_storing_a_package_changes_nothing_that_runs(tmp_path: Path) -> None:
         outputs, opened = _outputs(client), len(board.hals)
 
     assert (packages["staged"], packages["active"], packages["running"]) == (
-        {"hash": FIRST_HASH, "project": "First", "storedAt": None},
+        {"hash": FIRST_HASH, "project": "First", "storedAt": None, **GIVEN},
         None,
         None,
     )
@@ -341,7 +374,7 @@ def test_activating_a_package_runs_it(tmp_path: Path) -> None:
         packages = client.get("/api/package").json()
         outputs, lit = _outputs(client), board.hal.lines[17].active
 
-    running = {"hash": FIRST_HASH, "project": "First", "storedAt": None}
+    running = {"hash": FIRST_HASH, "project": "First", "storedAt": None, **GIVEN}
     assert (packages["running"], packages["active"], packages["staged"]) == (running, running, None)
     assert (outputs, lit) == ([("LED", True)], True)
 
@@ -539,7 +572,7 @@ def test_a_service_whose_active_package_cannot_be_claimed_starts_empty_and_says_
         outputs = _outputs(client)
 
     assert (packages["running"], outputs) == (None, [])
-    assert packages["active"] == {"hash": FIRST_HASH, "project": "First", "storedAt": None}
+    assert packages["active"] == {"hash": FIRST_HASH, "project": "First", "storedAt": None, **GIVEN}
     assert packages["problem"]["code"] == "hal.chip_not_found"
 
 
@@ -779,7 +812,7 @@ def test_a_service_whose_active_package_no_longer_reads_starts_empty_and_says_wh
         after = client.get("/api/package").json()
 
     assert (packages["running"], outputs) == (None, [])
-    assert packages["active"] == {"hash": FIRST_HASH, "project": "First", "storedAt": None}
+    assert packages["active"] == {"hash": FIRST_HASH, "project": "First", "storedAt": None, **GIVEN}
     assert packages["problem"]["code"] == "package.invalid"
     assert (after["running"]["project"], after["problem"]) == ("Second", None)
     # Where the board keeps its files is not for a client: it is in the service's log.

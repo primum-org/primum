@@ -8,8 +8,9 @@ They are kept in ``packages/`` under the data directory:
 
 - ``<hash>.package.json``: a package, named by its own hash. At most three: the active one,
   the previous one and the one stored and not activated yet (``staged``).
-- ``state.json``: which is which, and the name of the project of each, so that saying what
-  the board keeps never costs reading a package. Written whole and renamed into place: a
+- ``state.json``: which is which, and the name and the id of the project of each, and the
+  revision of the project one was built from on the board, so that saying what the board
+  keeps never costs reading a package. Written whole and renamed into place: a
   power cut leaves the pointers before or the pointers after.
 
 Checking a package takes time in proportion to its size (a second for a large show), and
@@ -58,6 +59,11 @@ class Pointers:
     # When each was stored (ISO 8601, UTC), by its hash, for those stored while the board
     # knew the time: a board without a clock of its own does not always.
     stored: Mapping[str, str] = field(default_factory=dict[str, str], compare=False)
+    # The id of the project of each, by its hash, for those stored since it is kept.
+    owners: Mapping[str, str] = field(default_factory=dict[str, str], compare=False)
+    # The revision of the project each was built from, by its hash, for those the board
+    # built itself from a project it keeps: one given from outside does not say.
+    built: Mapping[str, str] = field(default_factory=dict[str, str], compare=False)
 
     def __contains__(self, package: object) -> bool:
         return package is not None and package in (self.active, self.previous, self.staged)
@@ -92,13 +98,15 @@ class Deployed:
                 raise ValueError(f"not a hash: {', '.join(wrong)}")
             projects = _texts(fields.get("projects", {}))
             stored = _texts(fields.get("stored", {}))
+            owners = _texts(fields.get("owners", {}))
+            built = _texts(fields.get("built", {}))
         except FileNotFoundError:
             return Pointers()
         except (OSError, ValueError, KeyError, TypeError, RecursionError) as error:
             log.warning("the state of the packages (%s) cannot be used: %s", path, error)
             return Pointers()
         hashes = {name: value for name, value in names.items() if isinstance(value, str)}
-        return Pointers(**hashes, projects=projects, stored=stored)
+        return Pointers(**hashes, projects=projects, stored=stored, owners=owners, built=built)
 
     def check(self, content: bytes) -> LoadedPackage:
         """A package given to the board, checked and nothing else: it only reads, so it may
@@ -112,10 +120,17 @@ class Deployed:
             raise PrimumError(ErrorCode.PACKAGE_TOO_LARGE, {"max_bytes": MAX_BYTES})
         return self._checked(content, Path("uploaded" + SUFFIX))
 
-    def keep(self, loaded: LoadedPackage, content: bytes, at: datetime | None = None) -> None:
+    def keep(
+        self,
+        loaded: LoadedPackage,
+        content: bytes,
+        at: datetime | None = None,
+        revision: str | None = None,
+    ) -> None:
         """Keep a package that was checked as the staged one, replacing the one staged
         before. Nothing that runs changes. ``at`` is the time, when the board knows it:
-        kept as when the package was stored. ``package.unwritable`` (``path``,
+        kept as when the package was stored. ``revision`` is the one of the project it was
+        built from, for a package the board built. ``package.unwritable`` (``path``,
         ``detail``), and then nothing is kept."""
         package = loaded.package.hash
         path = self._path(package)
@@ -130,13 +145,29 @@ class Deployed:
         stored = {p: time for p, time in before.stored.items() if p != package}
         if at is not None:
             stored[package] = at.astimezone(UTC).isoformat()
-        self._point(replace(before, staged=package, projects=projects, stored=stored))
+        owners = {**before.owners, package: str(loaded.package.project.id)}
+        # Given again from outside, nothing says which revision it is of any more.
+        built = {p: source for p, source in before.built.items() if p != package}
+        if revision is not None:
+            built[package] = revision
+        self._point(
+            replace(
+                before,
+                staged=package,
+                projects=projects,
+                stored=stored,
+                owners=owners,
+                built=built,
+            )
+        )
         self.settle()
 
-    def store(self, content: bytes, at: datetime | None = None) -> LoadedPackage:
+    def store(
+        self, content: bytes, at: datetime | None = None, revision: str | None = None
+    ) -> LoadedPackage:
         """``check`` and ``keep``, one after the other."""
         loaded = self.check(content)
-        self.keep(loaded, content, at)
+        self.keep(loaded, content, at, revision)
         return loaded
 
     def load(self, package: str) -> LoadedPackage:
@@ -208,6 +239,8 @@ class Deployed:
             "staged": pointers.staged,
             "projects": {p: pointers.projects[p] for p in named if p in pointers.projects},
             "stored": {p: pointers.stored[p] for p in named if p in pointers.stored},
+            "owners": {p: pointers.owners[p] for p in named if p in pointers.owners},
+            "built": {p: pointers.built[p] for p in named if p in pointers.built},
         }
         try:
             self._directory.mkdir(parents=True, exist_ok=True)

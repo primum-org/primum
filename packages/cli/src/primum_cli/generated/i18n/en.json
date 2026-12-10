@@ -149,6 +149,19 @@
     "pairing.forgotten": "The board no longer knows this device. Pair it again to go on.",
     "tabs.projects": "Projects",
     "packages.stored": "Stored {when}",
+    "deploy.heading": "On the board",
+    "deploy.unknown": "Asking the board what it runs…",
+    "deploy.current": "The board runs this project as it is now.",
+    "deploy.behind": "The board runs this project as it was before the last changes.",
+    "deploy.other": "The board runs another project: {project}.",
+    "deploy.idle": "The board runs nothing.",
+    "deploy.stopped": "The board should be running a project and is not: Settings says why.",
+    "deploy.invalid": "It cannot be prepared until its problems are fixed.",
+    "deploy.prepare_hint": "Preparing checks the project and leaves it ready on the board. Nothing that runs changes yet.",
+    "deploy.prepare": "Prepare",
+    "deploy.preparing": "Preparing…",
+    "deploy.ready": "It is ready with the last changes.",
+    "deploy.done": "The board now runs this project as it is.",
     "projects.heading": "Projects on the board",
     "projects.about": "What the board keeps to be changed from here. Changing a project does not change what the board runs.",
     "projects.unknown": "Asking the board for its projects…",
@@ -168,7 +181,7 @@
     "editor.unknown": "Asking the board for the project…",
     "editor.valid": "It has no problems.",
     "editor.invalid": "It has problems that must be fixed before the board can run it ({count}). They are listed below.",
-    "editor.not_running": "What you change here is kept in the project. What the board runs changes only when the project is deployed again.",
+    "editor.not_running": "What you change here is kept in the project. What the board runs changes only when the project is prepared and activated again.",
     "editor.download": "Download as a file",
     "editor.project": "Project",
     "editor.manifest_unreadable": "The project's own file, project.json, cannot be read, so it cannot be changed from here. The problems below say why.",
@@ -647,6 +660,10 @@
     "project.preview_refused": {
       "message": "The preview cannot be worked out.",
       "hint": "Read what each problem says: a project with errors has no preview until they are fixed."
+    },
+    "project.build_refused": {
+      "message": "The project cannot be prepared for the board.",
+      "hint": "Read what each problem says: a project with errors runs nowhere until they are fixed."
     },
     "project.too_large": {
       "message": "The file is larger than a project can be.",

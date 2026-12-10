@@ -1813,6 +1813,18 @@ control on the API there is · 5.4 the project on the board and the first edit o
     makes no automation; a file moved in Files keeps its form, and one whose id cannot
     be read is only in Files; a project read parses its `.vars` files once more, for the
     names of each folder (to measure on a Pi with the note of 5.6).
+- [ ] **5.8 Build and deploy from the UI**, in one pull request.
+  - **Code done, not tried on a Pi or a real phone** (decision 0053,
+    `specs/projects-on-the-board.md`, `specs/deployment-package.md`).
+    `POST /api/projects/{id}/package` builds the package of a project the board keeps,
+    from the revision the caller saw, and stores it as the staged one; a project with
+    errors is refused (`project.build_refused`). The board notes the project and the
+    revision of each package, and `GET /api/package` says them. The project's page says
+    how the project stands on the board (as it is, as it was, another project, nothing)
+    and has the two steps: *Prepare*, then *Activate* beside what it does.
+  - Noted, not done: a package staged that is the one that runs is still shown as ready
+    to activate in Settings; the time a build takes on a Pi; a project deleted; a package
+    given from outside cannot be told from the project as it is without preparing again.
 
 ## Phase 6 · Hardware manager
 

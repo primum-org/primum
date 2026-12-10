@@ -1,8 +1,8 @@
 """The projects the board keeps, over HTTP (``docs/specs/projects-on-the-board.md``).
 
 A project is given as a ``.primum`` file, read with its problems, and changed by operations
-of ``core``. None of it touches what runs: a package is what the board runs, and building
-one from a project is another step.
+of ``core``. None of it touches what runs: a package is what the board runs. One is built
+from a project and stored, to be activated as any other (``api.deploy``, decision 0033).
 """
 
 import asyncio
@@ -14,12 +14,15 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import Response
 
 from primum_core.preview import Preview
+from primum_runtime.api.deploy import Deployment
 from primum_runtime.api.models import (
     ERROR_RESPONSES,
     KeptProjectBody,
+    PackagesBody,
     PreviewBody,
     ProjectBody,
     ProjectOperation,
+    ProjectRevision,
     ProjectsBody,
     RefusalBody,
 )
@@ -73,6 +76,9 @@ class ProjectStore:
         if after.kept.revision != revision:
             self._tell()
         return after
+
+    async def build(self, project: UUID, revision: str) -> bytes:
+        return await asyncio.to_thread(self._projects.build, project, revision)
 
     async def preview(self, project: UUID, sequence: UUID) -> tuple[Kept, Preview]:
         return await asyncio.to_thread(self._projects.preview, project, sequence)
@@ -134,3 +140,16 @@ async def sequence_preview(project_id: UUID, sequence_id: UUID, store: StoreDep)
     commands over time, worked out and moving nothing (``docs/specs/preview.md``)."""
     kept, preview = await store.preview(project_id, sequence_id)
     return PreviewBody.of(kept, preview)
+
+
+@router.post("/projects/{project_id}/package", responses=_REFUSALS)
+async def build_package(
+    project_id: UUID, body: ProjectRevision, store: StoreDep, request: Request
+) -> PackagesBody:
+    """Build the package of a project the board keeps, as the caller saw it, and store it
+    as any package given to the board: checked against this board and kept to be
+    activated, which is another request. Nothing that runs changes."""
+    deployment: Deployment = request.app.state.deployment
+    deployment.takes_packages()
+    await deployment.store(await store.build(project_id, body.revision), body.revision)
+    return PackagesBody.of(deployment)

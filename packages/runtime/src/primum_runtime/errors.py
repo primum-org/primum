@@ -64,6 +64,7 @@ class ErrorCode(StrEnum):
     PROJECT_ARCHIVE_REFUSED = "project.archive_refused"
     PROJECT_OPERATION_REFUSED = "project.operation_refused"
     PROJECT_PREVIEW_REFUSED = "project.preview_refused"
+    PROJECT_BUILD_REFUSED = "project.build_refused"
     PROJECT_TOO_LARGE = "project.too_large"
     PROJECT_UNWRITABLE = "project.unwritable"
     PROJECT_UNREADABLE = "project.unreadable"

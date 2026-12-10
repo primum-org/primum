@@ -10,6 +10,7 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from io import BytesIO
 from pathlib import Path, PurePosixPath
+from typing import Any
 from uuid import UUID
 
 import pytest
@@ -34,7 +35,7 @@ from primum_runtime.projects import (
     Refused,
     open_projects,
 )
-from show_service import make_file, make_id, make_sequence
+from show_service import compiled, make_file, make_id, make_sequence
 
 SHOP, VISITS = UUID(make_id(1)), make_id(61)
 
@@ -991,3 +992,116 @@ def test_what_is_no_sequence_of_the_project_has_no_preview(tmp_path: Path) -> No
     assert [issue["code"] for issue in no_sequence.json()["issues"]] == ["preview.unknown_sequence"]
     assert (no_project.status_code, no_project.json()["code"]) == (404, "project.unknown")
     assert no_id.status_code == 422
+
+
+# --- the package of a project ----------------------------------------------------------------
+
+
+def _build(client: TestClient, revision: str) -> dict[str, Any]:
+    built = client.post(f"/api/projects/{SHOP}/package", json={"revision": revision})
+    assert built.status_code == 200, built.text
+    packages: dict[str, Any] = built.json()
+    return packages
+
+
+def test_the_package_of_a_project_is_built_and_stored_and_nothing_runs(tmp_path: Path) -> None:
+    with _service(tmp_path) as client:
+        revision = client.put("/api/projects", content=_primum(_files())).json()["revision"]
+        packages = _build(client, revision)
+        state = client.get("/api/status").json()
+
+    staged = packages["staged"]
+    assert (staged["project"], staged["projectId"], staged["revision"]) == (
+        "Shop",
+        str(SHOP),
+        revision,
+    )
+    assert (packages["active"], packages["running"]) == (None, None)
+    assert (state["package"], state["outputs"]) == (None, [])
+
+
+def test_the_package_built_is_the_one_primum_build_writes_and_runs_when_activated(
+    tmp_path: Path,
+) -> None:
+    with _service(tmp_path) as client:
+        revision = client.put("/api/projects", content=_primum(_files())).json()["revision"]
+        staged = _build(client, revision)["staged"]
+        activated = client.post("/api/package/activate", json={"hash": staged["hash"]})
+        client.post(f"/api/sequences/{make_id(30)}/start")
+        outputs = client.get("/api/status").json()["outputs"]
+
+    assert staged["hash"] == compiled(_files())["hash"]
+    running = activated.json()["running"]
+    assert (running["projectId"], running["revision"]) == (str(SHOP), revision)
+    assert [(output["name"], output["on"]) for output in outputs] == [("LED", True)]
+
+
+def test_a_project_with_errors_is_not_built_and_says_which(tmp_path: Path) -> None:
+    with _service(tmp_path) as client:
+        stored = client.put("/api/projects", content=_primum(_with_a_problem())).json()
+        refused = client.post(
+            f"/api/projects/{SHOP}/package", json={"revision": stored["revision"]}
+        )
+        packages = client.get("/api/package").json()
+
+    assert (refused.status_code, refused.json()["code"]) == (422, "project.build_refused")
+    assert [(issue["code"], issue["severity"]) for issue in refused.json()["issues"]] == [
+        ("ref.unknown", "error")
+    ]
+    assert packages["staged"] is None
+
+
+def test_a_project_with_no_board_is_not_built(tmp_path: Path) -> None:
+    files = {p: content for p, content in _files().items() if p not in ("hardware.hw", "on.sec")}
+    with _service(tmp_path) as client:
+        stored = client.put("/api/projects", content=_primum(files)).json()
+        refused = client.post(
+            f"/api/projects/{SHOP}/package", json={"revision": stored["revision"]}
+        )
+
+    assert (refused.status_code, refused.json()["code"]) == (422, "project.build_refused")
+    assert "package.no_board" in [issue["code"] for issue in refused.json()["issues"]]
+
+
+def test_a_package_is_not_built_of_a_project_that_changed_since_it_was_seen(
+    tmp_path: Path,
+) -> None:
+    with _service(tmp_path) as client:
+        seen = client.put("/api/projects", content=_primum(_files())).json()["revision"]
+        operation = {"revision": seen, "operation": _rename("Shop window")}
+        now = client.post(f"/api/projects/{SHOP}/operations", json=operation).json()["revision"]
+        stale = client.post(f"/api/projects/{SHOP}/package", json={"revision": seen})
+        unknown = client.post(f"/api/projects/{make_id(9)}/package", json={"revision": seen})
+        packages = client.get("/api/package").json()
+
+    assert (stale.status_code, stale.json()["code"]) == (409, "project.revision_stale")
+    assert stale.json()["params"] == {"revision": now}
+    assert (unknown.status_code, unknown.json()["code"]) == (404, "project.unknown")
+    assert packages["staged"] is None
+
+
+def test_built_again_after_a_change_that_leaves_the_package_as_it_was_it_says_the_new_revision(
+    tmp_path: Path,
+) -> None:
+    move = {"op": "move_file", "file": make_id(30), "path": "scenes/on.sec"}
+    with _service(tmp_path) as client:
+        first = client.put("/api/projects", content=_primum(_files())).json()["revision"]
+        built = _build(client, first)["staged"]
+        client.post("/api/package/activate", json={"hash": built["hash"]})
+        moved = client.post(
+            f"/api/projects/{SHOP}/operations", json={"revision": first, "operation": move}
+        ).json()["revision"]
+        before = client.get("/api/package").json()["running"]
+        after = _build(client, moved)["running"]
+
+    assert moved != first
+    assert (before["hash"], before["revision"]) == (built["hash"], first)
+    assert (after["hash"], after["revision"]) == (built["hash"], moved)
+
+
+def test_a_service_told_what_to_drive_builds_no_package(tmp_path: Path) -> None:
+    with _service(tmp_path, "--pin", "17") as client:
+        revision = client.put("/api/projects", content=_primum(_files())).json()["revision"]
+        refused = client.post(f"/api/projects/{SHOP}/package", json={"revision": revision})
+
+    assert (refused.status_code, refused.json()["code"]) == (409, "package.fixed")

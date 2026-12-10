@@ -453,6 +453,28 @@
             ],
             "title": "Project"
           },
+          "projectId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Projectid"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
           "storedAt": {
             "anyOf": [
               {
@@ -468,7 +490,9 @@
         "required": [
           "hash",
           "project",
-          "storedAt"
+          "storedAt",
+          "projectId",
+          "revision"
         ],
         "title": "PackageBody",
         "type": "object"
@@ -911,6 +935,21 @@
           "operation"
         ],
         "title": "ProjectOperation",
+        "type": "object"
+      },
+      "ProjectRevision": {
+        "additionalProperties": false,
+        "description": "The project a package is asked of, as the caller saw it:\n``{\"revision\": \"sha256:…\"}``.",
+        "properties": {
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision"
+        ],
+        "title": "ProjectRevision",
         "type": "object"
       },
       "ProjectsBody": {
@@ -2118,6 +2157,67 @@
           }
         },
         "summary": "Apply Operation"
+      }
+    },
+    "/api/projects/{project_id}/package": {
+      "post": {
+        "description": "Build the package of a project the board keeps, as the caller saw it, and store it\nas any package given to the board: checked against this board and kept to be\nactivated, which is another request. Nothing that runs changes.",
+        "operationId": "build_package_api_projects__project_id__package_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectRevision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackagesBody"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalBody"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Build Package"
       }
     },
     "/api/projects/{project_id}/sequences/{sequence_id}/preview": {

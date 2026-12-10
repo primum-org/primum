@@ -7,9 +7,9 @@ import PackagesPanel from "@/components/PackagesPanel.vue";
 import { mustPair, session } from "@/session";
 import { board, json, output, state } from "@/testing/board";
 
-const SHOP = { hash: "sha256:aaaaaaaaaaaaaaaaaaaa", project: "Shop window", storedAt: null };
-const SHOP2 = { hash: "sha256:bbbbbbbbbbbbbbbbbbbb", project: "Shop window", storedAt: null };
-const LIGHTS = { hash: "sha256:cccccccccccccccccccc", project: "Evening lights", storedAt: null };
+const SHOP = { hash: "sha256:aaaaaaaaaaaaaaaaaaaa", project: "Shop window", storedAt: null, projectId: null, revision: null };
+const SHOP2 = { hash: "sha256:bbbbbbbbbbbbbbbbbbbb", project: "Shop window", storedAt: null, projectId: null, revision: null };
+const LIGHTS = { hash: "sha256:cccccccccccccccccccc", project: "Evening lights", storedAt: null, projectId: null, revision: null };
 const kept = (over: Partial<PackagesBody> = {}): PackagesBody => ({
   running: SHOP,
   active: SHOP,

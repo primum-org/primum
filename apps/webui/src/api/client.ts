@@ -53,6 +53,9 @@ export const COMMAND_TIMEOUT_MS = 5000;
 // about a second for a show of 3000 clips on a laptop, several on a Pi. Waited for longer,
 // so that a slow activation is not said as an order nobody knows the end of.
 export const ACTIVATION_TIMEOUT_MS = 30000;
+// Building the package of a project reads and checks all of it and then the package made:
+// seconds for a large show on a Pi.
+export const BUILD_TIMEOUT_MS = 60000;
 // A project file may be megabytes, sent over the Wi-Fi of a phone and then unpacked and
 // checked by the board.
 export const UPLOAD_TIMEOUT_MS = 60000;
@@ -146,6 +149,10 @@ export const api = {
   /** Change a project with an operation, made on the revision this device saw. */
   operate: (project: string, revision: string, operation: Operation) =>
     request<ProjectBody>("POST", `projects/${id(project)}/operations`, { revision, operation }),
+  /** Build the package of a project as this device saw it, and leave it on the board to
+   * be activated. Nothing that runs changes. */
+  buildPackage: (project: string, revision: string) =>
+    request<PackagesBody>("POST", `projects/${id(project)}/package`, { revision }, BUILD_TIMEOUT_MS),
   /** What a sequence of a project does started on its own, worked out by the board and
    * moving nothing (docs/specs/preview.md). */
   preview: (project: string, sequence: string) =>

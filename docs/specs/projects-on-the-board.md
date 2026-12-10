@@ -81,8 +81,9 @@ when the issue is of what was asked, not of a file).
 | `GET /api/hardware` | `{boards: [board profile], drivers: [driver manifest]}`: what this version knows and checks its projects against, each as its file is (`board-profiles.md`, `drivers.md`), boards by model and drivers by element type. Read when the service starts | |
 | `POST /api/projects/{id}/operations` with `{"revision": "sha256:…", "operation": {…}}` | Applies the operation (`operations.md`) and answers the project after it | `project.revision_stale` (409: `revision`); `project.operation_refused` (422, with `issues`); `project.unknown`; `project.unreadable`; `project.unwritable` |
 | `GET /api/projects/{id}/sequences/{sequence}/preview` | What the sequence does started on its own, worked out and moving nothing (`preview.md`): `{sequence, revision, durationMs, holds, elements, variables}` | `project.preview_refused` (422, with `issues`: the errors of the project, or why the sequence has none); `project.unknown`; `project.unreadable` |
+| `POST /api/projects/{id}/package` with `{"revision": "sha256:…"}` | Builds the package of the project as the caller saw it (`core`'s compiler, the document `primum build` writes) and stores it as `PUT /api/package` would: checked against this board and kept as the staged one, with the revision it was built from. Nothing that runs changes: activating it is `POST /api/package/activate`. Answers as `GET /api/package` (`deployment-package.md`) | `project.revision_stale` (409: `revision`); `project.build_refused` (422, with `issues`: the errors of the project, without its warnings, or why no package is made of it, `package.no_board`, `package.several_boards`); `package.fixed` (409), said before anything is built; what storing a package refuses (`package.board_unsupported` for a project of another board…); `project.unknown`; `project.unreadable` |
 
-Reading, checking and writing a project are off the event loop. Its answer is written on
+Reading, checking and writing a project, and building its package, are off the event loop. Its answer is written on
 the loop, and is bounded by the limits above: for the largest project taken (8 MiB of
 files under 512 KiB), 80 ms and 40 MB on a laptop; not measured on a Pi. An answer never says where the board keeps its files.
 
@@ -106,6 +107,21 @@ the state's `projects` changes. A file of a project the board keeps is sent firs
 revision the board said. A form sends one operation with only what it changes, on the
 revision it saw; on `project.revision_stale` it reads the project again and says the
 change was not made. A file over 8 MiB is not sent.
+
+The project's page says, with what the project says of itself, how it stands **on the
+board** (decision 0053), from `GET /api/package`: the board runs this project as it is
+(the package that runs is of this project and was built from the revision shown), as it
+was before the last changes (another revision, or a package given from outside, which
+says none), another project, or nothing. Two steps put it to work. *Prepare* asks for
+`POST …/package` on the revision shown; it is not offered for a project with errors, nor
+when the board runs the project as it is. Once the staged package is this project at this
+revision, the page says what activating does (everything stops, every output goes to its
+safe state, the project starts from the beginning) beside the button that asks for it,
+`POST /api/package/activate` with the hash of that package. Not in panic, nor out of
+reach. Prepared again with changes that leave the package the same (a file moved), the
+board answers the package that runs with the new revision, and there is nothing to
+activate. On `project.revision_stale` the project is read again. Going back to the
+package before is in Settings, as before.
 
 The project's page lists its files as a tree (decision 0042). Creating, renaming, moving
 and deleting a file is one operation each, the new file's id made by the browser. A whole
