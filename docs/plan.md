@@ -1801,6 +1801,12 @@ control on the API there is · 5.4 the project on the board and the first edit o
     buttons. The board gives with a project the constants and variables each folder
     sees (`seen`), which is where an automation's names come from. Tried by hand on the
     simulated board with a phone-sized browser, in Spanish.
+  - Review of b: a new file was named as the thing, so a name with a bar made a folder
+    (`Lights on/off`) and one with `:` or `?` was refused as a path. The file of
+    something that has a name is named from it now, without what a path does not hold,
+    and the name is kept as written; also in Files. Tests that failed before.
+  - Noted in that review, not done: two things of one name in a folder are still refused
+    as a path taken; a folder typed with what a path does not hold is refused as before.
   - Noted in b, not done: trying an automation from its form (deploying is 5.8); a help
     for the language of conditions; steps dragged; a time shown in the 24 hours of the
     project whatever the phone prefers (the field is the browser's); the explorer still

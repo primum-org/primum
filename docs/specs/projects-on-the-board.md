@@ -224,8 +224,13 @@ shown in its form, and counted in its row.
 - A **new** event or schedule asks for its name and its folder, and is made as the least
   there is (`create_file`: an event of the phone, a schedule with no times). A new
   automation is the whole form plus its folder, and is made by one `create_file` with its
-  `when` and `do`, and `enabled`, `during` and `if` when it says them. The file is named
-  as the thing is, with the extension of its kind.
+  `when` and `do`, and `enabled`, `during` and `if` when it says them.
+- A name is any text. The file of a new sequence, event, schedule or automation is named
+  from it: a space where the name has what no file name holds on some system or a person
+  would not see (`/ \ : * ? " < > |`, controls, other spaces), no dots or spaces first, no
+  name that is a device to Windows, no more than a name holds, and the kind when nothing
+  is left. `name`, in the file, is the text as written, and the file goes in the folder
+  the form says. A file with no name of its own (hardware, variables) is named as typed.
 - What a file names that the project does not have (an element, an event, a schedule, a
   sequence, a variable) is shown as it is and stays unless it is taken away.
 - Deleting one deletes its file (`delete_file`), asked for twice, with the files that

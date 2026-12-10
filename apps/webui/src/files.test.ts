@@ -10,6 +10,7 @@ import {
   foldersOf,
   moveOperation,
   newId,
+  stemFor,
   treeOf,
   usersOf,
 } from "@/files";
@@ -97,6 +98,25 @@ test("creating a file: its path from the folder and the name, its kind's extensi
   expect(operation).toEqual({ op: "create_file", id: operation.id, path: "scenes/night/Close up.sec", name: "Close up" });
   expect(operation.id).toMatch(UUID_4);
   expect(createOperation("event", "", "open")).toMatchObject({ path: "open.evt", name: "open" });
+});
+
+test("the file of something named with what no file name holds is named without it, and the name is kept", () => {
+  expect(createOperation("event", "", "Lights on/off")).toMatchObject({ path: "Lights on off.evt", name: "Lights on/off" });
+  expect(createOperation("schedule", "night", "Door: open")).toMatchObject({ path: "night/Door open.sched", name: "Door: open" });
+  expect(createOperation("sequence", "", "¿Qué hora es?")).toMatchObject({ path: "¿Qué hora es.sec", name: "¿Qué hora es?" });
+});
+
+test("a file name made from a name is never hidden, a device, empty or longer than a system holds", () => {
+  expect(stemFor("event", " ..hidden")).toBe("hidden");
+  expect(stemFor("event", "CON")).toBe("CON_");
+  expect(stemFor("event", "nul.old")).toBe("nul_.old");
+  expect(stemFor("event", "a\u200b\u00a0\tb\u2800c")).toBe("a b c");
+  expect(stemFor("automation", "???")).toBe("automation");
+  expect(new TextEncoder().encode(stemFor("event", "ñ".repeat(300)) + ".evt").length).toBeLessThanOrEqual(255);
+});
+
+test("a file with no name of its own is named as typed: the board says what it does not take", () => {
+  expect(createOperation("variables", "", "a:b")).toMatchObject({ path: "a:b.vars" });
 });
 
 test("a hardware or a variables file is created with no name: the second has none", () => {

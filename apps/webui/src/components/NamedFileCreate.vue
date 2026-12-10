@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // A new event or schedule, made where they are listed: its name and the folder its file
-// goes in, which is named as it is. It starts as the least there is (an event of the
+// goes in, which is named from that name. It starts as the least there is (an event of the
 // phone, a schedule with no times) and is opened to say the rest.
 import { computed, reactive, ref } from "vue";
 

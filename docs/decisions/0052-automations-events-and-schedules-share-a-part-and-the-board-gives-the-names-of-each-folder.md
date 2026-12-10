@@ -29,7 +29,8 @@ which the board gave only for sequences.
 - **Each is made where it is listed.** An event and a schedule ask for a name and a
   folder and start as the least there is. An automation is its whole form: it is made by
   one `create_file` once something starts it and it has one complete step. The file is
-  named as the thing is. The explorer still makes no automation.
+  named from the name of the thing, without what a path does not hold, and the name is
+  kept as written: a name is free text, and never a folder. The explorer still makes no automation.
 - **The steps of an automation are moved with buttons**, up and down, not dragged: their
   order is the order they are done in, and a button works with one thumb.
 - **The screen judges nothing**, as decision 0050: it does not send what is plainly not

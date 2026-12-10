@@ -220,7 +220,8 @@ All notable changes to this project are documented here. The format follows
 - An *Automations* part in a project's page: its automations, its events and its
   schedules, made, changed and deleted from the phone. An automation says what starts it,
   the schedules that must be open, its condition, written as text with the names it may
-  use offered under it, and what it does, step by step.
+  use offered under it, and what it does, step by step. A name is any text: its file is
+  named from it, without what a file name cannot hold.
 - A project read from the board now says the constants and variables each folder sees
   (`seen`).
 - `GET /api/hardware`: the board profiles and the driver manifests the board has.

@@ -217,7 +217,7 @@ describe("an automation", () => {
     expect(isActionComplete({ ...step, action: "increment_variable", variable: "visits" })).toBe(true);
   });
 
-  it("is made with all its form says, in a file named as it is", () => {
+  it("is made with all its form says, in a file named from its name", () => {
     const draft = { ...emptyAutomation(), name: " Late ", when: [DOOR] };
     draft.actions = [{ ...newAction(), sequence: SHOW }];
 
@@ -236,6 +236,14 @@ describe("an automation", () => {
       during: [HOURS],
       if: "visits < limit",
     });
+  });
+
+  it("is made in its folder whatever its name has, and keeps the name as written", () => {
+    const draft = { ...emptyAutomation(), name: "Lights on/off", when: [DOOR] };
+    draft.actions = [{ ...newAction(), sequence: SHOW }];
+
+    expect(createAutomation("night", draft)).toMatchObject({ path: "night/Lights on off.auto", name: "Lights on/off" });
+    expect(createAutomation("", { ...draft, name: "Door: open?" })).toMatchObject({ path: "Door open.auto", name: "Door: open?" });
   });
 
   it("gives a variable a value of its type, which starts again when the type is another", () => {

@@ -52,7 +52,7 @@ const props = defineProps<{
 
 const starting = () => (props.automation === null ? emptyAutomation() : draftOfAutomation(props.automation));
 const draft = reactive(starting());
-// Where a new one goes: its file is named as it is.
+// Where a new one goes: its file is named from its name.
 const folder = ref("");
 const { working, saved, outcome, save } = useSaving(props.change);
 watch(

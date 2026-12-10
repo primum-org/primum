@@ -5,7 +5,7 @@
 // wrong with it, and gives with the project the names each automation sees.
 
 import type { ProjectBody, TakeableName } from "@/api/types";
-import { newId, pathIn } from "@/files";
+import { newId, pathFor } from "@/files";
 import type { AutomationAction, Operation, ScheduleTime, ScheduleWindow } from "@/generated/formats";
 import { finished, isNumeric, isObject, objectAt, type Clearable, type Draft, type Json, type Value } from "@/project";
 import type { ValueType } from "@/variables";
@@ -399,14 +399,14 @@ export function automationOperation(automation: AutomationRead, draft: Automatio
 }
 
 /** The operation that makes a new automation, its id made here, in `folder` and in a file
- * named as it is: an automation has no empty form, so it is made with all the form says. */
+ * named from its name: an automation has no empty form, so it is made with all the form says. */
 export function createAutomation(folder: string, draft: AutomationDraft): Operation | null {
   const name = draft.name.trim();
   if (name === "" || !isAutomationComplete(draft)) return null;
   const operation: Draft<Operation> = {
     op: "create_file",
     id: newId(),
-    path: pathIn(folder, name, AUTOMATION_SUFFIX),
+    path: pathFor("automation", folder, name),
     name,
     when: [...draft.when],
     do: draft.actions.map(actionOf),
