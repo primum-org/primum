@@ -31,10 +31,13 @@ a problem "of its own" is for each.
   right by another part of the project. That what they name is there and seen, that the
   names of an `if` are known and its types go together, that the project has a time zone,
   are the project's: the operation is applied and `load_workspace` lists them.
-- **What is given whole is judged as new.** The problems of the list it replaces are not
-  taken off those of the one given, as they are for the rest of the file: nothing of the
-  old list is left to excuse them. It holds for every list or object an operation gives
-  whole (`arguments` of a clip and `config` of an element too).
+- **A field given another value is judged as new.** The problems of the value it replaces
+  are not taken off those of the one given, as they are for the rest of the file:
+  nothing of the old value is left to excuse them. It holds for every field any operation
+  changes, a list, an object, a text or a number (`arguments` of a clip, `config` of an
+  element, the `if` of an automation, the `initial` of a variable). A file with a problem
+  is still fixed field by field; what it no longer takes is one bad value for another in
+  the same field.
 - **A list given empty is the list taken away**, where it may be: the file has one way to
   say it.
 - **The ids given are written in small letters**, as the element of a new track is

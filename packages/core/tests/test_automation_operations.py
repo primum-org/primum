@@ -420,3 +420,13 @@ def test_create_file_takes_a_list_it_may_be_without_given_empty_as_not_given() -
     assert nothing_starts_it == [
         (CoreErrorCode.SCHEMA_TOO_FEW_ITEMS, {"field": "when", "min": 1}, None)
     ]
+
+
+def test_a_condition_given_is_judged_as_new_whatever_the_one_before_had() -> None:
+    files = _project(**{"if": "visits <"})
+
+    issues = _refused({"op": "set_automation", "automation": GREET_ID, "if": "closed <"}, files)
+
+    assert [(code, place) for code, _, place in issues] == [
+        (CoreErrorCode.EXPRESSION_SYNTAX, "/if")
+    ]

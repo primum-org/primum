@@ -689,33 +689,45 @@ def _number(value: object) -> float | None:
     return value if isinstance(value, int | float) and not isinstance(value, bool) else None
 
 
-def _flat_problems(variable: dict[str, object]) -> set[str]:
+def _flat_problems(variable: dict[str, object]) -> dict[str, str | None]:
     """The problems among a variable's values, each looked for on its own and in the plainest
     way: what must be found whatever else is wrong with the variable. Only a type that is
-    none leaves nothing to look for; the range needs limits the right way round."""
+    none leaves nothing to look for; the range needs limits the right way round. Each with
+    the field it is the fault of, when it is of one alone."""
     value_type = variable.get("type")
     if value_type not in ("integer", "text"):
-        return set()
+        return {}
     low, high, step = (_number(variable.get(name)) for name in ("min", "max", "step"))
-    found: set[str] = set()
+    found: dict[str, str | None] = {}
     if value_type == "text":
         given = {"min": low, "max": high, "step": step}
-        found |= {f"{name} on a text" for name, value in given.items() if value is not None}
+        found |= {f"{name} on a text": name for name, value in given.items() if value is not None}
     elif step is not None and step <= 0:
-        found.add("step")
+        found["step"] = "step"
     turned_round = low is not None and high is not None and low > high
     if turned_round:
-        found.add(f"limits {low} {high}")
+        found[f"limits {low} {high}"] = None
     initial = variable.get("initial")
     is_text = isinstance(initial, str)
     outside = isinstance(initial, int) and (
         (low is not None and initial < low) or (high is not None and initial > high)
     )
     if isinstance(initial, str | int) and is_text != (value_type == "text"):
-        found.add("initial of another type")
+        found["initial of another type"] = "initial"
     elif outside and not turned_round:
-        found.add(f"initial {initial} out of range")
+        found[f"initial {initial} out of range"] = None
     return found
+
+
+def _brought(variable: dict[str, object], after: dict[str, object]) -> set[str]:
+    """The problems a change brings: the ones that were not there, and the ones of a field
+    it gives another value, which is judged as new."""
+    had = _flat_problems(variable)
+    return {
+        problem
+        for problem, field in _flat_problems(after).items()
+        if problem not in had or (field is not None and variable.get(field) != after.get(field))
+    }
 
 
 def _changed(variable: dict[str, object], change: dict[str, object]) -> dict[str, object]:
@@ -726,7 +738,8 @@ def _changed(variable: dict[str, object], change: dict[str, object]) -> dict[str
 
 def test_no_state_of_a_variable_hides_a_problem_a_change_brings() -> None:
     """Every state of a variable, sound or not, against every change: the change is refused
-    when, and only when, it brings a problem that was not there. Three reviews found a state
+    when, and only when, it brings a problem that was not there, or leaves a field it gives
+    another value with the problem it had. Three reviews found a state
     that hid one (a field the schema does not know, an early return, a required field
     missing); this walks all of them."""
     wrong: list[tuple[dict[str, object], dict[str, object], bool]] = []
@@ -737,7 +750,7 @@ def test_no_state_of_a_variable_hides_a_problem_a_change_brings() -> None:
         variable = {name: value for name, value in variable.items() if value is not ABSENT}
         files = {VARS: _file("variables", VARS_ID, constants=[], variables=[variable])}
         for change in CHANGES:
-            brings = _flat_problems(_changed(variable, change)) - _flat_problems(variable)
+            brings = _brought(variable, _changed(variable, change))
             operation = {"op": "set_variable", "variable": VISITS, **change}
             refused = apply_operation(files, operation).value is None
             if refused != bool(brings):

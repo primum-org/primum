@@ -191,7 +191,7 @@ def apply_operation(files: Files, operation: object) -> Parsed[Files]:
         return Parsed(None, _unwritable(target, after))
     if _holds_only_json(before) and _dumped(before) == _dumped(after):
         return Parsed(files)
-    had = _kept(target.issues_of(before), target.steps, kind, document)
+    had = _kept(target.issues_of(before), target.steps, before, after)
     added = _added(had, target.issues_of(after), NAME_FIELD in document)
     if added:
         return Parsed(None, tuple(sorted(added, key=_by_place)))
@@ -226,16 +226,16 @@ def _added(before: frozenset[Issue], after: frozenset[Issue], renamed: bool) -> 
 
 
 def _kept(
-    before: frozenset[Issue], steps: tuple[Step, ...], kind: _Kind, operation: JsonObject
+    before: frozenset[Issue], steps: tuple[Step, ...], was: object, now: object
 ) -> frozenset[Issue]:
-    """The problems the object had in what the operation does not give whole. A list or an
-    object given replaces the one there was: nothing of the old one is left, so what is
-    wrong in the new one is new, even where the old one had the same fault at the same
-    place."""
+    """The problems the object had in what the operation leaves as it was. A field given
+    another value is replaced: nothing of the old value is left, so what is wrong in the
+    new one is new, even where the old one had the same fault at the same place (a
+    condition that could not be read, given again unreadable; a list with a bad first
+    item, given whole with another bad first item)."""
+    old, new = as_object(at(was, steps)), as_object(at(now, steps))
     replaced = tuple(
-        pointer((*steps, name))
-        for name, value in operation.items()
-        if name in kind.settable and (is_array(value) or is_object(value))
+        pointer((*steps, name)) for name, value in new.items() if name in old and old[name] != value
     )
     return frozenset(issue for issue in before if not _is_under(issue, replaced))
 

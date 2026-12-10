@@ -143,11 +143,14 @@ sequence: named by the id of the file, only what is given changes (decision 0051
   so does giving one of them empty (`"times": []`): the file says it in one way, without
   the field. An automation always has a `when` and a `do`, so neither is cleared, and
   neither is given empty.
-- **What is given whole is judged as new.** An operation is refused only for the problems
-  it adds, but nothing is left of a list or an object it replaces, so the problems the
-  old one had do not excuse the new one: a `do` whose first action lacked its `sequence`
-  is not replaced by another whose first action lacks it. The same holds for the
-  `arguments` of a clip and the `config` of an element.
+- **A field given another value is judged as new.** An operation is refused only for the
+  problems it adds, but nothing is left of a value it replaces, so the problems the old
+  one had do not excuse the new one: a `do` whose first action lacked its `sequence` is
+  not replaced by another whose first action lacks it, nor an `if` that could not be
+  read by another that cannot. It holds for every operation that changes a field, a
+  text or a number as much as a list: the `arguments` of a clip, the `config` of an
+  element, the `initial` of a variable. A field given the value it had is not changed,
+  and keeps what it had.
 - **The ids named are written in small letters**, as an id is written: the `element` of an
   event, the `when` and `during` of an automation and the `sequence` of its actions.
 - **An operation judges the shape, not what is named.** What refuses one is what the
@@ -271,6 +274,9 @@ What cannot be done with them yet:
    name too long, a minimum above the maximum, an initial value outside the limits, a step of
    0. The issues are the ones `primum validate` gives about that object, with their place in
    the file: for `set_project` the manifest, for `set_variable` the variable alone.
+
+   A problem of a field the operation gives another value is new, whatever the old value
+   had: a text variable with an `initial` that is a number is refused another number.
 
    A problem it had under another name is not a new one: an issue says whose it is by
    name, so an operation that gives a `name` compares the problems without it. A variable
