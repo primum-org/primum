@@ -234,6 +234,22 @@ def check_element_case(
     return tuple(_check(ELEMENT_CASES[element_type], present, steps, location))
 
 
+def check_event_case(
+    source: str, present: Mapping[str, bool], location: Location
+) -> tuple[Issue, ...]:
+    """What an event lacks or has too much of for its source, given which of ``element`` and
+    ``trigger`` it has: for whoever judges one that is not read yet."""
+    return tuple(_check(EVENT_CASES[source], present, (), location))
+
+
+def check_action_case(
+    action: str, present: Mapping[str, bool], steps: tuple[Step, ...], location: Location
+) -> tuple[Issue, ...]:
+    """What an action of an automation at ``steps`` lacks or has too much of, given which of
+    ``sequence``, ``variable`` and ``value`` it has: for whoever judges one not read yet."""
+    return tuple(_check(ACTION_CASES[action], present, steps, location))
+
+
 def _event_fields(event: Event) -> Mapping[str, bool]:
     return {"element": event.element is not None, "trigger": event.trigger is not None}
 

@@ -48,11 +48,14 @@ from primum_core.generated.schemas import SCHEMAS
 from primum_core.json_values import JsonObject, as_list, as_object, is_array, is_object
 from primum_core.own_problems import (
     IssuesOf,
+    automation_issues,
     board_issues,
     clip_issues,
     constant_issues,
     element_issues,
+    event_issues,
     manifest_issues,
+    schedule_issues,
     sequence_issues,
     variable_issues,
 )
@@ -640,6 +643,9 @@ CLIPS = _Listed(
     clip_issues,
     _Grouped(by="element", items="clips"),
 )
+EVENTS = _Whole(".evt", "event.schema.json", event_issues)
+SCHEDULES = _Whole(".sched", "schedule.schema.json", schedule_issues)
+AUTOMATIONS = _Whole(".auto", "automation.schema.json", automation_issues)
 SEQUENCE_FIELDS = "name description priority exclusiveGroup whenDone whenStartedAgain"
 CLIP_FIELDS = "atMs durationMs action arguments"
 BOARD_FIELDS = "name model"
@@ -697,7 +703,12 @@ KINDS: Mapping[str, _Kind] = {
     ),
     "set_clip": _kind("clip", CLIP_FIELDS, "arguments", listed=CLIPS),
     "delete_clip": _kind("clip", "", listed=CLIPS, verb=DELETE),
-    "create_file": _kind(None, "id path name", required="id path"),
+    "set_event": _kind("event", "name source element trigger", "element trigger", whole=EVENTS),
+    "set_schedule": _kind("schedule", "name times windows", "times windows", whole=SCHEDULES),
+    "set_automation": _kind(
+        "automation", "name enabled when during if do", "enabled during if", whole=AUTOMATIONS
+    ),
+    "create_file": _kind(None, "id path name when do", required="id path"),
     "move_file": _kind(FILE_FIELD, "path", required="path"),
     "delete_file": _kind(FILE_FIELD, ""),
 }

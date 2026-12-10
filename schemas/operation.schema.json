@@ -8,7 +8,7 @@
   "required": ["op"],
   "properties": {
     "op": {
-      "description": "set_project changes the manifest; create_variable and create_constant add one to a .vars file, named by its id; set_variable, set_constant, delete_variable and delete_constant change one or take it away, named by its id; create_board and create_element add one to a .hw file, and set_board, set_element, delete_board and delete_element change one or take it away, the same way; set_sequence changes what a .sec file says of its sequence, named by its id; create_clip adds a clip to a .sec file, on the track of the element it names, and set_clip and delete_clip change one or take it away, named by its id; create_file adds a file to the project, move_file gives one another path and delete_file takes one away, each named by its id.",
+      "description": "set_project changes the manifest; create_variable and create_constant add one to a .vars file, named by its id; set_variable, set_constant, delete_variable and delete_constant change one or take it away, named by its id; create_board and create_element add one to a .hw file, and set_board, set_element, delete_board and delete_element change one or take it away, the same way; set_sequence changes what a .sec file says of its sequence, named by its id; create_clip adds a clip to a .sec file, on the track of the element it names, and set_clip and delete_clip change one or take it away, named by its id; set_event, set_schedule and set_automation change what an .evt, a .sched or an .auto file says, named by its id; create_file adds a file to the project, move_file gives one another path and delete_file takes one away, each named by its id.",
       "enum": [
         "set_project",
         "create_variable",
@@ -27,6 +27,9 @@
         "create_clip",
         "set_clip",
         "delete_clip",
+        "set_event",
+        "set_schedule",
+        "set_automation",
         "create_file",
         "move_file",
         "delete_file"
@@ -44,6 +47,9 @@
     },
     "sequence": { "$ref": "common.schema.json#/$defs/reference" },
     "clip": { "$ref": "common.schema.json#/$defs/reference" },
+    "event": { "$ref": "common.schema.json#/$defs/reference" },
+    "schedule": { "$ref": "common.schema.json#/$defs/reference" },
+    "automation": { "$ref": "common.schema.json#/$defs/reference" },
     "file": { "$ref": "common.schema.json#/$defs/reference" },
     "id": {
       "description": "The id of what the operation creates: whoever asks makes it, core makes none.",
@@ -88,6 +94,44 @@
     "atMs": { "type": "integer" },
     "durationMs": { "type": "integer" },
     "action": { "type": "string" },
+    "source": {
+      "description": "Where an event comes from: an input element, a button of the phone UI, or a request to the local API.",
+      "enum": ["element", "ui", "api"]
+    },
+    "trigger": {
+      "description": "For an event of an element: when it turns on or off.",
+      "enum": ["on", "off"]
+    },
+    "times": {
+      "description": "The times a schedule happens at: given whole, it replaces the ones it had.",
+      "type": "array",
+      "items": { "$ref": "schedule.schema.json#/$defs/scheduleTime" }
+    },
+    "windows": {
+      "description": "The windows a schedule is open in: given whole, it replaces the ones it had.",
+      "type": "array",
+      "items": { "$ref": "schedule.schema.json#/$defs/scheduleWindow" }
+    },
+    "enabled": { "type": "boolean" },
+    "when": {
+      "description": "The events and schedules that start an automation: given whole. A new .auto file is created with it.",
+      "type": "array",
+      "items": { "$ref": "common.schema.json#/$defs/reference" }
+    },
+    "during": {
+      "description": "The schedules whose windows must be open for an automation to act: given whole.",
+      "type": "array",
+      "items": { "$ref": "common.schema.json#/$defs/reference" }
+    },
+    "if": {
+      "description": "The condition of an automation, in the expression language.",
+      "type": "string"
+    },
+    "do": {
+      "description": "What an automation does, in order: given whole, it replaces what it did. A new .auto file is created with it.",
+      "type": "array",
+      "items": { "$ref": "automation.schema.json#/$defs/automationAction" }
+    },
     "arguments": {
       "description": "The values of the parameters of a clip's action, by name: given whole, it replaces the ones the clip had.",
       "type": "array",
@@ -125,7 +169,14 @@
         "exclusiveGroup",
         "whenDone",
         "whenStartedAgain",
-        "arguments"
+        "arguments",
+        "element",
+        "trigger",
+        "times",
+        "windows",
+        "enabled",
+        "during",
+        "if"
       ]
     }
   }

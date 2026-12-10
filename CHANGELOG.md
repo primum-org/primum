@@ -214,6 +214,9 @@ All notable changes to this project are documented here. The format follows
   variable, a constant or a parameter the sequence sees.
 - A project read from the board now says, for each sequence, the names its clips may take
   values from (`names`).
+- Operations that change an event, a schedule and an automation (`set_event`,
+  `set_schedule`, `set_automation`), and `create_file` makes an automation when given what
+  starts it and what it does. No screen uses them yet.
 - `GET /api/hardware`: the board profiles and the driver manifests the board has.
 - A *Projects* tab in the web interface: the projects the board keeps, a `.primum` file
   given to the board or downloaded from it, and a project opened to see its problems and

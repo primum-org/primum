@@ -20,9 +20,11 @@ _DRIVER_PARAMETER_TYPE: Final[tuple[Literal["number", "integer", "boolean", "tex
 _EVENT_SOURCE: Final[tuple[Literal["element", "ui", "api"], ...]] = ("element", "ui", "api")
 _EVENT_TRIGGER: Final[tuple[Literal["on", "off"], ...]] = ("on", "off")
 _ELEMENT_TYPE: Final[tuple[Literal["digital_output", "digital_input", "pwm_output", "i2c_device"], ...]] = ("digital_output", "digital_input", "pwm_output", "i2c_device")
-_OPERATION_OP: Final[tuple[Literal["set_project", "create_variable", "set_variable", "delete_variable", "create_constant", "set_constant", "delete_constant", "create_board", "set_board", "delete_board", "create_element", "set_element", "delete_element", "set_sequence", "create_clip", "set_clip", "delete_clip", "create_file", "move_file", "delete_file"], ...]] = ("set_project", "create_variable", "set_variable", "delete_variable", "create_constant", "set_constant", "delete_constant", "create_board", "set_board", "delete_board", "create_element", "set_element", "delete_element", "set_sequence", "create_clip", "set_clip", "delete_clip", "create_file", "move_file", "delete_file")
+_OPERATION_OP: Final[tuple[Literal["set_project", "create_variable", "set_variable", "delete_variable", "create_constant", "set_constant", "delete_constant", "create_board", "set_board", "delete_board", "create_element", "set_element", "delete_element", "set_sequence", "create_clip", "set_clip", "delete_clip", "set_event", "set_schedule", "set_automation", "create_file", "move_file", "delete_file"], ...]] = ("set_project", "create_variable", "set_variable", "delete_variable", "create_constant", "set_constant", "delete_constant", "create_board", "set_board", "delete_board", "create_element", "set_element", "delete_element", "set_sequence", "create_clip", "set_clip", "delete_clip", "set_event", "set_schedule", "set_automation", "create_file", "move_file", "delete_file")
 _OPERATION_TYPE: Final[tuple[Literal["number", "integer", "boolean", "text", "digital_output", "digital_input", "pwm_output", "i2c_device"], ...]] = ("number", "integer", "boolean", "text", "digital_output", "digital_input", "pwm_output", "i2c_device")
-_OPERATION_CLEAR: Final[tuple[Literal["description", "timeZone", "label", "min", "max", "step", "pin", "activeLow", "bus", "address", "config", "priority", "exclusiveGroup", "whenDone", "whenStartedAgain", "arguments"], ...]] = ("description", "timeZone", "label", "min", "max", "step", "pin", "activeLow", "bus", "address", "config", "priority", "exclusiveGroup", "whenDone", "whenStartedAgain", "arguments")
+_OPERATION_SOURCE: Final[tuple[Literal["element", "ui", "api"], ...]] = ("element", "ui", "api")
+_OPERATION_TRIGGER: Final[tuple[Literal["on", "off"], ...]] = ("on", "off")
+_OPERATION_CLEAR: Final[tuple[Literal["description", "timeZone", "label", "min", "max", "step", "pin", "activeLow", "bus", "address", "config", "priority", "exclusiveGroup", "whenDone", "whenStartedAgain", "arguments", "element", "trigger", "times", "windows", "enabled", "during", "if"], ...]] = ("description", "timeZone", "label", "min", "max", "step", "pin", "activeLow", "bus", "address", "config", "priority", "exclusiveGroup", "whenDone", "whenStartedAgain", "arguments", "element", "trigger", "times", "windows", "enabled", "during", "if")
 _PACKAGE_VARIABLE_TYPE: Final[tuple[Literal["number", "integer", "boolean", "text"], ...]] = ("number", "integer", "boolean", "text")
 _PACKAGE_SEQUENCE_WHEN_DONE: Final[tuple[Literal["end", "hold"], ...]] = ("end", "hold")
 _PACKAGE_SEQUENCE_WHEN_STARTED_AGAIN: Final[tuple[Literal["restart", "ignore"], ...]] = ("restart", "ignore")
@@ -246,13 +248,16 @@ class Element:
 class Operation:
     """One edit of a project (docs/specs/operations.md). Not a file: the web UI, the MCP server and Primum Studio send it, and core applies it. Which fields go with each op is checked by core."""
 
-    op: Literal["set_project", "create_variable", "set_variable", "delete_variable", "create_constant", "set_constant", "delete_constant", "create_board", "set_board", "delete_board", "create_element", "set_element", "delete_element", "set_sequence", "create_clip", "set_clip", "delete_clip", "create_file", "move_file", "delete_file"]
+    op: Literal["set_project", "create_variable", "set_variable", "delete_variable", "create_constant", "set_constant", "delete_constant", "create_board", "set_board", "delete_board", "create_element", "set_element", "delete_element", "set_sequence", "create_clip", "set_clip", "delete_clip", "set_event", "set_schedule", "set_automation", "create_file", "move_file", "delete_file"]
     variable: UUID | None = None
     constant: UUID | None = None
     board: UUID | None = None
     element: UUID | None = None
     sequence: UUID | None = None
     clip: UUID | None = None
+    event: UUID | None = None
+    schedule: UUID | None = None
+    automation: UUID | None = None
     file: UUID | None = None
     id: UUID | None = None
     path: str | None = None
@@ -274,6 +279,15 @@ class Operation:
     at_ms: int | None = None
     duration_ms: int | None = None
     action: str | None = None
+    source: Literal["element", "ui", "api"] | None = None
+    trigger: Literal["on", "off"] | None = None
+    times: tuple[ScheduleTime, ...] = ()
+    windows: tuple[ScheduleWindow, ...] = ()
+    enabled: bool | None = None
+    when: tuple[UUID, ...] = ()
+    during: tuple[UUID, ...] = ()
+    if_: str | None = None
+    do: tuple[AutomationAction, ...] = ()
     arguments: tuple[ClipArgument, ...] = ()
     value: float | bool | str | None = None
     initial: float | bool | str | None = None
@@ -282,7 +296,7 @@ class Operation:
     step: float | None = None
     persistent: bool | None = None
     setting: bool | None = None
-    clear: tuple[Literal["description", "timeZone", "label", "min", "max", "step", "pin", "activeLow", "bus", "address", "config", "priority", "exclusiveGroup", "whenDone", "whenStartedAgain", "arguments"], ...] = ()
+    clear: tuple[Literal["description", "timeZone", "label", "min", "max", "step", "pin", "activeLow", "bus", "address", "config", "priority", "exclusiveGroup", "whenDone", "whenStartedAgain", "arguments", "element", "trigger", "times", "windows", "enabled", "during", "if"], ...] = ()
 
 
 @dataclass(frozen=True, kw_only=True, slots=True)
@@ -828,6 +842,9 @@ def parse_operation(data: JsonObject) -> Operation:
         element=as_uuid(data["element"]) if "element" in data else None,
         sequence=as_uuid(data["sequence"]) if "sequence" in data else None,
         clip=as_uuid(data["clip"]) if "clip" in data else None,
+        event=as_uuid(data["event"]) if "event" in data else None,
+        schedule=as_uuid(data["schedule"]) if "schedule" in data else None,
+        automation=as_uuid(data["automation"]) if "automation" in data else None,
         file=as_uuid(data["file"]) if "file" in data else None,
         id=as_uuid(data["id"]) if "id" in data else None,
         path=as_str(data["path"]) if "path" in data else None,
@@ -849,6 +866,15 @@ def parse_operation(data: JsonObject) -> Operation:
         at_ms=as_int(data["atMs"]) if "atMs" in data else None,
         duration_ms=as_int(data["durationMs"]) if "durationMs" in data else None,
         action=as_str(data["action"]) if "action" in data else None,
+        source=as_choice(data["source"], _OPERATION_SOURCE) if "source" in data else None,
+        trigger=as_choice(data["trigger"], _OPERATION_TRIGGER) if "trigger" in data else None,
+        times=tuple(parse_schedule_time(as_object(item)) for item in as_list(data["times"])) if "times" in data else (),
+        windows=tuple(parse_schedule_window(as_object(item)) for item in as_list(data["windows"])) if "windows" in data else (),
+        enabled=as_bool(data["enabled"]) if "enabled" in data else None,
+        when=tuple(as_uuid(item) for item in as_list(data["when"])) if "when" in data else (),
+        during=tuple(as_uuid(item) for item in as_list(data["during"])) if "during" in data else (),
+        if_=as_str(data["if"]) if "if" in data else None,
+        do=tuple(parse_automation_action(as_object(item)) for item in as_list(data["do"])) if "do" in data else (),
         arguments=tuple(parse_clip_argument(as_object(item)) for item in as_list(data["arguments"])) if "arguments" in data else (),
         value=as_scalar(data["value"]) if "value" in data else None,
         initial=as_scalar(data["initial"]) if "initial" in data else None,

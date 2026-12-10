@@ -58,6 +58,7 @@ A decision is never edited to say something else: write a new one that supersede
 | [0048](0048-a-sequence-is-edited-clip-by-clip-and-its-tracks-follow.md) | Four operations edit a sequence: `set_sequence` and create, set and delete of clips; tracks are implicit, born with the first clip of an element and gone with the last; a clip is judged by its shape, not by what its element can do | Accepted |
 | [0049](0049-a-preview-is-worked-out-by-core-in-segments-and-given-by-the-board.md) | `core` works out what a sequence does alone as segments of level per element; only a project with no errors has a preview; variables at their initial value; the board gives it by sequence id; a test holds it to the engine | Accepted |
 | [0050](0050-a-sequence-has-a-page-and-the-board-gives-the-names-it-may-take.md) | A sequence has a page with its own address in a fifth part, *Sequences*; times are written in seconds; an argument is a value written or a name, and the board gives with the project the names each sequence may take; the screen judges nothing | Accepted |
+| [0051](0051-events-schedules-and-automations-are-changed-whole-file-with-their-lists-given-whole.md) | `set_event`, `set_schedule` and `set_automation` change a file named by its id; times, windows, events and actions, which have no id, are given whole; an automation is created by `create_file` with its `when` and `do`; an operation judges their shape, the project what they name | Accepted |
 
 ## Template
 

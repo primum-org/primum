@@ -31,7 +31,10 @@ the operation changed.
 | `create_clip` | the clips of a `.sec` file: a new one, last on the track of its element | `file`, the id of the `.sec` file | `id`, `element`, `atMs`, `durationMs`, `action` (all needed), `arguments` | |
 | `set_clip` | one clip of a `.sec` file | `clip`, its id | `atMs`, `durationMs`, `action`, `arguments` | `arguments` |
 | `delete_clip` | the clips of a `.sec` file: one fewer | `clip`, its id | | |
-| `create_file` | which files there are: a new one | nothing: it gives the new file its `id` | `id`, `path` (both needed), `name` | |
+| `set_event` | what a `.evt` file says of its event | `event`, the id of the `.evt` file | `name`, `source`, `element`, `trigger` | `element`, `trigger` |
+| `set_schedule` | what a `.sched` file says of its schedule | `schedule`, the id of the `.sched` file | `name`, `times`, `windows` | `times`, `windows` |
+| `set_automation` | what a `.auto` file says of its automation | `automation`, the id of the `.auto` file | `name`, `enabled`, `when`, `during`, `if`, `do` | `enabled`, `during`, `if` |
+| `create_file` | which files there are: a new one | nothing: it gives the new file its `id` | `id`, `path` (both needed), `name`, and for an automation `when` and `do` (both needed) | |
 | `move_file` | where a file is | `file`, its id | `path` (needed) | |
 | `delete_file` | which files there are: one fewer | `file`, its id | | |
 
@@ -122,6 +125,38 @@ Sequences and their clips follow the same rules (decision 0048), with these of t
   since each says its time.
 - No operation changes the parameters or the blocks of a sequence yet.
 
+Events, schedules and automations are each one file, changed as `set_sequence` changes a
+sequence: named by the id of the file, only what is given changes (decision 0051).
+
+```json
+{ "op": "set_event", "event": "9c1d…", "source": "element", "element": "f346…", "trigger": "on" }
+{ "op": "set_schedule", "schedule": "5e0a…",
+  "times": [{ "days": ["sat", "sun"], "at": "09:00" }], "clear": ["windows"] }
+{ "op": "set_automation", "automation": "77b2…", "if": "visitors > 0",
+  "do": [{ "action": "start_sequence", "sequence": "f12a…" }] }
+```
+
+- **What has no id is given whole.** The `times` and `windows` of a schedule, and the
+  `when`, `during` and `do` of an automation, are lists of things with no id of their
+  own: the list given replaces the one the file had, as `arguments` in a clip. Whoever
+  adds one time sends them all. `clear` takes away the ones a file may be without; an
+  automation always has a `when` and a `do`, so neither is cleared, and neither is given
+  empty.
+- **An operation judges the shape, not what is named.** What refuses one is what the
+  schema says of the file and what no other part of the project could make right: an
+  event whose fields do not go with its source (an `element` on an event of the phone, an
+  event of an element with no `trigger`), an action with the fields of another (a
+  `sequence` in `set_variable`, a `set_variable` with no `value`), a window that closes when it opens
+  (`schedule.window_empty`), an `if` that cannot be read (the issues of
+  `expressions.md`, at `/if`). Changing an event from an element to the phone therefore
+  clears `element` and `trigger` in the same operation. Whether the element, the events,
+  the schedules, the sequences and the variables named are there and seen, whether the
+  names of the `if` are known and its types go together, whether the project has a time
+  zone, depend on the rest of the project: the file is changed, and the project says so.
+- A time or a window that is none (`25:00`, no days) is refused as the operation is read,
+  as any field of the wrong shape, so its issue has no place in a file and says the field
+  (`times[0].at`).
+
 ## Operations on files
 
 A project is its files, by path; it has no folders of its own: a folder is there while a
@@ -140,8 +175,11 @@ Code: `primum_core.file_operations`.
   schema takes: no boards or elements (`.hw`, its `name` optional), no constants or
   variables (`.vars`, which has no `name`), no tracks (`.sec`), an event of the phone
   (`.evt`, `source: "ui"`), a schedule with no times (`.sched`); these three need a `name`.
-  An automation has no empty form (it needs what starts it and what it does), so creating
-  one is refused, with what its schema misses, until `create_file` can be given them (5.7).
+  An automation has no empty form: it needs what starts it and what it does, so
+  `create_file` of an `.auto` is given `when` and `do` (and a `name`), as `set_automation`
+  takes them, and is refused without them (`schema.missing_field`) or when what they make
+  has a problem of its own. Given to a file of another kind they are refused
+  (`schema.unexpected_field`).
 - **`move_file`** puts the same bytes at another path: another name, another folder, or
   both. Nothing that refers to the file changes, since references are by id. The extension
   stays, in any case of letters: it is what says the kind. Moved to where it is, nothing
@@ -208,7 +246,8 @@ What cannot be done with them yet:
    `operation.unknown_board` or `operation.unknown_element` the same for a `.hw` file, and
    `operation.unknown_clip` for the tracks of a `.sec` file (a track that is no object, or
    whose `clips` is no list, holds none to find). `set_sequence` names a file:
-   `operation.unknown_file`, or `operation.wrong_file_kind` when it is no `.sec`. For
+   `operation.unknown_file`, or `operation.wrong_file_kind` when it is no `.sec`;
+   `set_event`, `set_schedule` and `set_automation` the same, each for its kind. For
    an operation that creates, `operation.unknown_file` when no project file has the id of
    `file`, and `operation.wrong_file_kind` (`path`, `extension`) when the file that has it
    is not of the kind that lists such things (`.vars`, `.hw`, `.sec`). Files are looked in as the JSON they hold, whatever problems they

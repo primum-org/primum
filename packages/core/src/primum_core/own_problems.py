@@ -11,6 +11,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import replace
 from pathlib import PurePosixPath
 
+from primum_core import expressions
 from primum_core.documents import at, written
 from primum_core.errors import CoreErrorCode, Issue, Location
 from primum_core.formats import file_id, read_manifest
@@ -19,9 +20,13 @@ from primum_core.pointers import Step, pointer
 from primum_core.schema_validation import validate, validate_definition
 from primum_core.values import EXPECTED, check_value
 from primum_core.variants import (
+    ACTION_CASES,
     ELEMENT_CASES,
+    EVENT_CASES,
     VariableValues,
+    check_action_case,
     check_element_case,
+    check_event_case,
     check_one_value,
     check_variable_values,
 )
@@ -32,6 +37,9 @@ type IssuesOf = Callable[[JsonObject], frozenset[Issue]]
 VARIABLES_SCHEMA = "variables.schema.json"
 HARDWARE_SCHEMA = "hardware.schema.json"
 SEQUENCE_SCHEMA = "sequence.schema.json"
+EVENT_SCHEMA = "event.schema.json"
+SCHEDULE_SCHEMA = "schedule.schema.json"
+AUTOMATION_SCHEMA = "automation.schema.json"
 # What a sequence lists: each has problems of its own, which are not the sequence's.
 SEQUENCE_LISTS = ("parameters", "tracks", "blocks")
 
@@ -219,3 +227,84 @@ def _argument_issues(clip: object, steps: tuple[Step, ...], location: Location) 
             code = CoreErrorCode.OPERATION_ARGUMENT_REPEATED
             yield Issue(code, {"name": name}, replace(location, pointer=pointer(place)))
         seen.add(name)
+
+
+def event_issues(path: PurePosixPath) -> IssuesOf:
+    """The problems of an event, on its own: what its schema says, and the fields its source
+    needs and the ones it does not take (an element and a trigger, only for one of an
+    element). Whether its element is there and is an input is the project's to say."""
+
+    def issues_of(document: JsonObject) -> frozenset[Issue]:
+        location = Location(path, file_id=file_id(document))
+        malformed = frozenset(validate(EVENT_SCHEMA, document, location))
+        source = document.get("source")
+        if not isinstance(source, str) or source not in EVENT_CASES:
+            return malformed
+        present = {"element": "element" in document, "trigger": "trigger" in document}
+        return malformed | frozenset(check_event_case(source, present, location))
+
+    return issues_of
+
+
+def schedule_issues(path: PurePosixPath) -> IssuesOf:
+    """The problems of a schedule, on its own: what its schema says, and a window that
+    starts and ends at the same time (``schedule.window_empty``). Whether the project has a
+    time zone to read its times in is the project's to say."""
+
+    def issues_of(document: JsonObject) -> frozenset[Issue]:
+        location = Location(path, file_id=file_id(document))
+        malformed = frozenset(validate(SCHEDULE_SCHEMA, document, location))
+        return malformed | frozenset(_empty_windows(document, location))
+
+    return issues_of
+
+
+def _empty_windows(document: JsonObject, location: Location) -> Iterator[Issue]:
+    windows = document.get("windows")
+    if not is_array(windows):
+        return
+    for index, window in enumerate(windows):
+        if not is_object(window) or "from" not in window or window["from"] != window.get("to"):
+            continue
+        at_window = replace(location, pointer=pointer(("windows", index)))
+        yield Issue(CoreErrorCode.SCHEDULE_WINDOW_EMPTY, {"from": str(window["from"])}, at_window)
+
+
+def automation_issues(path: PurePosixPath) -> IssuesOf:
+    """The problems of an automation, on its own: what its schema says, the fields each of
+    its actions needs and the ones it does not take, and a condition that cannot be read.
+    Whether what starts it, the sequences and the variables it names are there, whether
+    its condition fits the types of its names and whether its schedules have windows
+    depend on the rest of the project: ``load_workspace`` says so, an operation does not."""
+
+    def issues_of(document: JsonObject) -> frozenset[Issue]:
+        location = Location(path, file_id=file_id(document))
+        malformed = frozenset(validate(AUTOMATION_SCHEMA, document, location))
+        return malformed | frozenset(
+            (*_action_issues(document, location), *_condition_issues(document, location))
+        )
+
+    return issues_of
+
+
+def _action_issues(document: JsonObject, location: Location) -> Iterator[Issue]:
+    actions = document.get("do")
+    if not is_array(actions):
+        return
+    for index, action in enumerate(actions):
+        if not is_object(action):
+            continue
+        name = action.get("action")
+        if not isinstance(name, str) or name not in ACTION_CASES:
+            continue
+        present = {field: field in action for field in ("sequence", "variable", "value")}
+        yield from check_action_case(name, present, ("do", index), location)
+
+
+def _condition_issues(document: JsonObject, location: Location) -> Iterator[Issue]:
+    condition = document.get("if")
+    if not isinstance(condition, str):
+        return
+    read = expressions.parse(condition)
+    if isinstance(read, expressions.Problem):
+        yield Issue(read.code, read.params, replace(location, pointer="/if"))
