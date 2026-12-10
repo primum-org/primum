@@ -1,7 +1,8 @@
 // The files of a project the board keeps, as the explorer shows them: a tree of folders,
 // each file with its kind and the id an operation names it by. A project has no folders of
 // its own: one is there while a file is inside it (docs/specs/operations.md). Nothing here
-// judges a name: the board does, and says why it takes none.
+// judges a path: the board does, and says why it takes none. A file made with the name a
+// person reads is given a file name made from it, so that name can be any text.
 
 import type { ProjectBody, ProjectFile } from "@/api/types";
 import type { Operation } from "@/generated/formats";
@@ -143,21 +144,58 @@ export function newId(): string {
 /** A folder as typed, without the bars a person may put around it: "scenes/" is "scenes". */
 export const tidy = (folder: string): string => folder.trim().replace(/^\/+|\/+$/g, "");
 
-const pathOf = (folder: string, stem: string, extension: string): string => {
+/** The path of a file named `stem`, of the kind `extension` says, in `folder`. */
+export const pathIn = (folder: string, stem: string, extension: string): string => {
   const above = tidy(folder);
   return (above === "" ? "" : above + SEPARATOR) + stem.trim() + extension;
 };
 
-/** The operation that makes a new, empty file of `kind`, with an id made here. */
+// What no file name holds on some system, or a person would not see in one, as the board
+// judges a path (`primum_core.paths`): the bar is here too, so a name is never a folder.
+const NOT_IN_A_FILE_NAME = /[\\/:*?"<>|\p{C}\p{Z}\p{Default_Ignorable_Code_Point}\u2800]+/gu;
+// A file that starts with a dot is hidden, and no part of a project.
+const DOTS_AND_SPACES_FIRST = /^[. ]+/;
+// Devices to Windows, whatever follows their first dot: CON, nul.txt, Com1.
+const DEVICE = /^(con|prn|aux|nul|conin\$|conout\$|(com|lpt)[0-9\u00b9\u00b2\u00b3])$/i;
+const NOT_A_DEVICE = "_";
+const MAX_NAME_BYTES = 255;
+const bytesOf = (text: string): number => new TextEncoder().encode(text).length;
+
+function cutTo(text: string, bytes: number): string {
+  let kept = "";
+  for (const char of text) {
+    if (bytesOf(kept + char) > bytes) break;
+    kept += char;
+  }
+  return kept;
+}
+
+/** The name of the file of something a person named `name`, without its extension: the
+ * name with a space where it has what no file name holds, and `kind` when that leaves
+ * nothing. The name itself is kept as written, in the file. */
+export function stemFor(kind: Kind, name: string): string {
+  const plain = name.replace(NOT_IN_A_FILE_NAME, " ").replace(DOTS_AND_SPACES_FIRST, "");
+  const fitting = cutTo(plain, MAX_NAME_BYTES - bytesOf(EXTENSIONS[kind]) - bytesOf(NOT_A_DEVICE)).trim();
+  if (fitting === "") return kind;
+  const first = (fitting.split(".")[0] ?? "").trimEnd();
+  return DEVICE.test(first) ? first + NOT_A_DEVICE + fitting.slice(first.length) : fitting;
+}
+
+/** The path of the new file of something of `kind` a person named `name`, in `folder`. */
+export const pathFor = (kind: Kind, folder: string, name: string): string =>
+  pathIn(folder, stemFor(kind, name), EXTENSIONS[kind]);
+
+/** The operation that makes a new, empty file of `kind`, with an id made here. One of a
+ * kind that has a name is given `stem` as its name, and a file name made from it. */
 export function createOperation(kind: Kind, folder: string, stem: string): Operation {
-  const operation = { op: "create_file", id: newId(), path: pathOf(folder, stem, EXTENSIONS[kind]) } as const;
-  return NAMED.has(kind) ? { ...operation, name: stem.trim() } : operation;
+  if (!NAMED.has(kind)) return { op: "create_file", id: newId(), path: pathIn(folder, stem, EXTENSIONS[kind]) };
+  return { op: "create_file", id: newId(), path: pathFor(kind, folder, stem), name: stem.trim() };
 }
 
 /** The operation that leaves a file with the name and in the folder its form says; null
  * when it is there already, or no operation can name it. */
 export function moveOperation(file: FileRead, folder: string, stem: string): Operation | null {
-  const path = pathOf(folder, stem, file.extension);
+  const path = pathIn(folder, stem, file.extension);
   if (file.id === null || path === file.path) return null;
   return { op: "move_file", file: file.id, path };
 }

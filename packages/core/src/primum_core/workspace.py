@@ -42,13 +42,14 @@ from primum_core.overlaps import check_overlaps
 from primum_core.references import LocatedContent, check_references
 from primum_core.resources import Profiles, check_resources
 from primum_core.schedules import check_schedules
-from primum_core.scopes import Takeable, check_scopes, names_to_take
+from primum_core.scopes import Takeable, check_scopes, names_seen, names_to_take
 from primum_core.states import check_returns
 from primum_core.variants import check_variants
 
 MANIFEST = PurePosixPath("project.json")
 # The files that define names or take values from them in a sequence.
-_FILES_WITH_NAMES = frozenset({".vars", ".sec"})
+_SEQUENCES_AND_NAMES = frozenset({".vars", ".sec"})
+_NAMES = frozenset({".vars"})
 
 
 @dataclass(frozen=True)
@@ -124,14 +125,30 @@ def sequence_names(files: Mapping[PurePosixPath, bytes]) -> dict[UUID, tuple[Tak
     """The names an argument of each sequence of a project may take its value from
     (``scopes.names_to_take``), whatever else is wrong with the project: a form offers them
     while the project is being put right. A file that does not read gives none."""
+    return names_to_take(_read_of(files, _SEQUENCES_AND_NAMES))
+
+
+def folder_names(
+    files: Mapping[PurePosixPath, bytes],
+) -> dict[PurePosixPath, tuple[Takeable, ...]]:
+    """The constants and variables a file of each folder of a project sees
+    (``scopes.names_seen``), whatever else is wrong with the project, as ``sequence_names``:
+    what the condition and the actions of an automation may name."""
+    return names_seen(_read_of(files, _NAMES))
+
+
+def _read_of(
+    files: Mapping[PurePosixPath, bytes], suffixes: frozenset[str]
+) -> list[LocatedContent]:
+    """The files of those kinds that read, by path."""
     located: list[LocatedContent] = []
     for path in sorted(files):
-        if path.suffix.lower() not in _FILES_WITH_NAMES:
+        if path.suffix.lower() not in suffixes:
             continue
         parsed = read_project_file(path, files[path])
         if parsed.value is not None:
             located.append(_located(ProjectFile(path, parsed.value)))
-    return names_to_take(located)
+    return located
 
 
 def _manifest(files: Mapping[PurePosixPath, bytes], issues: list[Issue]) -> Project | None:

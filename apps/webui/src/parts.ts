@@ -3,7 +3,7 @@
 // A part that shows one thing at a time says which after its word: a sequence has an
 // address of its own (#/projects/<id>/sequences/<its id>).
 
-export const PARTS = ["summary", "files", "variables", "hardware", "sequences"] as const;
+export const PARTS = ["summary", "files", "variables", "hardware", "sequences", "automations"] as const;
 export type Part = (typeof PARTS)[number];
 
 /** The part an address names; the first for none, or for a word that is no part. */

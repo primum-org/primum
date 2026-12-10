@@ -10,6 +10,7 @@ import { RouterLink } from "vue-router";
 import { api, ApiError, projectArchive } from "@/api/client";
 import type { ProjectBody } from "@/api/types";
 import AppIcon from "@/components/AppIcon.vue";
+import AutomationsPart from "@/components/AutomationsPart.vue";
 import FileExplorer from "@/components/FileExplorer.vue";
 import HardwarePart from "@/components/HardwarePart.vue";
 import IssueList from "@/components/IssueList.vue";
@@ -95,12 +96,13 @@ watch(
 );
 
 // What the board knows of boards and drivers is asked for when a part that shows it is
-// opened (the hardware, and the sequences for the actions of each element), and again
+// opened (the hardware, the sequences for the actions of each element, and the
+// automations for which elements are inputs), and again
 // when the board is back if it had not answered.
 watch(
   [() => props.part, () => session.online],
   ([part, online]) => {
-    if ((part === "hardware" || part === "sequences") && online) void askKnown();
+    if ((part === "hardware" || part === "sequences" || part === "automations") && online) void askKnown();
   },
   { immediate: true },
 );
@@ -197,5 +199,7 @@ const name = computed(() => project.value?.name ?? t("projects.unnamed"));
     <SequencesPart
       v-show="part === 'sequences'" :project="project" :known="known" :item="sequence" :change="change"
     />
+
+    <AutomationsPart v-show="part === 'automations'" :project="project" :known="known" :change="change" />
   </template>
 </template>

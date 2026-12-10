@@ -27,7 +27,7 @@ body {
 
 #app { min-height: 100dvh; display: flex; flex-direction: column; }
 
-h1, h2, h3, p { margin: 0; }
+h1, h2, h3, h4, p { margin: 0; }
 h1 { font-family: var(--font-family-display); font-size: var(--font-size-xl); font-weight: 500; color: var(--color-text-primary); }
 /* Section labels: uppercase mono, as the brandbook's labels. */
 h2 {
@@ -38,8 +38,9 @@ h2 {
   text-transform: uppercase;
   color: var(--color-text-secondary);
 }
-/* What a section is split in: the same label, a step under its section's. */
-h3 {
+/* What a section is split in, and what a form is: the same label, a step under its
+   section's. */
+h3, h4 {
   margin-top: var(--space-3);
   font-family: var(--font-family-mono);
   font-size: var(--font-size-xs);
@@ -603,3 +604,36 @@ main {
 /* Drawn at the width the screen gives it, whatever the drawing is stretched to. */
 .preview-line { fill: none; stroke: var(--track); stroke-width: var(--size-rule-strong); vector-effect: non-scaling-stroke; }
 .preview-cursor { stroke: var(--color-text-primary); stroke-width: var(--size-rule-md); vector-effect: non-scaling-stroke; }
+
+/* A choice among several, each a box to press: the days of a schedule, what starts an
+   automation. */
+.check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  min-height: var(--size-touch-target);
+  cursor: pointer;
+}
+.check > input { flex: none; width: var(--size-icon-24); height: var(--size-icon-24); accent-color: var(--color-brand-primary); }
+.days { min-width: 0; margin: 0; padding: 0; border: 0; display: flex; flex-wrap: wrap; gap: 0 var(--space-4); }
+.days > legend { padding: 0; color: var(--color-text-secondary); font-size: var(--font-size-sm); }
+/* The names a condition may use, each a button that writes it. */
+.chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.chips > .secondary { flex-basis: 100%; }
+.chip {
+  min-height: var(--size-touch-target);
+  padding: 0 var(--space-3);
+  border: var(--size-rule-md) solid var(--color-border-control);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+.chip:disabled { cursor: not-allowed; border-style: dashed; color: var(--color-text-secondary); }
+/* What is written in the language of conditions reads as code. */
+.field-code-text { font-family: var(--font-family-mono); }
+.argument > .button { align-self: flex-start; }

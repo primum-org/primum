@@ -5,9 +5,9 @@ import { createAppRouter } from "@/router";
 import { board, state } from "@/testing/board";
 
 test("the word after a project is its part; none, or one that is no part, is the first", () => {
-  const parts = ["files", "variables", "hardware", "sequences"];
+  const parts = ["files", "variables", "hardware", "sequences", "automations"];
   expect(parts.map(partOf)).toEqual(parts);
-  expect([undefined, "", "summary", "automations", ["files"]].map(partOf)).toEqual(Array(5).fill("summary"));
+  expect([undefined, "", "summary", "deploy", ["files"]].map(partOf)).toEqual(Array(5).fill("summary"));
 });
 
 test("the address of a project names the part it shows", () => {

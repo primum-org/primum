@@ -136,6 +136,29 @@
         "title": "EventStateBody",
         "type": "object"
       },
+      "FolderNamesBody": {
+        "additionalProperties": false,
+        "description": "The constants and variables a file in ``folder`` sees; ``\"\"`` is the project's own.",
+        "properties": {
+          "folder": {
+            "title": "Folder",
+            "type": "string"
+          },
+          "names": {
+            "items": {
+              "$ref": "#/components/schemas/TakeableNameBody"
+            },
+            "title": "Names",
+            "type": "array"
+          }
+        },
+        "required": [
+          "folder",
+          "names"
+        ],
+        "title": "FolderNamesBody",
+        "type": "object"
+      },
       "InputStateBody": {
         "additionalProperties": false,
         "properties": {
@@ -759,7 +782,7 @@
       },
       "ProjectBody": {
         "additionalProperties": false,
-        "description": "A project the board keeps: its files, and the problems it has as a whole, warnings\nincluded. ``valid`` is whether a package can be built from it: no problem is an error.\n``names`` are the names an argument of each sequence may take its value from\n(``valueOf``), whatever problems the project has: a form offers them.",
+        "description": "A project the board keeps: its files, and the problems it has as a whole, warnings\nincluded. ``valid`` is whether a package can be built from it: no problem is an error.\n``names`` are the names an argument of each sequence may take its value from\n(``valueOf``), and ``seen`` the constants and variables a file of each folder sees, which\nan automation names in its condition and its actions; a folder not listed sees what the\nnearest one above it does. Both whatever problems the project has: a form offers them.",
         "properties": {
           "changedAt": {
             "anyOf": [
@@ -812,6 +835,13 @@
             "title": "Revision",
             "type": "string"
           },
+          "seen": {
+            "items": {
+              "$ref": "#/components/schemas/FolderNamesBody"
+            },
+            "title": "Seen",
+            "type": "array"
+          },
           "valid": {
             "title": "Valid",
             "type": "boolean"
@@ -825,7 +855,8 @@
           "valid",
           "files",
           "problems",
-          "names"
+          "names",
+          "seen"
         ],
         "title": "ProjectBody",
         "type": "object"

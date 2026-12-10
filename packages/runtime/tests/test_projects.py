@@ -952,6 +952,22 @@ def test_a_project_read_says_the_names_each_sequence_may_take_even_with_errors(
     assert read["names"] == [{"sequence": make_id(30), "names": [visits]}]
 
 
+def test_a_project_read_says_the_names_a_file_of_each_folder_sees(tmp_path: Path) -> None:
+    inner = {"id": make_id(81), "name": "inner", "type": "boolean", "initial": False}
+    files = _files() | {
+        "night/night.vars": make_file("variables", 80, constants=[], variables=[inner]),
+    }
+    with _service(tmp_path) as client:
+        read = client.put("/api/projects", content=_primum(files)).json()
+
+    visits = {"name": "visits", "kind": "variable", "type": "integer"}
+    hidden = {"name": "inner", "kind": "variable", "type": "boolean"}
+    assert read["seen"] == [
+        {"folder": "", "names": [visits]},
+        {"folder": "night", "names": [hidden, visits]},
+    ]
+
+
 def test_a_project_with_errors_has_no_preview_and_says_which(tmp_path: Path) -> None:
     with _service(tmp_path) as client:
         client.put("/api/projects", content=_primum(_with_a_problem()))
