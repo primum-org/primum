@@ -21,12 +21,12 @@ function levelIn(segment: PreviewSegment, ms: number): number {
   return segment.startLevel + (segment.endLevel - segment.startLevel) * done;
 }
 
-/** The level (0 to 100) an element is at `ms` after the sequence starts. At its very end
- * it is where its last piece leaves it, or where it stays when the sequence holds. */
+/** The level (0 to 100) an element is at `ms` after the sequence starts. Once the sequence
+ * is over it is where it stays, when the sequence holds; otherwise it goes back to what
+ * was under the sequence, which a preview of it alone shows as its level at rest. */
 export function levelAt(element: PreviewElement, ms: number): number {
   const piece = element.segments.find((segment) => isAt(segment, ms));
-  if (piece !== undefined) return levelIn(piece, ms);
-  return element.segments.at(-1)?.endLevel ?? element.restLevel;
+  return piece === undefined ? element.restLevel : levelIn(piece, ms);
 }
 
 const across = (ms: number, durationMs: number): number => (durationMs === 0 ? 0 : (ms / durationMs) * CHART_WIDTH);

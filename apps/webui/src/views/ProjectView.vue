@@ -43,7 +43,19 @@ function show(answer: ProjectBody): void {
   replaced += 1;
 }
 
+// The sequence that is open in Sequences. It stays open, with what is being typed in it,
+// while another part is looked at: only an address in Sequences says another, or none.
+const sequence = ref<string | null>(null);
+watch(
+  [() => props.part, () => props.item],
+  ([part, item]) => {
+    if (part === "sequences") sequence.value = item;
+  },
+  { immediate: true },
+);
+
 function forget(): void {
+  sequence.value = props.part === "sequences" ? props.item : null;
   project.value = null;
   problem.value = null;
   replaced += 1;
@@ -141,7 +153,7 @@ const name = computed(() => project.value?.name ?? t("projects.unnamed"));
 
   <template v-if="project">
     <h2 id="project-name" class="title">{{ name }}</h2>
-    <ProjectParts :id="id" :current="part" />
+    <ProjectParts :id="id" :current="part" :sequence="sequence" />
 
     <!-- Every part is there, and the others are out of sight: what is typed in one is
          still there after a look at another. -->
@@ -183,8 +195,7 @@ const name = computed(() => project.value?.name ?? t("projects.unnamed"));
     <HardwarePart v-show="part === 'hardware'" :project="project" :known="known" :change="change" />
 
     <SequencesPart
-      v-show="part === 'sequences'" :project="project" :known="known" :item="part === 'sequences' ? item : null"
-      :change="change"
+      v-show="part === 'sequences'" :project="project" :known="known" :item="sequence" :change="change"
     />
   </template>
 </template>

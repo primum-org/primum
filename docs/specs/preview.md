@@ -83,7 +83,8 @@ shown is dropped. It draws a line for each element, time across and level up, fr
 segments as they come: two points for each segment with an end. Its cursor plays at the
 speed of the clock from where it is, stops at `durationMs`, starts over from there, and
 is dragged; next to each element is its level at the cursor, by the rule of a segment
-above. `holds` and `variables` are said in words under the drawing.
+above. At the very end of a sequence that does not hold, that level is `restLevel`: the
+line ends where the last clip left it, and the element is back at rest. `holds` and `variables` are said in words under the drawing.
 
 A project that is not `valid` is not asked for a preview: the page says why and links to
 the project's problems. A sequence with parameters is not asked for one either: the page

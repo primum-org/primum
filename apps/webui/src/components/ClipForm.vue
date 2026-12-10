@@ -75,10 +75,14 @@ watch(
   { immediate: true },
 );
 // Only an action chosen here starts the arguments again: one that comes from the project
-// comes with its own.
+// comes with its own, and so does the clip's own action chosen again after a look at
+// another.
 const chosenAction = computed({
   get: () => draft.action,
-  set: (name) => Object.assign(draft, withAction(draft, name)),
+  set: (name) => {
+    const own = props.clip !== null && name === props.clip.action ? draftOfClip(props.clip) : null;
+    Object.assign(draft, own === null ? withAction(draft, name) : { ...own, start: draft.start, length: draft.length });
+  },
 });
 // The action the clip has when the manifest does not list it: said as it is, not dropped.
 const strayAction = computed(() => (draft.action !== "" && driver.value !== null && action.value === null ? draft.action : null));

@@ -162,8 +162,9 @@ test("the preview plays at the speed of the clock, stops at its end and follows 
 
   await pass(5000);
 
+  // Over, and it does not hold: the LED is back at rest, as the words under it say.
   expect(drawn.get(".transport-time").text()).toBe("3 s of 3 s");
-  expect(drawn.get(".preview-name").text()).toBe("Window LED80 %");
+  expect(drawn.get(".preview-name").text()).toBe("Window LED0 %");
   expect(drawn.findAll("button").map((each) => each.text())).toEqual(["Play"]);
   expect(frames).toHaveLength(0);
 
@@ -445,4 +446,46 @@ test("two tracks of one element, in a file made by hand, are each shown with its
 
   expect(clips.findAll(".fold summary").map((each) => each.text())).toEqual(["fadeAt 0 s, for 2 s", "fadeAt 4 s, for 2 s", "New clip"]);
   expect(warned.mock.calls.filter(([message]) => String(message).includes("Duplicate keys"))).toEqual([]);
+});
+
+test("what is typed in a clip is still there after a look at another part, and the Sequences link leads back to it", async () => {
+  boardWith(having());
+  const view = await show();
+  const lasts = () => labelled(fold(view, "fade"), "Lasts (seconds)").get("input");
+  const sequencesLink = () => {
+    const found = view.findAllComponents(RouterLinkStub).find((link) => link.classes("part") && link.text() === "Sequences");
+    if (found === undefined) throw new Error("no link to Sequences");
+    return linkTo(found);
+  };
+
+  (fold(view, "fade").element as HTMLDetailsElement).open = true;
+  await lasts().setValue(7);
+  await view.setProps({ part: "variables", item: null });
+
+  expect(sequencesLink()).toEqual({ id: PROJECT_ID, part: "sequences", item: SHOW });
+
+  await view.setProps({ part: "sequences", item: SHOW });
+
+  expect([(fold(view, "fade").element as HTMLDetailsElement).open, (lasts().element as HTMLInputElement).value]).toEqual([true, "7"]);
+
+  // The list is asked for by name: from then on the link leads to the list.
+  await view.setProps({ part: "sequences", item: null });
+
+  expect(view.find("#sequence-name").exists()).toBe(false);
+  expect(sequencesLink()).toEqual({ id: PROJECT_ID, part: "sequences", item: "" });
+});
+
+test("going back to the action a clip has brings back the values it has", async () => {
+  const asked = boardWith(having());
+  const view = await show();
+  const form = fold(view, "fade");
+  const value = (name: string) => (labelled(argument(form, name), "Value").get("input").element as HTMLInputElement).value;
+
+  await labelled(form, "Lasts (seconds)").get("input").setValue(7);
+  await labelled(form, "What it does").get("select").setValue("set");
+  await labelled(form, "What it does").get("select").setValue("fade");
+
+  expect([value("from"), value("to")]).toEqual(["0", "80"]);
+  await save(form);
+  expect(operations(asked)).toEqual([{ op: "set_clip", clip: FADE_UP, durationMs: 7000 }]);
 });

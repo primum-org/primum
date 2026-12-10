@@ -33,8 +33,8 @@ describe("levelAt", () => {
     expect([0, 999, 1000, 2000, 3000, 3500].map((ms) => levelAt(lamp, ms))).toEqual([0, 0, 0, 40, 80, 80]);
   });
 
-  it("is where the last piece leaves it at the very end", () => {
-    expect(levelAt(lamp, 4000)).toBe(80);
+  it("is back at rest once a sequence that does not hold is over", () => {
+    expect([3999, 4000].map((ms) => Math.round(levelAt(lamp, ms)))).toEqual([80, 0]);
   });
 
   it("is where it stays when the sequence holds", () => {

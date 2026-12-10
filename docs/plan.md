@@ -1751,6 +1751,15 @@ control on the API there is · 5.4 the project on the board and the first edit o
     `writtenEnd`, which nothing used, is gone. Two tracks of one element (a file made by
     hand) had one key in the list; each has its own now. Its test passed before too: Vue
     draws them right until the list is reordered, and says nothing until then.
+  - Third review of c, by its owner: the sequence that was open was taken out of the page
+    when another part was looked at, so what was typed in a clip was lost, and the link
+    to Sequences always led to the list. The project's page remembers the sequence open
+    now, and the link leads back to it. A clip's own action chosen again brings back its
+    arguments instead of leaving them empty. Both with tests that failed before. At the
+    end of a sequence that does not hold, the level shown is the one at rest, as the
+    words under it say. A Spanish hint read two ways is reworded.
+  - To measure on a Pi with a large project: a project read parses its `.vars` and `.sec`
+    files twice, once to check it and once for the names (`sequence_names`).
   - Noted in c, not done: clips dragged on a timeline; a new clip on an element parameter
     of a component; operations on blocks and parameters; words for people for actions and
     their parameters (manifests have none); only the names of a parameter's type offered;

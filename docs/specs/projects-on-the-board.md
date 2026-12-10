@@ -171,7 +171,9 @@ constant or a variable whose value is none of its type is shown with the empty v
 its type and says that saving gives it that one.
 
 Sequences (decision 0050) lists the sequences of the project, each a link to its page:
-`#/projects/<id>/sequences/<its id>`. The page shows its preview (`preview.md`), a form for
+`#/projects/<id>/sequences/<its id>`. The sequence that is open stays open, with what is
+being typed in it, while another part is looked at, and the link to Sequences leads back
+to it; only an address in Sequences names another, or none (the list). The page shows its preview (`preview.md`), a form for
 what it says of itself (one `set_sequence` with only what differs; a field emptied is a
 `clear`) and its clips by track, each track with the number and the colour of its place.
 A clip's form has when it starts and how long it lasts, written in seconds and sent in
@@ -179,7 +181,8 @@ whole milliseconds, its action, from the manifest of the element's type, and eac
 parameter of the action: a value written, or one of the `names` the project's answer
 gives for the sequence, sent as `valueOf`. It sends one `set_clip` with only what
 differs, its `arguments` whole and in the order the file had them, or `clear:
-["arguments"]` when none is left; an action that is another starts the arguments again.
+["arguments"]` when none is left; an action that is another starts the arguments again, and the clip's own action chosen
+again brings back the ones it has.
 A change that would take away an argument its action needs is not sent; one the file
 already lacked keeps nothing else from changing. The last form makes a clip
 (`create_clip`, the id made by the browser) on an element of the project whose type has

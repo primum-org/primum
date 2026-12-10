@@ -318,7 +318,7 @@
     "sequences.priority": "Prioridad",
     "sequences.priority_hint": "Mientras dos secuencias mandan sobre el mismo elemento, gana la del número más alto. Vacía, es 0.",
     "sequences.group": "Grupo en el que solo corre una",
-    "sequences.group_hint": "Iniciar una secuencia para las demás de su grupo. Vacío, no está en ninguno.",
+    "sequences.group_hint": "Al iniciar una secuencia se paran las demás de su grupo. Vacío, no está en ninguno.",
     "clips.new": "Clip nuevo",
     "clips.name": "{action} a los {start} s",
     "clips.when": "A los {start} s, durante {length} s",
