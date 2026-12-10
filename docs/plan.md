@@ -1782,6 +1782,8 @@ control on the API there is · 5.4 the project on the board and the first edit o
     condition too long is said once; a list given empty is taken away; the ids named are
     written in small letters; the rule of the empty window is in one place
     (`schedules.never_opens`).
+    Second review: `create_file` refused a `during` given empty, which `set_automation`
+    takes as none; it is not written now, with a test that failed before.
   - Noted in a, not done: the web UI still offers no automation to create (its form is
     for the screens); an operation for one time, window or action alone; ids for the
     steps of a `do`; a problem in a time or a window is said by the field of the

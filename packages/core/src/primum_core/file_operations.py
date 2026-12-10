@@ -27,7 +27,7 @@ from primum_core.documents import (
 from primum_core.errors import CoreErrorCode, Issue
 from primum_core.formats import PROJECT_FILE_FORMATS, Parsed, read_project_file
 from primum_core.generated.schemas import SCHEMAS
-from primum_core.json_values import JsonObject, as_object
+from primum_core.json_values import JsonObject, as_object, is_array
 from primum_core.own_problems import automation_issues
 from primum_core.paths import Taken, has_unseen_characters, is_safe_name
 
@@ -172,6 +172,12 @@ def _path_issues(files: Files, path: str) -> tuple[Issue, ...]:
     return ()
 
 
+def _is_empty_list(value: object) -> bool:
+    """A list with nothing in it, which for a field a file may be without is the field not
+    given, as an operation that changes the file takes it."""
+    return is_array(value) and len(value) == 0
+
+
 def _new(extension: str, id_: UUID, operation: JsonObject) -> JsonObject:
     """A new file's document, its fields in the order of every format: id, kind, version,
     name, and then what the kind holds or is given."""
@@ -179,5 +185,10 @@ def _new(extension: str, id_: UUID, operation: JsonObject) -> JsonObject:
     fixed = as_object(SCHEMAS[schema]["properties"])
     said = {field: as_object(fixed[field])["const"] for field in (KIND_FIELD, VERSION_FIELD)}
     named = {NAME_FIELD: operation[NAME_FIELD]} if NAME_FIELD in operation else {}
-    given = {field: operation[field] for field in GIVEN.get(extension, ()) if field in operation}
+    needed = NEEDED.get(extension, ())
+    given = {
+        field: operation[field]
+        for field in GIVEN.get(extension, ())
+        if field in operation and (field in needed or not _is_empty_list(operation[field]))
+    }
     return {ID_FIELD: str(id_), **said, **named, **EMPTY[extension], **with_ids_as_written(given)}

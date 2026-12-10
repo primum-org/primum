@@ -391,3 +391,32 @@ def test_create_file_makes_an_automation_with_all_it_may_say_from_the_start() ->
     assert (late["enabled"], late["during"], late["if"]) == (False, [HOURS_ID], "visits > 0")
     assert [code for code, _, _ in unreadable] == [CoreErrorCode.EXPRESSION_SYNTAX]
     assert other == [(CoreErrorCode.SCHEMA_UNEXPECTED_FIELD, {"field": "enabled"}, None)]
+
+
+def test_create_file_takes_a_list_it_may_be_without_given_empty_as_not_given() -> None:
+    files = _applied(
+        {
+            "op": "create_file",
+            "id": NEW,
+            "path": "late.auto",
+            "name": "Late",
+            "when": [DOOR_ID],
+            "during": [],
+            "do": [{"action": "start_sequence", "sequence": SHOW}],
+        }
+    )
+    nothing_starts_it = _refused(
+        {
+            "op": "create_file",
+            "id": NEW,
+            "path": "late.auto",
+            "name": "Late",
+            "when": [],
+            "do": [{"action": "start_sequence", "sequence": SHOW}],
+        }
+    )
+
+    assert "during" not in _read(files, PurePosixPath("late.auto"))
+    assert nothing_starts_it == [
+        (CoreErrorCode.SCHEMA_TOO_FEW_ITEMS, {"field": "when", "min": 1}, None)
+    ]

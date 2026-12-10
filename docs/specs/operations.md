@@ -188,7 +188,8 @@ Code: `primum_core.file_operations`.
   takes them, and is refused without them (`schema.missing_field`) or when what they make
   has a problem of its own. It may be given `enabled`, `during` and `if` too, so an
   automation with a condition or a schedule, or one not yet in use, is made in one
-  operation. Given to a file of another kind, any of the five is refused
+  operation; `during` given empty is `during` not given, as `set_automation` takes it.
+  Given to a file of another kind, any of the five is refused
   (`schema.unexpected_field`).
 - **`move_file`** puts the same bytes at another path: another name, another folder, or
   both. Nothing that refers to the file changes, since references are by id. The extension
