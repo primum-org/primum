@@ -76,7 +76,7 @@ when the issue is of what was asked, not of a file).
 |---|---|---|
 | `GET /api/projects` | `{projects: [{id, name, revision, changedAt}]}`, by name. `changedAt` is `null` when the board did not know the time. `name` is `null` when the manifest has none that reads | |
 | `PUT /api/projects[?replace=<revision>]`, the body the `.primum` | Keeps the project and answers it, as `GET` of it would | `project.too_large` (413); `project.archive_refused` (422, with `issues`); `project.exists` (409: `id`, `revision`); `project.unwritable` (500) |
-| `GET /api/projects/{id}` | `{id, name, revision, changedAt, valid, files: [{path, bytes, text}], problems: [issue]}`. `bytes` is the file's size; `text` is `null` for a file that is not UTF-8 or is over 512 KiB (no file a screen edits is; its archive has it) | `project.unknown` (404: `id`); `project.unreadable` (500) |
+| `GET /api/projects/{id}` | `{id, name, revision, changedAt, valid, files: [{path, bytes, text}], problems: [issue], names: [{sequence, names: [{name, kind, type}]}]}`. `names` are, for each sequence by its id, the names an argument of it may take its value from (`variables-and-scopes.md`): `kind` is `parameter`, `constant` or `variable`. `bytes` is the file's size; `text` is `null` for a file that is not UTF-8 or is over 512 KiB (no file a screen edits is; its archive has it) | `project.unknown` (404: `id`); `project.unreadable` (500) |
 | `GET /api/projects/{id}/archive` | The `.primum` file, as kept (`application/zip`) | the same |
 | `GET /api/hardware` | `{boards: [board profile], drivers: [driver manifest]}`: what this version knows and checks its projects against, each as its file is (`board-profiles.md`, `drivers.md`), boards by model and drivers by element type. Read when the service starts | |
 | `POST /api/projects/{id}/operations` with `{"revision": "sha256:…", "operation": {…}}` | Applies the operation (`operations.md`) and answers the project after it | `project.revision_stale` (409: `revision`); `project.operation_refused` (422, with `issues`); `project.unknown`; `project.unreadable`; `project.unwritable` |
@@ -112,12 +112,13 @@ and deleting a file is one operation each, the new file's id made by the browser
 folder is one operation for each of its files, each on the revision the one before left:
 the first that is refused stops the rest and leaves the ones before it made.
 
-A project is shown in four parts (decision 0045), each with its address: Summary
-(`#/projects/<id>`), Files (`…/files`), Variables (`…/variables`) and Hardware
-(`…/hardware`). A word after the project that is no part shows the first. All four are
-in the page and three are out of sight, so what is typed in one stays while another is
-looked at. What Hardware offers comes from `GET /api/hardware`, asked for once when that
-part is first shown, and again when the board is back if it did not answer.
+A project is shown in five parts (decisions 0045 and 0050), each with its address: Summary
+(`#/projects/<id>`), Files (`…/files`), Variables (`…/variables`), Hardware
+(`…/hardware`) and Sequences (`…/sequences`). A word after the project that is no part
+shows the first. All five are in the page and four are out of sight, so what is typed in
+one stays while another is looked at. What Hardware and Sequences offer comes from
+`GET /api/hardware`, asked for once when one of them is first shown, and again when the
+board is back if it did not answer.
 
 Hardware (decision 0047) is a section for each `.hw` file: its boards, then its elements,
 each list ending with the form that makes a new one in that file. A board has a name and
@@ -168,3 +169,26 @@ hold the name as a whole word in a text that is a value of their JSON (not in th
 a field): a warning of who may be left with a problem, not what the board will say. A
 constant or a variable whose value is none of its type is shown with the empty value of
 its type and says that saving gives it that one.
+
+Sequences (decision 0050) lists the sequences of the project, each a link to its page:
+`#/projects/<id>/sequences/<its id>`. The sequence that is open stays open, with what is
+being typed in it, while another part is looked at, and the link to Sequences leads back
+to it; only an address in Sequences names another, or none (the list). The page shows its preview (`preview.md`), a form for
+what it says of itself (one `set_sequence` with only what differs; a field emptied is a
+`clear`) and its clips by track, each track with the number and the colour of its place.
+A clip's form has when it starts and how long it lasts, written in seconds and sent in
+whole milliseconds, its action, from the manifest of the element's type, and each
+parameter of the action: a value written, or one of the `names` the project's answer
+gives for the sequence, sent as `valueOf`. It sends one `set_clip` with only what
+differs, its `arguments` whole and in the order the file had them, or `clear:
+["arguments"]` when none is left; an action that is another starts the arguments again, and the clip's own action chosen
+again brings back the ones it has.
+A change that would take away an argument its action needs is not sent; one the file
+already lacked keeps nothing else from changing. The last form makes a clip
+(`create_clip`, the id made by the browser) on an element of the project whose type has
+actions; its track is made with it. A name the clip takes that is not among the ones
+given, and an action its type does not have, are shown as they are. A clip of an element
+whose type has no manifest here, of an element parameter, or any while the board has not
+answered `GET /api/hardware`, has only its times and its button. Deleting a clip is asked
+for twice. The blocks and the parameters of a sequence are shown and not changed. The web
+UI checks no overlap, no type and no limit: the project says the problem next to the clip.

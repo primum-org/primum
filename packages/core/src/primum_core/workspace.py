@@ -21,6 +21,7 @@ that overlap, the resources of each board and the limits it puts on its elements
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import PurePosixPath
+from uuid import UUID
 
 from primum_core.actions import check_actions
 from primum_core.board_limits import check_board_limits
@@ -41,11 +42,13 @@ from primum_core.overlaps import check_overlaps
 from primum_core.references import LocatedContent, check_references
 from primum_core.resources import Profiles, check_resources
 from primum_core.schedules import check_schedules
-from primum_core.scopes import check_scopes
+from primum_core.scopes import Takeable, check_scopes, names_to_take
 from primum_core.states import check_returns
 from primum_core.variants import check_variants
 
 MANIFEST = PurePosixPath("project.json")
+# The files that define names or take values from them in a sequence.
+_FILES_WITH_NAMES = frozenset({".vars", ".sec"})
 
 
 @dataclass(frozen=True)
@@ -115,6 +118,20 @@ def load_workspace(
     if manifest is None or any(issue.severity is Severity.ERROR for issue in issues):
         return Parsed(None, tuple(issues))
     return Parsed(Workspace(manifest, tuple(read), dict(drivers)), tuple(issues))
+
+
+def sequence_names(files: Mapping[PurePosixPath, bytes]) -> dict[UUID, tuple[Takeable, ...]]:
+    """The names an argument of each sequence of a project may take its value from
+    (``scopes.names_to_take``), whatever else is wrong with the project: a form offers them
+    while the project is being put right. A file that does not read gives none."""
+    located: list[LocatedContent] = []
+    for path in sorted(files):
+        if path.suffix.lower() not in _FILES_WITH_NAMES:
+            continue
+        parsed = read_project_file(path, files[path])
+        if parsed.value is not None:
+            located.append(_located(ProjectFile(path, parsed.value)))
+    return names_to_take(located)
 
 
 def _manifest(files: Mapping[PurePosixPath, bytes], issues: list[Issue]) -> Project | None:

@@ -941,6 +941,17 @@ def test_a_sequence_of_a_project_is_previewed_and_nothing_changes(tmp_path: Path
     assert after["revision"] == revision
 
 
+def test_a_project_read_says_the_names_each_sequence_may_take_even_with_errors(
+    tmp_path: Path,
+) -> None:
+    with _service(tmp_path) as client:
+        read = client.put("/api/projects", content=_primum(_with_a_problem())).json()
+
+    assert read["valid"] is False
+    visits = {"name": "visits", "kind": "variable", "type": "integer"}
+    assert read["names"] == [{"sequence": make_id(30), "names": [visits]}]
+
+
 def test_a_project_with_errors_has_no_preview_and_says_which(tmp_path: Path) -> None:
     with _service(tmp_path) as client:
         client.put("/api/projects", content=_primum(_with_a_problem()))

@@ -52,6 +52,7 @@ export const project = (
   changedAt: "2026-12-01T14:45:00+00:00",
   valid: true,
   problems: [],
+  names: [],
   files: [
     file("project.json", about),
     file("shop.vars", { id: "f1", kind: "variables", schemaVersion: 1, constants: [], variables }),

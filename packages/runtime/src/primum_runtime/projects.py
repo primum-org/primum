@@ -37,7 +37,8 @@ from primum_core.generated.model import BoardProfile, Driver
 from primum_core.json_values import as_object, is_object
 from primum_core.operations import apply_operation
 from primum_core.preview import Preview, preview_sequence
-from primum_core.workspace import MANIFEST, load_workspace
+from primum_core.scopes import Takeable
+from primum_core.workspace import MANIFEST, load_workspace, sequence_names
 from primum_runtime.board import available_boards, load_profile
 from primum_runtime.deployed import TEMPORARY_SUFFIX, write_whole
 from primum_runtime.drivers import load_manifests
@@ -88,6 +89,8 @@ class Project:
     kept: Kept
     files: Files
     problems: tuple[Issue, ...]
+    # The names an argument of each sequence may take its value from, by the sequence's id.
+    names: Mapping[UUID, tuple[Takeable, ...]]
 
     @property
     def valid(self) -> bool:
@@ -290,7 +293,7 @@ class Projects:
 
     def _checked(self, kept: Kept, files: Files) -> Project:
         loaded = load_workspace(files, self._profiles, self._drivers, self._time_zones)
-        return Project(kept, files, loaded.issues)
+        return Project(kept, files, loaded.issues, sequence_names(files))
 
     def _path(self, project: UUID) -> Path:
         # A UUID written by us: nothing a client sends becomes a file name as it came.

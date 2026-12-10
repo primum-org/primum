@@ -9,6 +9,7 @@ import type {
   PackagesBody,
   PairedBody,
   PairingBody,
+  PreviewBody,
   ProjectBody,
   ProjectsBody,
   RefusalBody,
@@ -145,6 +146,10 @@ export const api = {
   /** Change a project with an operation, made on the revision this device saw. */
   operate: (project: string, revision: string, operation: Operation) =>
     request<ProjectBody>("POST", `projects/${id(project)}/operations`, { revision, operation }),
+  /** What a sequence of a project does started on its own, worked out by the board and
+   * moving nothing (docs/specs/preview.md). */
+  preview: (project: string, sequence: string) =>
+    request<PreviewBody>("GET", `projects/${id(project)}/sequences/${id(sequence)}/preview`),
   /** The board profiles and the driver manifests of the version of Primum the board has. */
   hardware: () => request<KnownHardware>("GET", "hardware"),
   panic: () => request<StateBody>("POST", "panic"),

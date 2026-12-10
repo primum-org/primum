@@ -117,6 +117,46 @@ def visible_definitions(files: Iterable[LocatedContent]) -> dict[UUID, Mapping[s
     }
 
 
+@dataclass(frozen=True)
+class Takeable:
+    """A name an argument of a sequence may take its value from (``valueOf``)."""
+
+    name: str
+    kind: Literal["parameter", "constant", "variable"]
+    value_type: str
+
+
+def names_to_take(files: Iterable[LocatedContent]) -> dict[UUID, tuple[Takeable, ...]]:
+    """The names an argument of each sequence may take its value from, by the sequence's id:
+    its own parameters that are not elements, as it lists them, then the constants and
+    variables its folder sees, by name. It is what ``check_scopes`` resolves a ``valueOf``
+    against, for whoever offers the names instead of judging one written."""
+    files = tuple(files)
+    scopes, _ = _scopes_of(files)
+    return {
+        file.content.id: _takeable(file.content, scopes.visible(file.location.path.parent))
+        for file in files
+        if isinstance(file.content, Sequence)
+    }
+
+
+def _takeable(sequence: Sequence, visible: Mapping[str, _Entry]) -> tuple[Takeable, ...]:
+    own = {
+        parameter.name: Takeable(parameter.name, "parameter", parameter.type)
+        for parameter in sequence.parameters
+        if parameter.type != "element"
+    }
+    # A parameter is the innermost scope: a name of the folder that is also one is the
+    # parameter's, an element one included, which is then no value to take.
+    hidden = {parameter.name for parameter in sequence.parameters}
+    seen = [
+        Takeable(name, entry.definition.kind, entry.definition.value_type)
+        for name, entry in sorted(visible.items())
+        if name not in hidden
+    ]
+    return (*own.values(), *seen)
+
+
 def _scopes_of(files: tuple[LocatedContent, ...]) -> tuple[_Scopes, _Definitions]:
     """The names of each folder: defined in it or imported into it."""
     variables: list[_VarsFile] = [

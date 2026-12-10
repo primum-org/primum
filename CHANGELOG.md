@@ -207,6 +207,13 @@ All notable changes to this project are documented here. The format follows
   element's pin is chosen from the pins of its board, which say when another element uses
   one or shares its PWM channel, or the board keeps it for something; its options are the ones its type has, with
   their limits. A new input asks for its pull before it can be created.
+- A *Sequences* part in a project's page, and a page for each sequence with its own
+  address: a preview that draws the level of each element over time and plays it without
+  moving anything, what the sequence says of itself, and its clips, made, changed and
+  deleted. Times are written in seconds; each value of a clip is written or taken from a
+  variable, a constant or a parameter the sequence sees.
+- A project read from the board now says, for each sequence, the names its clips may take
+  values from (`names`).
 - `GET /api/hardware`: the board profiles and the driver manifests the board has.
 - A *Projects* tab in the web interface: the projects the board keeps, a `.primum` file
   given to the board or downloaded from it, and a project opened to see its problems and

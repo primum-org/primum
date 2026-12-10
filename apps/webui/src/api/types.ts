@@ -28,6 +28,10 @@ export type KeptProject = Schemas["KeptProjectBody"];
 export type ProjectsBody = Schemas["ProjectsBody"];
 export type ProjectBody = Schemas["ProjectBody"];
 export type ProjectFile = Schemas["ProjectFileBody"];
+export type TakeableName = Schemas["TakeableNameBody"];
+export type PreviewBody = Schemas["PreviewBody"];
+export type PreviewElement = Schemas["PreviewElementBody"];
+export type PreviewSegment = Schemas["PreviewSegmentBody"];
 
 /** The boards and the element types the board knows. The API gives each profile and each
  * manifest as its file is, so their shape is their schema's, not the API's. */

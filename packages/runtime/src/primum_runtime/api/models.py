@@ -1,6 +1,6 @@
 """Request and response bodies of the HTTP API (pydantic at this edge only, decision 0008)."""
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -396,13 +396,30 @@ class ProjectsBody(_Body):
     projects: list[KeptProjectBody]
 
 
+class TakeableNameBody(_Body):
+    """A name an argument may take its value from: a ``parameter`` of the sequence, or a
+    ``constant`` or a ``variable`` its folder sees, and the type of value it stands for."""
+
+    name: str
+    kind: Literal["parameter", "constant", "variable"]
+    type: str
+
+
+class SequenceNamesBody(_Body):
+    sequence: str
+    names: list[TakeableNameBody]
+
+
 class ProjectBody(KeptProjectBody):
     """A project the board keeps: its files, and the problems it has as a whole, warnings
-    included. ``valid`` is whether a package can be built from it: no problem is an error."""
+    included. ``valid`` is whether a package can be built from it: no problem is an error.
+    ``names`` are the names an argument of each sequence may take its value from
+    (``valueOf``), whatever problems the project has: a form offers them."""
 
     valid: bool
     files: list[ProjectFileBody]
     problems: list[IssueBody]
+    names: list[SequenceNamesBody]
 
     @classmethod
     def read(cls, project: Project) -> "ProjectBody":
@@ -417,6 +434,16 @@ class ProjectBody(KeptProjectBody):
                 for path, content in sorted(project.files.items())
             ],
             problems=[IssueBody.of(problem) for problem in project.problems],
+            names=[
+                SequenceNamesBody(
+                    sequence=str(sequence),
+                    names=[
+                        TakeableNameBody(name=each.name, kind=each.kind, type=each.value_type)
+                        for each in names
+                    ],
+                )
+                for sequence, names in sorted(project.names.items())
+            ],
         )
 
 
