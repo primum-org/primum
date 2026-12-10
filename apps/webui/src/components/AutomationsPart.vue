@@ -1,0 +1,94 @@
+<script setup lang="ts">
+// The automations of a project and what they are made with: the automations, the events
+// that start them and the schedules, each a list of forms that ends with the one that
+// makes a new one. Each is a file of its own, named by its id; a file whose id cannot be
+// read is left for the explorer to show.
+import { computed } from "vue";
+import { RouterLink } from "vue-router";
+
+import type { IssueBody, KnownHardware, ProjectBody } from "@/api/types";
+import { automationsOf, eventsOf, schedulesOf } from "@/automations";
+import AppIcon from "@/components/AppIcon.vue";
+import AutomationForm from "@/components/AutomationForm.vue";
+import EventForm from "@/components/EventForm.vue";
+import NamedFileCreate from "@/components/NamedFileCreate.vue";
+import ScheduleForm from "@/components/ScheduleForm.vue";
+import { t } from "@/i18n";
+import { manifestOf } from "@/project";
+import type { Change } from "@/saving";
+import { sequencesOf } from "@/sequences";
+
+const props = defineProps<{ project: ProjectBody; known: KnownHardware | null; change: Change }>();
+
+const automations = computed(() => automationsOf(props.project));
+const events = computed(() => eventsOf(props.project));
+const schedules = computed(() => schedulesOf(props.project));
+const sequences = computed(() => sequencesOf(props.project));
+// Without a time zone the board cannot tell when a time of a schedule is.
+const noTimeZone = computed(() => schedules.value.length > 0 && manifestOf(props.project)?.timeZone === "");
+
+const problemsIn = (path: string): IssueBody[] => props.project.problems.filter((issue) => issue.path === path);
+
+// A form is of its file, wherever the file is moved to: two files with one id (a copy
+// made by hand) are told apart by their path.
+function keyOf(all: readonly { id: string; path: string }[], one: { id: string; path: string }): string {
+  const twin = all.some((other) => other.id === one.id && other.path !== one.path);
+  return twin ? one.id + one.path : one.id;
+}
+</script>
+
+<template>
+  <div class="part-shown">
+    <section class="list" aria-labelledby="automations-part-heading">
+      <h2 id="automations-part-heading">{{ t("editor.part_automations") }}</h2>
+      <p class="secondary">{{ t("automations.about") }}</p>
+      <p v-if="automations.length === 0" class="secondary">{{ t("automations.none") }}</p>
+      <div class="folds">
+        <AutomationForm
+          v-for="automation in automations" :key="keyOf(automations, automation)" :automation="automation"
+          :project="project" :events="events" :schedules="schedules" :sequences="sequences"
+          :problems="problemsIn(automation.path)" :change="change"
+        />
+        <AutomationForm
+          :automation="null" :project="project" :events="events" :schedules="schedules" :sequences="sequences"
+          :problems="[]" :change="change"
+        />
+      </div>
+    </section>
+
+    <section class="list" aria-labelledby="events-part-heading">
+      <h2 id="events-part-heading">{{ t("events.heading") }}</h2>
+      <p class="secondary">{{ t("automations.events_about") }}</p>
+      <p v-if="events.length === 0" class="secondary">{{ t("automations.events_none") }}</p>
+      <div class="folds">
+        <EventForm
+          v-for="event in events" :key="keyOf(events, event)" :event="event" :project="project" :known="known"
+          :problems="problemsIn(event.path)" :change="change"
+        />
+        <NamedFileCreate kind="event" :change="change" />
+      </div>
+    </section>
+
+    <section class="list" aria-labelledby="schedules-part-heading">
+      <h2 id="schedules-part-heading">{{ t("activity.schedules") }}</h2>
+      <p class="secondary">{{ t("automations.schedules_about") }}</p>
+      <template v-if="noTimeZone">
+        <p class="notice notice-warning" role="status">
+          <AppIcon name="s-warn" />
+          <span class="notice-text">{{ t("automations.no_time_zone") }}</span>
+        </p>
+        <RouterLink class="link" :to="{ name: 'project', params: { id: project.id, part: '', item: '' } }">
+          {{ t("automations.to_summary") }}
+        </RouterLink>
+      </template>
+      <p v-if="schedules.length === 0" class="secondary">{{ t("automations.schedules_none") }}</p>
+      <div class="folds">
+        <ScheduleForm
+          v-for="schedule in schedules" :key="keyOf(schedules, schedule)" :schedule="schedule" :project="project"
+          :problems="problemsIn(schedule.path)" :change="change"
+        />
+        <NamedFileCreate kind="schedule" :change="change" />
+      </div>
+    </section>
+  </div>
+</template>

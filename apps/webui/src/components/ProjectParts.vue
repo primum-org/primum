@@ -19,6 +19,7 @@ const NAMES: Record<Part, () => string> = {
   variables: () => t("editor.part_variables"),
   hardware: () => t("editor.part_hardware"),
   sequences: () => t("editor.part_sequences"),
+  automations: () => t("editor.part_automations"),
 };
 </script>
 

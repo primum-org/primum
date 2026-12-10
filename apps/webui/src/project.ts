@@ -276,6 +276,9 @@ const NAMING: Partial<Record<Operation["op"], keyof Operation>> = {
   set_element: "element",
   set_sequence: "sequence",
   set_clip: "clip",
+  set_event: "event",
+  set_schedule: "schedule",
+  set_automation: "automation",
 };
 
 export function finished(change: Draft<Operation>, clear: Clearable[]): Operation | null {

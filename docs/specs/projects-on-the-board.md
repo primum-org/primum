@@ -76,7 +76,7 @@ when the issue is of what was asked, not of a file).
 |---|---|---|
 | `GET /api/projects` | `{projects: [{id, name, revision, changedAt}]}`, by name. `changedAt` is `null` when the board did not know the time. `name` is `null` when the manifest has none that reads | |
 | `PUT /api/projects[?replace=<revision>]`, the body the `.primum` | Keeps the project and answers it, as `GET` of it would | `project.too_large` (413); `project.archive_refused` (422, with `issues`); `project.exists` (409: `id`, `revision`); `project.unwritable` (500) |
-| `GET /api/projects/{id}` | `{id, name, revision, changedAt, valid, files: [{path, bytes, text}], problems: [issue], names: [{sequence, names: [{name, kind, type}]}]}`. `names` are, for each sequence by its id, the names an argument of it may take its value from (`variables-and-scopes.md`): `kind` is `parameter`, `constant` or `variable`. `bytes` is the file's size; `text` is `null` for a file that is not UTF-8 or is over 512 KiB (no file a screen edits is; its archive has it) | `project.unknown` (404: `id`); `project.unreadable` (500) |
+| `GET /api/projects/{id}` | `{id, name, revision, changedAt, valid, files: [{path, bytes, text}], problems: [issue], names: [{sequence, names: [{name, kind, type}]}], seen: [{folder, names: [{name, kind, type}]}]}`. `names` are, for each sequence by its id, the names an argument of it may take its value from (`variables-and-scopes.md`): `kind` is `parameter`, `constant` or `variable`. `seen` are the constants and variables a file of each folder sees, which an automation names: the project's own folder (`""`) and each folder a `.vars` file gives names to; a folder not listed sees what the nearest one above it does. `bytes` is the file's size; `text` is `null` for a file that is not UTF-8 or is over 512 KiB (no file a screen edits is; its archive has it) | `project.unknown` (404: `id`); `project.unreadable` (500) |
 | `GET /api/projects/{id}/archive` | The `.primum` file, as kept (`application/zip`) | the same |
 | `GET /api/hardware` | `{boards: [board profile], drivers: [driver manifest]}`: what this version knows and checks its projects against, each as its file is (`board-profiles.md`, `drivers.md`), boards by model and drivers by element type. Read when the service starts | |
 | `POST /api/projects/{id}/operations` with `{"revision": "sha256:…", "operation": {…}}` | Applies the operation (`operations.md`) and answers the project after it | `project.revision_stale` (409: `revision`); `project.operation_refused` (422, with `issues`); `project.unknown`; `project.unreadable`; `project.unwritable` |
@@ -192,3 +192,41 @@ whose type has no manifest here, of an element parameter, or any while the board
 answered `GET /api/hardware`, has only its times and its button. Deleting a clip is asked
 for twice. The blocks and the parameters of a sequence are shown and not changed. The web
 UI checks no overlap, no type and no limit: the project says the problem next to the clip.
+
+Automations (decision 0052) is one part with three lists: the automations of the project,
+its events and its schedules, each a file of its own shown as a form that opens in its
+place, and each list ending with the form that makes a new one. A file whose id cannot be
+read is not listed: the explorer shows it. The problems the project has in a file are
+shown in its form, and counted in its row.
+
+- An **event** has its name and where it comes from: an element, the phone or a request
+  to the board. One of an element chooses it among the elements whose type has triggers
+  (all of them while the board has not answered `GET /api/hardware`) and whether it
+  happens when the element turns on or off. It sends one `set_event` with only what
+  differs; with another source, the `element` and the `trigger` it had go in its `clear`.
+- A **schedule** has its name, its times (days of the week and an hour) and its windows
+  (days, from an hour to another). Each list is held whole by the form and sent whole when
+  anything in it differs (`set_schedule`), or cleared when none is left; nothing is sent
+  while a time or a window lacks a day or an hour. With schedules and no time zone in the
+  manifest, the list says so and links to Summary.
+- An **automation** has its name, whether it is in use (`enabled`), what starts it (any
+  of the events and schedules chosen, `when`), the schedules that must be open (`during`),
+  its condition (`if`) and its steps (`do`), each with buttons to move it up or down and
+  to remove it. The condition is a text: the names the board gives for the folder of the
+  file (`seen`) are under it, each a button that writes it, and the screen reads nothing
+  of it; what the board could not read, or a name it does not know, shows under the field
+  as a problem of the project, or of the change when it is refused. A step starts or stops
+  a sequence of the project, sets a variable the automation sees to a value of the
+  variable's type, or adds to one that is a number (1 when the amount is left empty). It
+  sends one `set_automation` with only what differs, each list whole; `during` and `if`
+  left empty go in its `clear`. Nothing is sent while nothing starts it or a step lacks
+  its sequence, its variable or its value.
+- A **new** event or schedule asks for its name and its folder, and is made as the least
+  there is (`create_file`: an event of the phone, a schedule with no times). A new
+  automation is the whole form plus its folder, and is made by one `create_file` with its
+  `when` and `do`, and `enabled`, `during` and `if` when it says them. The file is named
+  as the thing is, with the extension of its kind.
+- What a file names that the project does not have (an element, an event, a schedule, a
+  sequence, a variable) is shown as it is and stays unless it is taken away.
+- Deleting one deletes its file (`delete_file`), asked for twice, with the files that
+  seem to use it.

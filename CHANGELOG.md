@@ -217,6 +217,12 @@ All notable changes to this project are documented here. The format follows
 - Operations that change an event, a schedule and an automation (`set_event`,
   `set_schedule`, `set_automation`), and `create_file` makes an automation when given what
   starts it and what it does. No screen uses them yet.
+- An *Automations* part in a project's page: its automations, its events and its
+  schedules, made, changed and deleted from the phone. An automation says what starts it,
+  the schedules that must be open, its condition, written as text with the names it may
+  use offered under it, and what it does, step by step.
+- A project read from the board now says the constants and variables each folder sees
+  (`seen`).
 - `GET /api/hardware`: the board profiles and the driver manifests the board has.
 - A *Projects* tab in the web interface: the projects the board keeps, a `.primum` file
   given to the board or downloaded from it, and a project opened to see its problems and

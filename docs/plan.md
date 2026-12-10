@@ -1766,8 +1766,8 @@ control on the API there is · 5.4 the project on the board and the first edit o
     the names an automation sees (for 5.7); the open part scrolled into view when the
     five parts do not fit a narrow screen; when one of two tracks of one element goes,
     the forms of the other are made again.
-- [ ] **5.7 Automations and schedules**, in three pull requests: a, the operations on
-  events, schedules and automations; b and c, the screens.
+- [ ] **5.7 Automations and schedules**, in two pull requests: a, the operations on
+  events, schedules and automations; b, the screens.
   - **a, the operations: code done** (decision 0051, `specs/operations.md`).
     `set_event`, `set_schedule` and `set_automation` change a file named by its id; the
     times and windows of a schedule and the `when`, `during` and `do` of an automation
@@ -1790,10 +1790,23 @@ control on the API there is · 5.4 the project on the board and the first edit o
     failed before. The test that walks every state of a variable follows the rule.
     Fourth review: `1` given for `true` counted as the same value; values are compared as
     they are written now, with a test that failed before.
-  - Noted in a, not done: the web UI still offers no automation to create (its form is
-    for the screens); an operation for one time, window or action alone; ids for the
+  - Noted in a, not done: an operation for one time, window or action alone; ids for the
     steps of a `do`; a problem in a time or a window is said by the field of the
     operation (`times[0].at`), with no place in the file.
+  - **b, the screens: code done, not tried on a Pi or a real phone** (decision 0052,
+    `specs/projects-on-the-board.md`). A sixth part, *Automations*, lists the
+    automations, the events and the schedules of a project, each a form that opens in
+    its place, and each list ends with the form that makes a new one. A condition is a
+    text with the names it may use under it; the steps of an automation are moved with
+    buttons. The board gives with a project the constants and variables each folder
+    sees (`seen`), which is where an automation's names come from. Tried by hand on the
+    simulated board with a phone-sized browser, in Spanish.
+  - Noted in b, not done: trying an automation from its form (deploying is 5.8); a help
+    for the language of conditions; steps dragged; a time shown in the 24 hours of the
+    project whatever the phone prefers (the field is the browser's); the explorer still
+    makes no automation; a file moved in Files keeps its form, and one whose id cannot
+    be read is only in Files; a project read parses its `.vars` files once more, for the
+    names of each folder (to measure on a Pi with the note of 5.6).
 
 ## Phase 6 · Hardware manager
 

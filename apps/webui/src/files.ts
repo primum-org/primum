@@ -143,21 +143,22 @@ export function newId(): string {
 /** A folder as typed, without the bars a person may put around it: "scenes/" is "scenes". */
 export const tidy = (folder: string): string => folder.trim().replace(/^\/+|\/+$/g, "");
 
-const pathOf = (folder: string, stem: string, extension: string): string => {
+/** The path of a file named `stem`, of the kind `extension` says, in `folder`. */
+export const pathIn = (folder: string, stem: string, extension: string): string => {
   const above = tidy(folder);
   return (above === "" ? "" : above + SEPARATOR) + stem.trim() + extension;
 };
 
 /** The operation that makes a new, empty file of `kind`, with an id made here. */
 export function createOperation(kind: Kind, folder: string, stem: string): Operation {
-  const operation = { op: "create_file", id: newId(), path: pathOf(folder, stem, EXTENSIONS[kind]) } as const;
+  const operation = { op: "create_file", id: newId(), path: pathIn(folder, stem, EXTENSIONS[kind]) } as const;
   return NAMED.has(kind) ? { ...operation, name: stem.trim() } : operation;
 }
 
 /** The operation that leaves a file with the name and in the folder its form says; null
  * when it is there already, or no operation can name it. */
 export function moveOperation(file: FileRead, folder: string, stem: string): Operation | null {
-  const path = pathOf(folder, stem, file.extension);
+  const path = pathIn(folder, stem, file.extension);
   if (file.id === null || path === file.path) return null;
   return { op: "move_file", file: file.id, path };
 }
