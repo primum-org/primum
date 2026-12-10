@@ -100,6 +100,17 @@ decision 0050), worked out from the `.vars` and `.sec` files that read
 (`workspace.sequence_names`), whatever else is wrong with the project. Names of every
 type are given: which fit a parameter is a check of the project's (`drivers.md`).
 
+### The names a folder sees
+
+`scopes.names_seen` gives, by folder, the constants and variables a file in it sees, by
+name, each with its kind and its type: for the project's own folder and for each folder
+that has names of its own. A folder that is not listed sees what the nearest one above it
+does, so the names of an automation, also of one not made yet, are those of the folder of
+its file. The board gives them with a project as `seen` (`workspace.folder_names`, decision
+0052), worked out from the `.vars` files that read, whatever else is wrong with the
+project. An automation sets only variables, and adds only to numbers: whoever offers the
+names chooses among them by `kind` and `type`.
+
 ## Components
 
 A sequence with `parameters` is a component. Another sequence includes it with a block,
@@ -130,4 +141,3 @@ parameters.
 - Which board owns a variable (decision 0005): a package is for one board, which owns them
   all; open again with projects on several boards.
 - Element parameters that no track plays are not reported.
-- The names an automation sees are not given with a project, only those of sequences.

@@ -6,7 +6,7 @@ from uuid import UUID
 import pytest
 
 from primum_core.errors import CoreErrorCode, Severity
-from primum_core.workspace import sequence_names
+from primum_core.workspace import folder_names, sequence_names
 from project_builder import Ids, Project
 
 
@@ -609,3 +609,29 @@ def test_a_name_of_the_folder_that_an_element_parameter_has_is_not_one_to_take(
 
     # The parameter is the innermost scope: `target` is the element, never the constant.
     assert _names(project, ids, 40) == [("level", "parameter", "number")]
+
+
+def test_each_folder_says_the_names_a_file_in_it_sees_whatever_is_wrong(
+    project: Project, ids: Ids
+) -> None:
+    top = {"id": ids(12), "name": "top", "type": "number", "value": 80}
+    project.add(
+        "shop.vars",
+        "variables",
+        ids(10),
+        constants=[top],
+        variables=[_variable(ids, 11, "visits")],
+    )
+    inner = _variable(ids, 21, "inner")
+    project.add("night/night.vars", "variables", ids(20), constants=[], variables=[inner])
+    project.files[PurePosixPath("broken.vars")] = b"{"
+    _automation(project, ids, "night/late/count.auto", **{"if": "unknown > 0"})
+
+    seen = {
+        folder.as_posix(): [(each.name, each.kind, each.value_type) for each in names]
+        for folder, names in folder_names(project.files).items()
+    }
+
+    assert not project.is_valid()
+    outer = [("top", "constant", "number"), ("visits", "variable", "integer")]
+    assert seen == {".": outer, "night": [("inner", "variable", "integer"), *outer]}

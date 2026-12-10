@@ -117,6 +117,10 @@ def visible_definitions(files: Iterable[LocatedContent]) -> dict[UUID, Mapping[s
     }
 
 
+# The folder of the files that are in none: the project's own.
+ROOT = PurePosixPath(".")
+
+
 @dataclass(frozen=True)
 class Takeable:
     """A name an argument of a sequence may take its value from (``valueOf``)."""
@@ -137,6 +141,21 @@ def names_to_take(files: Iterable[LocatedContent]) -> dict[UUID, tuple[Takeable,
         file.content.id: _takeable(file.content, scopes.visible(file.location.path.parent))
         for file in files
         if isinstance(file.content, Sequence)
+    }
+
+
+def names_seen(files: Iterable[LocatedContent]) -> dict[PurePosixPath, tuple[Takeable, ...]]:
+    """The constants and variables a file sees, by folder and by name: for the project's own
+    folder and for each folder a ``.vars`` file gives names to. A folder that is not listed
+    sees what the nearest one above it does. It is what ``check_scopes`` resolves the names
+    of an automation against, for whoever offers them, also for one not made yet."""
+    scopes, _ = _scopes_of(tuple(files))
+    return {
+        folder: tuple(
+            Takeable(name, entry.definition.kind, entry.definition.value_type)
+            for name, entry in sorted(scopes.visible(folder).items())
+        )
+        for folder in sorted({ROOT, *scopes.folders})
     }
 
 

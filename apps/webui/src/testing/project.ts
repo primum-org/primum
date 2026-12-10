@@ -53,6 +53,7 @@ export const project = (
   valid: true,
   problems: [],
   names: [],
+  seen: [],
   files: [
     file("project.json", about),
     file("shop.vars", { id: "f1", kind: "variables", schemaVersion: 1, constants: [], variables }),

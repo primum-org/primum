@@ -1,11 +1,13 @@
 """Request and response bodies of the HTTP API (pydantic at this edge only, decision 0008)."""
 
+from pathlib import PurePosixPath
 from typing import TYPE_CHECKING, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from primum_core.errors import Issue
 from primum_core.preview import Preview
+from primum_core.scopes import ROOT, Takeable
 from primum_runtime.control import State
 from primum_runtime.errors import ErrorParam, PrimumError
 from primum_runtime.pairing import MAX_NAME, Device
@@ -405,8 +407,21 @@ class TakeableNameBody(_Body):
     type: str
 
 
+def _names(taken: tuple[Takeable, ...]) -> list[TakeableNameBody]:
+    return [
+        TakeableNameBody(name=each.name, kind=each.kind, type=each.value_type) for each in taken
+    ]
+
+
 class SequenceNamesBody(_Body):
     sequence: str
+    names: list[TakeableNameBody]
+
+
+class FolderNamesBody(_Body):
+    """The constants and variables a file in ``folder`` sees; ``""`` is the project's own."""
+
+    folder: str
     names: list[TakeableNameBody]
 
 
@@ -414,12 +429,15 @@ class ProjectBody(KeptProjectBody):
     """A project the board keeps: its files, and the problems it has as a whole, warnings
     included. ``valid`` is whether a package can be built from it: no problem is an error.
     ``names`` are the names an argument of each sequence may take its value from
-    (``valueOf``), whatever problems the project has: a form offers them."""
+    (``valueOf``), and ``seen`` the constants and variables a file of each folder sees, which
+    an automation names in its condition and its actions; a folder not listed sees what the
+    nearest one above it does. Both whatever problems the project has: a form offers them."""
 
     valid: bool
     files: list[ProjectFileBody]
     problems: list[IssueBody]
     names: list[SequenceNamesBody]
+    seen: list[FolderNamesBody]
 
     @classmethod
     def read(cls, project: Project) -> "ProjectBody":
@@ -435,16 +453,18 @@ class ProjectBody(KeptProjectBody):
             ],
             problems=[IssueBody.of(problem) for problem in project.problems],
             names=[
-                SequenceNamesBody(
-                    sequence=str(sequence),
-                    names=[
-                        TakeableNameBody(name=each.name, kind=each.kind, type=each.value_type)
-                        for each in names
-                    ],
-                )
+                SequenceNamesBody(sequence=str(sequence), names=_names(names))
                 for sequence, names in sorted(project.names.items())
             ],
+            seen=[
+                FolderNamesBody(folder=_folder(folder), names=_names(names))
+                for folder, names in sorted(project.seen.items())
+            ],
         )
+
+
+def _folder(folder: PurePosixPath) -> str:
+    return "" if folder == ROOT else folder.as_posix()
 
 
 def _text(content: bytes) -> str | None:
