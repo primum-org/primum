@@ -34,7 +34,7 @@ the operation changed.
 | `set_event` | what a `.evt` file says of its event | `event`, the id of the `.evt` file | `name`, `source`, `element`, `trigger` | `element`, `trigger` |
 | `set_schedule` | what a `.sched` file says of its schedule | `schedule`, the id of the `.sched` file | `name`, `times`, `windows` | `times`, `windows` |
 | `set_automation` | what a `.auto` file says of its automation | `automation`, the id of the `.auto` file | `name`, `enabled`, `when`, `during`, `if`, `do` | `enabled`, `during`, `if` |
-| `create_file` | which files there are: a new one | nothing: it gives the new file its `id` | `id`, `path` (both needed), `name`, and for an automation `when` and `do` (both needed) | |
+| `create_file` | which files there are: a new one | nothing: it gives the new file its `id` | `id`, `path` (both needed), `name`, and for an automation `when` and `do` (both needed), `enabled`, `during`, `if` | |
 | `move_file` | where a file is | `file`, its id | `path` (needed) | |
 | `delete_file` | which files there are: one fewer | `file`, its id | | |
 
@@ -139,16 +139,24 @@ sequence: named by the id of the file, only what is given changes (decision 0051
 - **What has no id is given whole.** The `times` and `windows` of a schedule, and the
   `when`, `during` and `do` of an automation, are lists of things with no id of their
   own: the list given replaces the one the file had, as `arguments` in a clip. Whoever
-  adds one time sends them all. `clear` takes away the ones a file may be without; an
-  automation always has a `when` and a `do`, so neither is cleared, and neither is given
-  empty.
+  adds one time sends them all. `clear` takes away the ones a file may be without, and
+  so does giving one of them empty (`"times": []`): the file says it in one way, without
+  the field. An automation always has a `when` and a `do`, so neither is cleared, and
+  neither is given empty.
+- **What is given whole is judged as new.** An operation is refused only for the problems
+  it adds, but nothing is left of a list or an object it replaces, so the problems the
+  old one had do not excuse the new one: a `do` whose first action lacked its `sequence`
+  is not replaced by another whose first action lacks it. The same holds for the
+  `arguments` of a clip and the `config` of an element.
+- **The ids named are written in small letters**, as an id is written: the `element` of an
+  event, the `when` and `during` of an automation and the `sequence` of its actions.
 - **An operation judges the shape, not what is named.** What refuses one is what the
   schema says of the file and what no other part of the project could make right: an
   event whose fields do not go with its source (an `element` on an event of the phone, an
   event of an element with no `trigger`), an action with the fields of another (a
   `sequence` in `set_variable`, a `set_variable` with no `value`), a window that closes when it opens
   (`schedule.window_empty`), an `if` that cannot be read (the issues of
-  `expressions.md`, at `/if`). Changing an event from an element to the phone therefore
+  `expressions.md`, at `/if`; one too long is said once, by the schema). Changing an event from an element to the phone therefore
   clears `element` and `trigger` in the same operation. Whether the element, the events,
   the schedules, the sequences and the variables named are there and seen, whether the
   names of the `if` are known and its types go together, whether the project has a time
@@ -178,7 +186,9 @@ Code: `primum_core.file_operations`.
   An automation has no empty form: it needs what starts it and what it does, so
   `create_file` of an `.auto` is given `when` and `do` (and a `name`), as `set_automation`
   takes them, and is refused without them (`schema.missing_field`) or when what they make
-  has a problem of its own. Given to a file of another kind they are refused
+  has a problem of its own. It may be given `enabled`, `during` and `if` too, so an
+  automation with a condition or a schedule, or one not yet in use, is made in one
+  operation. Given to a file of another kind, any of the five is refused
   (`schema.unexpected_field`).
 - **`move_file`** puts the same bytes at another path: another name, another folder, or
   both. Nothing that refers to the file changes, since references are by id. The extension

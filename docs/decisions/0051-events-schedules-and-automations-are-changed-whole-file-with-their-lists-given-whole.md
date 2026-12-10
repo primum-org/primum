@@ -21,7 +21,9 @@ a problem "of its own" is for each.
   and `do` replace the list the file had, as `arguments` in a clip and `config` in an
   element.
 - **An automation is created by `create_file` with its `when` and its `do`**, which are
-  needed for an `.auto` and refused for any other kind. There is no `create_automation`:
+  needed for an `.auto` and refused for any other kind. It may be given `enabled`,
+  `during` and `if` as well, so that one with a condition or a schedule, or one that is
+  off, is never in the project half made. There is no `create_automation`:
   a file is still made by one operation, whatever its kind.
 - **The problems of their own are their shape**: what the schema says, the fields of an
   event going with its source, the fields of an action going with the action, a window
@@ -29,6 +31,14 @@ a problem "of its own" is for each.
   right by another part of the project. That what they name is there and seen, that the
   names of an `if` are known and its types go together, that the project has a time zone,
   are the project's: the operation is applied and `load_workspace` lists them.
+- **What is given whole is judged as new.** The problems of the list it replaces are not
+  taken off those of the one given, as they are for the rest of the file: nothing of the
+  old list is left to excuse them. It holds for every list or object an operation gives
+  whole (`arguments` of a clip and `config` of an element too).
+- **A list given empty is the list taken away**, where it may be: the file has one way to
+  say it.
+- **The ids given are written in small letters**, as the element of a new track is
+  (decision 0048).
 - **`when` and `do` are never cleared nor left empty**: the schema asks for one at least,
   and an automation that nothing starts or that does nothing is not one.
 

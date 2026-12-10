@@ -17,6 +17,7 @@ from primum_core.errors import CoreErrorCode, Issue, Location
 from primum_core.formats import file_id, read_manifest
 from primum_core.json_values import JsonObject, is_array, is_object
 from primum_core.pointers import Step, pointer
+from primum_core.schedules import never_opens
 from primum_core.schema_validation import validate, validate_definition
 from primum_core.values import EXPECTED, check_value
 from primum_core.variants import (
@@ -264,7 +265,9 @@ def _empty_windows(document: JsonObject, location: Location) -> Iterator[Issue]:
     if not is_array(windows):
         return
     for index, window in enumerate(windows):
-        if not is_object(window) or "from" not in window or window["from"] != window.get("to"):
+        if not is_object(window) or "from" not in window:
+            continue
+        if not never_opens(window["from"], window.get("to")):
             continue
         at_window = replace(location, pointer=pointer(("windows", index)))
         yield Issue(CoreErrorCode.SCHEDULE_WINDOW_EMPTY, {"from": str(window["from"])}, at_window)
@@ -303,7 +306,8 @@ def _action_issues(document: JsonObject, location: Location) -> Iterator[Issue]:
 
 def _condition_issues(document: JsonObject, location: Location) -> Iterator[Issue]:
     condition = document.get("if")
-    if not isinstance(condition, str):
+    # One too long is what its schema says already: said once.
+    if not isinstance(condition, str) or len(condition) > expressions.MAX_LENGTH:
         return
     read = expressions.parse(condition)
     if isinstance(read, expressions.Problem):

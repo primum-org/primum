@@ -1775,6 +1775,13 @@ control on the API there is · 5.4 the project on the board and the first edit o
     An operation is refused for the shape of what it leaves (the schema, the fields of
     an event's source and of each action, a window that closes when it opens, an `if`
     that cannot be read), not for what it names.
+  - Review of a: a list given whole could replace a broken one with another broken at
+    the same place (also `arguments` in `set_clip`), since the problems it had were taken
+    off the ones it has; what is given whole is judged as new now, with tests that failed
+    before. `create_file` of an automation takes `enabled`, `during` and `if` too. A
+    condition too long is said once; a list given empty is taken away; the ids named are
+    written in small letters; the rule of the empty window is in one place
+    (`schedules.never_opens`).
   - Noted in a, not done: the web UI still offers no automation to create (its form is
     for the screens); an operation for one time, window or action alone; ids for the
     steps of a `do`; a problem in a time or a window is said by the field of the

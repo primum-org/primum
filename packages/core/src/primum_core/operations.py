@@ -32,6 +32,7 @@ from primum_core.documents import (
     holds_id,
     is_id,
     json_object,
+    with_ids_as_written,
     written,
 )
 from primum_core.errors import CoreErrorCode, Issue, Location
@@ -190,7 +191,8 @@ def apply_operation(files: Files, operation: object) -> Parsed[Files]:
         return Parsed(None, _unwritable(target, after))
     if _holds_only_json(before) and _dumped(before) == _dumped(after):
         return Parsed(files)
-    added = _added(target.issues_of(before), target.issues_of(after), NAME_FIELD in document)
+    had = _kept(target.issues_of(before), target.steps, kind, document)
+    added = _added(had, target.issues_of(after), NAME_FIELD in document)
     if added:
         return Parsed(None, tuple(sorted(added, key=_by_place)))
     return Parsed({**files, target.path: written(after)})
@@ -221,6 +223,28 @@ def _added(before: frozenset[Issue], after: frozenset[Issue], renamed: bool) -> 
         return after - before
     had = {_unnamed(issue) for issue in before}
     return frozenset(issue for issue in after if _unnamed(issue) not in had)
+
+
+def _kept(
+    before: frozenset[Issue], steps: tuple[Step, ...], kind: _Kind, operation: JsonObject
+) -> frozenset[Issue]:
+    """The problems the object had in what the operation does not give whole. A list or an
+    object given replaces the one there was: nothing of the old one is left, so what is
+    wrong in the new one is new, even where the old one had the same fault at the same
+    place."""
+    replaced = tuple(
+        pointer((*steps, name))
+        for name, value in operation.items()
+        if name in kind.settable and (is_array(value) or is_object(value))
+    )
+    return frozenset(issue for issue in before if not _is_under(issue, replaced))
+
+
+def _is_under(issue: Issue, places: tuple[str, ...]) -> bool:
+    place = issue.location.pointer if issue.location else None
+    if place is None:
+        return False
+    return any(place == given or place.startswith(f"{given}/") for given in places)
 
 
 def _unnamed(issue: Issue) -> Issue:
@@ -558,12 +582,20 @@ def _edited(
     """The fields the operation sets, set, and the ones it clears, gone; written in the order
     of the schema, so a file reads the same whoever edited it. A field the schema does not
     know (a misspelling) is kept, after the others: it is a problem to show, not to lose."""
-    cleared = as_list(operation.get(CLEAR_FIELD, []))
-    set_ = {name: value for name, value in operation.items() if name in kind.settable}
+    given = {name: value for name, value in operation.items() if name in kind.settable}
+    emptied = [name for name, value in given.items() if _is_taken_away(kind, value, name)]
+    cleared = [*as_list(operation.get(CLEAR_FIELD, [])), *emptied]
+    set_ = with_ids_as_written(given) if kind.whole is not None else given
     merged = {**fields, **set_}
     known = [name for name in order if name in merged]
     unknown = [name for name in merged if name not in order]
     return {name: merged[name] for name in (*known, *unknown) if name not in cleared}
+
+
+def _is_taken_away(kind: _Kind, value: object, name: str) -> bool:
+    """Whether giving ``value`` takes the field away: a list with nothing in it, of a field
+    that may be cleared, is that field cleared, so a file says it in one way only."""
+    return name in kind.clearable and is_array(value) and len(value) == 0
 
 
 def _holds_only_json(value: object) -> bool:
@@ -708,7 +740,7 @@ KINDS: Mapping[str, _Kind] = {
     "set_automation": _kind(
         "automation", "name enabled when during if do", "enabled during if", whole=AUTOMATIONS
     ),
-    "create_file": _kind(None, "id path name when do", required="id path"),
+    "create_file": _kind(None, "id path name enabled when during if do", required="id path"),
     "move_file": _kind(FILE_FIELD, "path", required="path"),
     "delete_file": _kind(FILE_FIELD, ""),
 }

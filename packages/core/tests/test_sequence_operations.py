@@ -340,3 +340,17 @@ def test_a_new_clip_does_not_go_on_a_track_whose_clips_are_no_list() -> None:
     tracks = as_list(_sequence(after)["tracks"])
     assert tracks[0] == {"element": LED, "clips": "none"}
     assert as_object(tracks[1])["element"] == LED
+
+
+def test_arguments_given_whole_are_judged_as_new_whatever_the_ones_before_had() -> None:
+    both = {"name": "to", "value": 1, "valueOf": "brightness"}
+    rise = {"id": RISE, "atMs": 0, "durationMs": 2000, "action": "fade", "arguments": [both]}
+    files = _project(tracks=[{"element": LED, "clips": [rise]}])
+    other = [{"name": "level", "value": 2, "valueOf": "dim"}]
+
+    issues = _refused({"op": "set_clip", "clip": RISE, "arguments": other}, files)
+
+    unexpected = {"field": "tracks[0].clips[0].arguments[0].valueOf"}
+    assert issues == [
+        (CoreErrorCode.SCHEMA_UNEXPECTED_FIELD, unexpected, "/tracks/0/clips/0/arguments/0/valueOf")
+    ]

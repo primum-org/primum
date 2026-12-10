@@ -279,3 +279,115 @@ def test_create_file_of_another_kind_takes_neither_what_starts_it_nor_what_it_do
     refused = _refused({**create, "when": [DOOR_ID]})
 
     assert refused == [(CoreErrorCode.SCHEMA_UNEXPECTED_FIELD, {"field": "when"}, None)]
+
+
+def test_a_list_given_whole_is_judged_as_new_whatever_the_one_it_replaces_had() -> None:
+    files = _project(do=[{"action": "start_sequence"}])
+    files[HOURS] = _file(
+        "schedule", HOURS_ID, name="Hours", windows=[{"days": WEEK, "from": "10:00", "to": "10:00"}]
+    )
+
+    bare = _refused(
+        {"op": "set_automation", "automation": GREET_ID, "do": [{"action": "stop_sequence"}]}, files
+    )
+    empty = _refused(
+        {
+            "op": "set_schedule",
+            "schedule": HOURS_ID,
+            "windows": [{"days": ["sat"], "from": "10:00", "to": "10:00"}],
+        },
+        files,
+    )
+
+    assert bare == [(CoreErrorCode.SCHEMA_MISSING_FIELD, {"field": "do[0].sequence"}, "/do/0")]
+    assert empty == [(CoreErrorCode.SCHEDULE_WINDOW_EMPTY, {"from": "10:00"}, "/windows/0")]
+
+
+def test_a_condition_too_long_is_said_once() -> None:
+    long = " or ".join(["visits > 0"] * 40)
+
+    issues = _refused({"op": "set_automation", "automation": GREET_ID, "if": long})
+
+    assert [(code, place) for code, _, place in issues] == [(CoreErrorCode.SCHEMA_TOO_LONG, "/if")]
+
+
+def test_a_list_given_empty_is_a_list_taken_away() -> None:
+    files = _applied({"op": "set_schedule", "schedule": HOURS_ID, "times": [], "windows": []})
+
+    assert list(_read(files, HOURS)) == ["id", "kind", "schemaVersion", "name"]
+
+
+def test_what_is_named_is_written_as_an_id_is() -> None:
+    upper = str.upper
+    do = [{"action": "start_sequence", "sequence": upper(NEW)}]
+
+    files = _applied({"op": "set_event", "event": DOOR_ID, "element": upper(NEW)})
+    files = _applied(
+        {
+            "op": "set_automation",
+            "automation": GREET_ID,
+            "when": [upper(DOOR_ID)],
+            "during": [upper(HOURS_ID)],
+            "do": [*do, {"action": "stop_sequence", "sequence": upper(SHOW)}],
+        },
+        files,
+    )
+    made = _applied(
+        {
+            "op": "create_file",
+            "id": NEW,
+            "path": "late.auto",
+            "name": "Late",
+            "when": [upper(DOOR_ID)],
+            "do": do,
+        },
+        files,
+    )
+
+    greet = _read(files, GREET)
+    assert _read(files, DOOR)["element"] == NEW
+    assert (greet["when"], greet["during"]) == ([DOOR_ID], [HOURS_ID])
+    assert greet["do"] == [
+        {"action": "start_sequence", "sequence": NEW},
+        {"action": "stop_sequence", "sequence": SHOW},
+    ]
+    late = _read(made, PurePosixPath("late.auto"))
+    assert (late["when"], late["do"]) == ([DOOR_ID], [{**do[0], "sequence": NEW}])
+
+
+def test_create_file_makes_an_automation_with_all_it_may_say_from_the_start() -> None:
+    files = _applied(
+        {
+            "op": "create_file",
+            "id": NEW,
+            "path": "late.auto",
+            "name": "Late",
+            "enabled": False,
+            "when": [DOOR_ID],
+            "during": [HOURS_ID],
+            "if": "visits > 0",
+            "do": [{"action": "start_sequence", "sequence": SHOW}],
+        }
+    )
+    unreadable = _refused(
+        {
+            "op": "create_file",
+            "id": NEW,
+            "path": "late.auto",
+            "name": "Late",
+            "when": [DOOR_ID],
+            "if": "visits >",
+            "do": [{"action": "start_sequence", "sequence": SHOW}],
+        }
+    )
+    other = _refused(
+        {"op": "create_file", "id": NEW, "path": "late.sched", "name": "Late", "enabled": True}
+    )
+
+    late = _read(files, PurePosixPath("late.auto"))
+    assert list(late) == [
+        "id", "kind", "schemaVersion", "name", "enabled", "when", "during", "if", "do"
+    ]  # fmt: skip
+    assert (late["enabled"], late["during"], late["if"]) == (False, [HOURS_ID], "visits > 0")
+    assert [code for code, _, _ in unreadable] == [CoreErrorCode.EXPRESSION_SYNTAX]
+    assert other == [(CoreErrorCode.SCHEMA_UNEXPECTED_FIELD, {"field": "enabled"}, None)]

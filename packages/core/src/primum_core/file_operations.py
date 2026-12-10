@@ -21,6 +21,7 @@ from primum_core.documents import (
     documents,
     file_with_id,
     holds_id,
+    with_ids_as_written,
     written,
 )
 from primum_core.errors import CoreErrorCode, Issue
@@ -43,9 +44,10 @@ EMPTY: Mapping[str, JsonObject] = {
     ".sched": {},
     ".auto": {},
 }
-# The fields a new file of a kind is given besides its name: it must have them all, and a
-# file of another kind takes none of them.
-GIVEN: Mapping[str, tuple[str, ...]] = {".auto": ("when", "do")}
+# The fields a new file of a kind is given besides its name: the ones it must have, and the
+# ones it may. A file of another kind takes none of them.
+NEEDED: Mapping[str, tuple[str, ...]] = {".auto": ("when", "do")}
+GIVEN: Mapping[str, tuple[str, ...]] = {".auto": ("enabled", "when", "during", "if", "do")}
 GIVEN_FIELDS = tuple(field for fields in GIVEN.values() for field in fields)
 # The kinds that have a name, and whether they must: a `.vars` file has none.
 NAMED: Mapping[str, bool] = {
@@ -133,11 +135,11 @@ def _name_issues(extension: str, operation: JsonObject) -> Iterator[Issue]:
 
 def _given_issues(extension: str, operation: JsonObject) -> Iterator[Issue]:
     """A field a new file of this kind must be given and is not, or one it does not take."""
-    needed = GIVEN.get(extension, ())
+    needed, taken = NEEDED.get(extension, ()), GIVEN.get(extension, ())
     for field in GIVEN_FIELDS:
         if field in needed and field not in operation:
             yield Issue(CoreErrorCode.SCHEMA_MISSING_FIELD, {"field": field})
-        if field not in needed and field in operation:
+        if field not in taken and field in operation:
             yield Issue(CoreErrorCode.SCHEMA_UNEXPECTED_FIELD, {"field": field})
 
 
@@ -177,5 +179,5 @@ def _new(extension: str, id_: UUID, operation: JsonObject) -> JsonObject:
     fixed = as_object(SCHEMAS[schema]["properties"])
     said = {field: as_object(fixed[field])["const"] for field in (KIND_FIELD, VERSION_FIELD)}
     named = {NAME_FIELD: operation[NAME_FIELD]} if NAME_FIELD in operation else {}
-    given = {field: operation[field] for field in GIVEN.get(extension, ())}
-    return {ID_FIELD: str(id_), **said, **named, **EMPTY[extension], **given}
+    given = {field: operation[field] for field in GIVEN.get(extension, ()) if field in operation}
+    return {ID_FIELD: str(id_), **said, **named, **EMPTY[extension], **with_ids_as_written(given)}

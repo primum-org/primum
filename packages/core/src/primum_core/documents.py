@@ -96,3 +96,35 @@ def at(document: object, steps: tuple[Step, ...]) -> object:
     for step in steps:
         document = as_list(document)[step] if isinstance(step, int) else as_object(document)[step]
     return document
+
+
+# The fields of an event and of an automation that name something by its id, and for a
+# list of objects, the fields of each that do.
+REFERENCES: Mapping[str, tuple[str, ...]] = {
+    "element": (),
+    "when": (),
+    "during": (),
+    "do": ("sequence",),
+}
+
+
+def with_ids_as_written(fields: JsonObject) -> JsonObject:
+    """``fields`` with the ids they name in small letters, as Primum writes an id, so a file
+    says the same whoever wrote the operation. What is no text is left for its schema."""
+    return {
+        name: _as_written(value, REFERENCES[name]) if name in REFERENCES else value
+        for name, value in fields.items()
+    }
+
+
+def _as_written(value: object, inner: tuple[str, ...]) -> object:
+    if isinstance(value, str):
+        return value.lower()
+    if is_array(value):
+        return [_as_written(item, inner) for item in value]
+    if is_object(value):
+        return {
+            name: item.lower() if name in inner and isinstance(item, str) else item
+            for name, item in value.items()
+        }
+    return value
