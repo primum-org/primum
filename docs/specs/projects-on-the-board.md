@@ -128,16 +128,20 @@ of the project as a tree, the project's own first. Variables, Sequences and Auto
 show what is in the folder chosen, and make what is new there; Summary and Hardware are of
 the whole project. Each folder of the tree has what is done with it: a new folder inside
 it, renamed or moved (its name, typed, and the folder it goes inside, chosen among the
-ones there are that are not inside it), deleted (asked for twice). A whole folder is one
+ones there are that are not inside it), deleted (asked for twice). The name of a folder is
+one name, made from what is typed as the name of a file is: a bar in it is a space. A whole folder is one
 operation for each of its files, each on the revision the one before left: the first that
 is refused stops the rest and leaves the ones before it made. A project has no folders of
 its own (`operations.md`): a new one is kept by the page, not the board, until something
 is made in it, and is forgotten with the page. The folder chosen is not in the address:
-it starts as the project's own. One that is moved takes the choice along; one that is
-gone leaves the nearest above it chosen.
+it starts as the project's own. One that is moved takes the choice along, and the new
+folders inside it; one that is gone leaves the nearest above it chosen; a new one that is
+forgotten takes the new ones inside it along.
 
 A sequence, an event, a schedule and an automation each have, in their form, what moves
-them to another folder (`move_file`, the name of the file kept). A variable, a constant, a
+them to another folder (`move_file`, the name of the file kept). One moved out of the
+folder chosen takes the choice to where it went, so it stays in sight and its form says
+it was moved. A variable, a constant, a
 board and an element are not moved: there is no operation for it. The files no part shows
 (not a project file, an id that cannot be read, an id two files have) are listed in
 Summary, each with why nothing is done with it there. There is no part that lists the
@@ -193,9 +197,12 @@ type and value; the id made by the browser). In a folder with no `.vars` file th
 are empty, and the first thing made there makes the file first (`create_file`,
 `variables.vars`), as a change of its own; if that is refused, nothing else is sent. Two
 `.vars` files in one folder are a section each, called by its path; a file whose id cannot
-be read takes nothing new. Under them, the variables and the constants of the folders
-above are listed, the nearest first and without the ones a nearer folder names again:
-they are not changed there, and pressing one chooses its folder. A variable's
+be read takes nothing new. Under them, the variables and the constants of other folders
+that the folder sees are listed (`variables-and-scopes.md`): every one of the folders
+above, the nearest first, and the ones the folder or a folder above imports, while `seen`
+has their name for the folder. None hides another: two of one name in sight are a problem
+of the project, and both are listed. They are not changed there, and pressing one chooses
+its folder. A variable's
 form has its name and type with the rest and sends one `set_variable` with only what
 differs; a constant's sends one `set_constant`. A type that is another starts from an
 empty value unless both are numbers, is sent with that value, and, when it is no number,

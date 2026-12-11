@@ -91,6 +91,9 @@ export function foldersOf(files: readonly FileRead[]): string[] {
 
 // --- Folders ----------------------------------------------------------------------------
 
+/** A folder as its parts, the outermost first; none for the project's own. */
+export const partsOf = (folder: string): string[] => (folder === ROOT ? [] : folder.split(SEPARATOR));
+
 /** What whoever shows a project gives the forms below it: the folders there are to choose. */
 export const FOLDERS: InjectionKey<ComputedRef<readonly string[]>> = Symbol("folders");
 
@@ -198,16 +201,27 @@ function cutTo(text: string, bytes: number): string {
   return kept;
 }
 
-/** The name of the file of something a person named `name`, without its extension: the
- * name with a space where it has what no file name holds, and `kind` when that leaves
- * nothing. The name itself is kept as written, in the file. */
-export function stemFor(kind: Kind, name: string): string {
-  const plain = name.replace(NOT_IN_A_FILE_NAME, " ").replace(DOTS_AND_SPACES_FIRST, "");
-  const fitting = cutTo(plain, MAX_NAME_BYTES - bytesOf(EXTENSIONS[kind]) - bytesOf(NOT_A_DEVICE)).trim();
-  if (fitting === "") return kind;
+// What a person typed as one name a file system holds, in no more than `bytes`: a space
+// where it has what no name holds, nothing hidden, no device. Nothing when that leaves none.
+function nameFrom(typed: string, bytes: number): string {
+  const plain = typed.replace(NOT_IN_A_FILE_NAME, " ").replace(DOTS_AND_SPACES_FIRST, "");
+  const fitting = cutTo(plain, bytes - bytesOf(NOT_A_DEVICE)).trim();
   const first = (fitting.split(".")[0] ?? "").trimEnd();
   return DEVICE.test(first) ? first + NOT_A_DEVICE + fitting.slice(first.length) : fitting;
 }
+
+/** The name of the file of something a person named `name`, without its extension: the
+ * name with a space where it has what no file name holds, and `kind` when that leaves
+ * nothing. The name itself is kept as written, in the file. */
+export const stemFor = (kind: Kind, name: string): string =>
+  nameFrom(name, MAX_NAME_BYTES - bytesOf(EXTENSIONS[kind])) || kind;
+
+/** The name of a folder from what a person typed for it: one name, never a path, so a bar
+ * in it is a space as anything else no name holds. Nothing when that leaves none. */
+export const folderNameFor = (typed: string): string => nameFrom(typed, MAX_NAME_BYTES);
+
+/** The path of the folder named `name` inside `inside`. */
+export const folderIn = (inside: string, name: string): string => (inside === ROOT ? "" : inside + SEPARATOR) + name;
 
 /** The path of the new file of something of `kind` a person named `name`, in `folder`. */
 export const pathFor = (kind: Kind, folder: string, name: string): string =>

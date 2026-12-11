@@ -1846,6 +1846,14 @@ control on the API there is · 5.4 the project on the board and the first edit o
     when the file appeared and lost what was typed, and why, if the variable was refused.
     The section is keyed by its folder. The test answered the first change without the
     file, which no board does; it now answers as the board would.
+  - From a second review of b, each with a test that failed before: the names of other
+    folders hid one a nearer folder repeats, which `core` calls a problem and does not
+    shadow, and left out what is imported (now all of the folders above, and the imports
+    the board's `seen` has); a folder moved left its new, empty folders behind in the tree,
+    and a new folder with a new one inside could not be forgotten; a bar typed in the name
+    of a folder made a path (it is a space now, as in a file's name); a thing moved to
+    another folder vanished without a word (the page follows it and its form says so).
+    The label of a folder was written in four components and is in `folderNames.ts`.
   - Noted in b, not done: a variable, a constant, a board or an element cannot be moved to
     another folder (no operation for it); a `.vars` or `.hw` file is not deleted by itself;
     the folder chosen is not in the address, so a reload starts at the project's own; the

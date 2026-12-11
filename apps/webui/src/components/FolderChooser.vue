@@ -7,7 +7,8 @@ import { computed, ref } from "vue";
 
 import AppIcon from "@/components/AppIcon.vue";
 import FolderForm from "@/components/FolderForm.vue";
-import { filesIn, folderRows, ROOT, tidy, type FileRead, type FolderRow } from "@/files";
+import { filesIn, folderIn, folderNameFor, folderRows, ROOT, type FileRead, type FolderRow } from "@/files";
+import { folderLabel } from "@/folderNames";
 import { t } from "@/i18n";
 import type { Change } from "@/saving";
 
@@ -28,7 +29,6 @@ const open = ref(false);
 const doing = ref<{ path: string; what: Doing } | null>(null);
 const added = ref("");
 
-const labelOf = (path: string): string => (path === ROOT ? t("folders.project") : path.split("/").join(" / "));
 const nameOf = (row: FolderRow): string => (row.path === ROOT ? t("folders.project") : row.name);
 const isEmpty = (path: string): boolean => path !== ROOT && filesIn(props.files, path).length === 0;
 const isDoing = (path: string, what: Doing): boolean => doing.value?.path === path && doing.value.what === what;
@@ -45,9 +45,9 @@ function toggle(path: string, what: Doing): void {
 }
 
 function add(inside: string): void {
-  const name = tidy(added.value);
+  const name = folderNameFor(added.value);
   if (name === "") return;
-  const path = inside === ROOT ? name : `${inside}/${name}`;
+  const path = folderIn(inside, name);
   emit("add", path);
   choose(path);
 }
@@ -62,7 +62,7 @@ function moved(from: string, to: string): void {
   <details class="fold chooser" :open="open" @toggle="open = ($event.target as HTMLDetailsElement).open">
     <summary>
       <span class="secondary">{{ t("folders.folder") }}</span>
-      <span class="row-name">{{ labelOf(folder) }}</span>
+      <span class="row-name">{{ folderLabel(folder) }}</span>
     </summary>
     <ul class="chooser-tree" :aria-label="t('folders.all')">
       <li v-for="row in rows" :key="row.path" :style="{ '--depth': row.depth }">
@@ -113,7 +113,7 @@ function moved(from: string, to: string): void {
             >
             <span>{{ t("folders.new_hint") }}</span>
           </label>
-          <button class="button" type="submit" :disabled="tidy(added) === ''">{{ t("folders.add") }}</button>
+          <button class="button" type="submit" :disabled="folderNameFor(added) === ''">{{ t("folders.add") }}</button>
         </form>
         <FolderForm
           v-if="isDoing(row.path, 'move') || isDoing(row.path, 'delete')" :key="doing?.what ?? ''" class="chooser-doing"

@@ -7,6 +7,7 @@ import {
   filesOf,
   folderDeletions,
   folderMoves,
+  folderNameFor,
   folderRows,
   foldersAbove,
   foldersOf,
@@ -249,4 +250,13 @@ test("who uses a file is told only among the files the explorer shows", () => {
 
   expect(usersOf(hidden, at(filesOf(hidden), "hardware.hw"))).toEqual(["scenes/night/close.sec"]);
   expect(usersOf(withManifest, at(filesOf(withManifest), "hardware.hw"))).toEqual([]);
+});
+
+test("the name of a folder made from what was typed is one name: no bar, nothing hidden, no device, or nothing", () => {
+  expect(folderNameFor(" scenes ")).toBe("scenes");
+  expect(folderNameFor("x/y\\z")).toBe("x y z");
+  expect(folderNameFor("/night/")).toBe("night");
+  expect(folderNameFor(".hidden")).toBe("hidden");
+  expect(folderNameFor("CON")).toBe("CON_");
+  expect(folderNameFor(" / ")).toBe("");
 });

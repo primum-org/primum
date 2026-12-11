@@ -1,12 +1,24 @@
 <script setup lang="ts">
 // What is done with a whole folder: renamed (its name), moved (the folder it is inside,
-// chosen among the ones there are) or deleted. There is no
+// chosen among the ones there are) or deleted. Its name is one name: a bar typed in it is
+// no folder inside another. There is no
 // operation on a folder, so each of its files is moved or deleted in turn, each a change of
 // the project: one the project refuses stops the rest, and the form says how far it got.
 import { computed, ref } from "vue";
 
 import SaveOutcome from "@/components/SaveOutcome.vue";
-import { filesIn, folderDeletions, folderMoves, folderOf, folderRows, isWithin, ROOT, tidy, type FileRead } from "@/files";
+import {
+  filesIn,
+  folderDeletions,
+  folderIn,
+  folderMoves,
+  folderNameFor,
+  folderOf,
+  folderRows,
+  isWithin,
+  type FileRead,
+} from "@/files";
+import { folderLabel } from "@/folderNames";
 import { t } from "@/i18n";
 import { useSeries, type Change } from "@/saving";
 import { session } from "@/session";
@@ -27,11 +39,10 @@ const emit = defineEmits<{ close: [] }>();
 
 const name = ref(props.folder.slice(props.folder.lastIndexOf("/") + 1));
 const inside = ref(folderOf(props.folder));
-const named = computed(() => tidy(name.value) !== "");
+const named = computed(() => folderNameFor(name.value) !== "");
 // Where it would be: no folder is put inside itself, so those are not offered.
 const offered = computed(() => folderRows(props.folders).filter((row) => !isWithin(row.path, props.folder)));
-const to = computed(() => (inside.value === ROOT ? "" : `${inside.value}/`) + tidy(name.value));
-const labelOf = (path: string): string => (path === ROOT ? t("folders.project") : path.split("/").join(" / "));
+const to = computed(() => folderIn(inside.value, folderNameFor(name.value)));
 const series = useSeries(props.change);
 const shown = computed(() => `${props.folder}/`);
 const held = computed(() => filesIn(props.files, props.folder));
@@ -73,7 +84,7 @@ async function remove(): Promise<void> {
       <label class="form-field">
         <span>{{ t("folders.inside") }}</span>
         <select v-model="inside" class="field" :disabled="!session.online">
-          <option v-for="row in offered" :key="row.path" :value="row.path">{{ labelOf(row.path) }}</option>
+          <option v-for="row in offered" :key="row.path" :value="row.path">{{ folderLabel(row.path) }}</option>
         </select>
         <span>{{ t("files.folder_each", { count: deletions.length }) }}</span>
         <span v-if="moves.length > 0">{{ t("files.folder_scope") }}</span>

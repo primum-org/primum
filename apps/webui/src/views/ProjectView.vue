@@ -23,7 +23,7 @@ import ProjectForm from "@/components/ProjectForm.vue";
 import ProjectParts from "@/components/ProjectParts.vue";
 import SequencesPart from "@/components/SequencesPart.vue";
 import VariablesPart from "@/components/VariablesPart.vue";
-import { filesOf, FOLDERS, followed, foldersOf, ROOT, shownFolder } from "@/files";
+import { filesOf, FOLDERS, folderOf, followed, foldersOf, isWithin, ROOT, shownFolder } from "@/files";
 import type { Operation } from "@/generated/formats";
 import { t } from "@/i18n";
 import { askKnown, known } from "@/known";
@@ -74,13 +74,24 @@ function addFolder(path: string): void {
   if (!folders.value.includes(path)) added.value = [...added.value, path];
 }
 
+// The new folders inside it are forgotten with it: one left would keep it in the tree.
 function dropFolder(path: string): void {
-  added.value = added.value.filter((each) => each !== path);
+  added.value = added.value.filter((each) => !isWithin(each, path));
 }
 
-// A folder that was moved takes along whoever was looking at it, or inside it.
+// A folder that was moved takes along whoever was looking at it, or inside it, and the new
+// folders inside it that the board knows nothing of.
 function folderMoved(from: string, to: string): void {
   chosen.value = followed(chosen.value, from, to);
+  added.value = added.value.map((each) => followed(each, from, to));
+}
+
+// A file taken out of the folder that is shown is followed to where it went: what was
+// moved stays in sight, in its form, and the folder above the parts says where it is now.
+function followMoved(operation: Operation, before: ProjectBody): void {
+  if (operation.op !== "move_file" || operation.path === undefined) return;
+  const was = filesOf(before).find((each) => each.id === operation.file);
+  if (was !== undefined && was.folder === folder.value) chosen.value = folderOf(operation.path);
 }
 
 function forget(): void {
@@ -153,9 +164,13 @@ async function apply(operation: Operation): Promise<Outcome> {
   if (project.value === null) return { problem: null, issues: [] };
   const asked = props.id;
   try {
-    const answer = await api.operate(asked, project.value.revision, operation);
+    const before = project.value;
+    const answer = await api.operate(asked, before.revision, operation);
     // Another project was opened meanwhile: the answer is of the one that was left.
-    if (asked === props.id) show(answer);
+    if (asked === props.id) {
+      followMoved(operation, before);
+      show(answer);
+    }
     return { problem: null, issues: [] };
   } catch (failure) {
     if (failure instanceof ApiError && failure.unpaired) {

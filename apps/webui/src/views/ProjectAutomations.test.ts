@@ -359,3 +359,23 @@ test("while the board has not said what it knows, an event offers every element"
 
   expect(options(labelled(fold(view, "Door"), "Element"))).toEqual(["Choose an element", "Window LED", "Sensor"]);
 });
+
+test("an event moved to another folder is still in sight, in the folder it went to, and says it was moved", async () => {
+  const before = having([eventFile(), scheduleFile({}, "night/hours.sched")]);
+  const after = having([eventFile({}, "night/door.evt"), scheduleFile({}, "night/hours.sched")], { revision: "sha256:two" });
+  const asked = boardWith(before, [json(after)]);
+  const view = await show();
+  const form = fold(view, "Door");
+  (form.element as HTMLDetailsElement).open = true;
+  const move = form.findAll(".fold").find((each) => each.get("summary").text() === "Move to another folder");
+  if (move === undefined) throw new Error("no way to move it");
+
+  await move.get("select").setValue("night");
+  await save(move);
+
+  expect(operations(asked)).toEqual([{ op: "move_file", file: DOOR, path: "night/door.evt" }]);
+  expect(view.get(".chooser summary .row-name").text()).toBe("night");
+  const moved = fold(view, "Door");
+  expect((moved.element as HTMLDetailsElement).open).toBe(true);
+  expect(moved.get("[role=status]").text()).toBe("Moved. This is the folder it is in now.");
+});

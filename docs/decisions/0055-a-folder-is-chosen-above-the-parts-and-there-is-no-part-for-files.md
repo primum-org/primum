@@ -23,18 +23,22 @@ keep a large project in order) was nowhere to be seen.
 - **A new folder is only a place until something is in it.** A project has no folders of
   its own, so the page keeps the new one, says it is empty, and forgets it with the page.
   Nothing is asked of the board for it.
-- **No path is typed.** A folder is renamed by its name and moved by choosing the folder it
+- **No path is typed.** The name of a folder is one name: what no name holds, a bar
+  included, is a space. A folder is renamed by its name and moved by choosing the folder it
   goes inside, among the ones that are not inside it; to move it into one that is not there
   yet, that one is made first. What is a file of its own is moved by choosing too.
 - **No form asks for a folder or a file name.** What is made is made in the folder chosen;
   its file is named from its name (a sequence, an event, a schedule, an automation) or
   after its kind (`variables.vars`, `hardware.hw`). The first variable or constant of a
   folder makes its `.vars` file, as a change of its own before it.
-- **What a folder sees from above is shown, greyed, under its own variables**: the nearest
-  first, without the names a nearer folder has again. It is read there and changed in its
+- **What a folder sees of other folders is shown, greyed, under its own variables**: all of
+  the folders above, the nearest first, and what is imported, taken from what the board
+  says the folder sees. No name hides another, since `core` has no shadowing: two of one
+  name in sight are a problem, and both are listed. It is read there and changed in its
   folder, which pressing it chooses.
 - **What is a file of its own is moved from its form** (`move_file`): a sequence, an event,
-  a schedule, an automation. A sequence is deleted from its page, which only Files did.
+  a schedule, an automation. The page follows it to the folder it went to, so that it is
+  still in sight and says it was moved. A sequence is deleted from its page, which only Files did.
 - **The files no part shows are listed in Summary**, each with why nothing is done with it.
 - **The folder chosen is state of the page**, not of the address: an address still names a
   part and a sequence, and a sequence's page is shown whatever folder is chosen.
