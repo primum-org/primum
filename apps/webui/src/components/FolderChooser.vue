@@ -57,6 +57,13 @@ function moved(from: string, to: string): void {
   emit("moved", from, to);
   doing.value = null;
 }
+
+// The new folders inside a folder that was deleted are forgotten with it, as with one
+// that had nothing in it.
+function removed(folder: string): void {
+  emit("drop", folder);
+  doing.value = null;
+}
 </script>
 
 <template>
@@ -118,7 +125,7 @@ function moved(from: string, to: string): void {
         <FolderForm
           v-if="isDoing(row.path, 'move') || isDoing(row.path, 'delete')" :key="doing?.what ?? ''" class="chooser-doing"
           :folder="row.path" :what="isDoing(row.path, 'move') ? 'move' : 'delete'" :files="files" :folders="folders" :change="change"
-          :moved="moved" @close="doing = null"
+          :moved="moved" :removed="removed" @close="doing = null"
         />
       </li>
     </ul>

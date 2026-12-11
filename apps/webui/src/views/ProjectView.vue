@@ -23,7 +23,7 @@ import ProjectForm from "@/components/ProjectForm.vue";
 import ProjectParts from "@/components/ProjectParts.vue";
 import SequencesPart from "@/components/SequencesPart.vue";
 import VariablesPart from "@/components/VariablesPart.vue";
-import { filesOf, FOLDERS, folderOf, followed, foldersOf, isWithin, ROOT, shownFolder } from "@/files";
+import { filesOf, FOLDERS, folderOf, followed, foldersAbove, foldersOf, isWithin, ROOT, shownFolder } from "@/files";
 import type { Operation } from "@/generated/formats";
 import { t } from "@/i18n";
 import { askKnown, known } from "@/known";
@@ -65,7 +65,10 @@ watch(
 const chosen = ref(ROOT);
 const added = ref<string[]>([]);
 const files = computed(() => (project.value === null ? [] : filesOf(project.value)));
-const folders = computed(() => [...new Set([...foldersOf(files.value), ...added.value])]);
+// The folders above a new one are folders too, even once their last file is elsewhere: the
+// tree draws them, so they are ones to choose.
+const pending = computed(() => added.value.flatMap((each) => [each, ...foldersAbove(each)]).filter((each) => each !== ROOT));
+const folders = computed(() => [...new Set([...foldersOf(files.value), ...pending.value])]);
 // The folder asked for while it is there; the nearest above it once it is gone.
 const folder = computed(() => shownFolder(folders.value, chosen.value));
 provide(FOLDERS, folders);
