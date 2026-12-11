@@ -187,6 +187,7 @@ class CoreErrorCode(StrEnum):
     OPERATION_WRONG_FILE_KIND = "operation.wrong_file_kind"  # path, extension
     OPERATION_UNKNOWN_FILE = "operation.unknown_file"  # id
     OPERATION_PATH_UNSAFE = "operation.path_unsafe"  # path
+    OPERATION_UNKNOWN_FOLDER = "operation.unknown_folder"  # folder
     OPERATION_PATH_TAKEN = "operation.path_taken"  # path
     OPERATION_PATH_NOT_A_PROJECT_FILE = "operation.path_not_a_project_file"  # path
     OPERATION_PATH_CHANGES_TYPE = "operation.path_changes_type"  # path, extension

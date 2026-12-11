@@ -290,14 +290,9 @@
     "files.deleting": "Borrando…",
     "files.delete_confirm": "{name} se quitará del proyecto. No se guarda nada de él: no se puede recuperar.",
     "files.delete_used": "Estos ficheros parecen usar algo suyo, y se quedarían con un problema:",
-    "files.folder_each": "Sus ficheros ({count}) se mueven uno tras otro: cada uno es un cambio del proyecto por sí solo.",
-    "files.folder_fixed": "{count} de sus ficheros no se pueden mover ni borrar desde aquí, y se quedarán donde están.",
-    "files.folder_delete_confirm": "Los ficheros de {name} ({count}) se quitarán del proyecto, uno tras otro. No se guarda nada de ellos: no se pueden recuperar.",
-    "files.folder_in_the_way": "No se mueve nada: un fichero de esta carpeta caería donde ya hay otro ({paths}). Sus secuencias, eventos, horarios y automatizaciones se pueden seguir moviendo de uno en uno, cada uno desde su formulario.",
-    "files.folder_partial": "Se ha parado a medias: se hicieron {made} de {total} ficheros. El resto sigue como estaba.",
+    "files.folder_delete_confirm": "Los ficheros de {name} ({count}) se quitarán del proyecto, todos a la vez. No se guarda nada de ellos: no se pueden recuperar.",
     "files.twin": "Otro fichero tiene el mismo id que este (quizá una copia hecha a mano), así que la placa no sabe a cuál se refiere: ninguno de los dos se puede mover ni borrar desde aquí. Dale a la placa el proyecto otra vez sin la copia.",
     "files.folder_scope": "Un fichero ve los nombres de su carpeta y de las carpetas de encima: en otra carpeta puede ver otras variables, y otros pueden dejar de ver las suyas. Los problemas del proyecto lo dirán.",
-    "files.folder_unknown": "Se ha parado a medias: se hicieron {made} de {total} ficheros, y no se sabe si el siguiente se hizo. Mira dónde están ahora los ficheros antes de pedirlo otra vez.",
     "files.other": "Otros ficheros",
     "files.other_about": "Ficheros del proyecto que ninguna sección muestra. Desde aquí no se puede hacer nada con ellos; el proyecto descargado los incluye.",
     "folders.folder": "Carpeta",
@@ -1384,6 +1379,10 @@
     "operation.unknown_file": {
       "message": "El proyecto no tiene ningún fichero {id}.",
       "hint": "Puede que ya se haya quitado, o que no se pueda leer. Carga el proyecto de nuevo."
+    },
+    "operation.unknown_folder": {
+      "message": "El proyecto no tiene la carpeta {folder}.",
+      "hint": "Una carpeta existe mientras haya un fichero dentro: puede que sus ficheros ya se hayan movido o quitado. Carga el proyecto de nuevo."
     },
     "operation.path_unsafe": {
       "message": "Un fichero no se puede llamar {path}.",

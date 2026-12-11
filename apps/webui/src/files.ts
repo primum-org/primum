@@ -1,13 +1,11 @@
 // The files of a project the board keeps: each with its kind, the folder it is in and the
 // id an operation names it by. A project has no folders of its own: one is there while a
-// file is inside it (docs/specs/operations.md). The board
-// judges every path, and says why it takes none. What here is the same rule as the board's
-// (`primum_core.paths`: what a name holds, how long it is, which two are one place, what
-// is in the way of a folder that is moved) is here because a folder is changed file by
-// file, each a change by itself, so what the board would refuse part of the way is found
-// before the first is asked; an operation on a whole folder would take it all away
-// (docs/plan.md). A file made with the name a person reads is given a file name made from
-// it, so that name can be any text.
+// file is inside it (docs/specs/operations.md). Nothing here
+// judges a path: the board does, and says why it takes none. A file, or a folder, made
+// with the name a person reads is given a name made from it that the board takes
+// (`nameFrom`), so that name can be any text; and a folder that is only of this page,
+// with no file in it yet, is told from another as the board tells them (`samePlace`).
+// `paths.parity.test.ts` holds both to what `primum_core.paths` says.
 
 import type { ComputedRef, InjectionKey } from "vue";
 
@@ -142,10 +140,22 @@ export function folderRows(folders: readonly string[]): FolderRow[] {
   return inside(ROOT, 0);
 }
 
+const placeOf = (folder: string): string => folder.normalize("NFC").toLowerCase();
+
+/** Whether two folders are one place to the board, which tells paths apart neither by
+ * their capitals nor by how an accent is written (`primum_core.paths`). */
+export const samePlace = (one: string, other: string): boolean => placeOf(one) === placeOf(other);
+
 /** The folder shown when `chosen` was asked for: itself while it is one of `folders`, and
- * the nearest above it that is once it is gone. */
-export const shownFolder = (folders: readonly string[], chosen: string): string =>
-  [chosen, ...foldersAbove(chosen)].find((each) => each === ROOT || folders.includes(each)) ?? ROOT;
+ * the nearest above it that is once it is gone. One of `folders` is named as it is there:
+ * a folder moved into another joins it under the name that one has. */
+export function shownFolder(folders: readonly string[], chosen: string): string {
+  for (const each of [chosen, ...foldersAbove(chosen)]) {
+    const there = each === ROOT ? ROOT : folders.find((folder) => samePlace(folder, each));
+    if (there !== undefined) return there;
+  }
+  return ROOT;
+}
 
 /** Where `folder` is once the folder `from` is `to`: taken along when it is inside. */
 export const followed = (folder: string, from: string, to: string): string =>
@@ -230,12 +240,6 @@ export const stemFor = (kind: Kind, name: string): string =>
  * in it is a space as anything else no name holds. Nothing when that leaves none. */
 export const folderNameFor = (typed: string): string => nameFrom(typed, MAX_NAME_BYTES).replace(DOTS_AND_SPACES_LAST, "");
 
-const placeOf = (folder: string): string => folder.normalize("NFC").toLowerCase();
-
-/** Whether two folders are one place to the board, which tells paths apart neither by
- * their capitals nor by how an accent is written (`primum_core.paths`). */
-export const samePlace = (one: string, other: string): boolean => placeOf(one) === placeOf(other);
-
 /** Whether a folder can be made inside `folder`: a file in one deeper than the board
  * takes could never be made. */
 export const holdsFolders = (folder: string): boolean => folder === ROOT || folder.split(SEPARATOR).length < MAX_FOLDERS;
@@ -274,54 +278,10 @@ export function moveOperation(file: FileRead, folder: string): Operation | null 
 export const deleteOperation = (id: string): Operation => ({ op: "delete_file", file: id });
 
 // --- A whole folder ----------------------------------------------------------------------
-// There is no operation on a folder: it is moved or deleted file by file, each a change of
-// the project by itself. One that is refused leaves the ones before it made.
 
 /** The files in a folder and in the folders inside it. */
 export const filesIn = (files: readonly FileRead[], folder: string): FileRead[] =>
   files.filter((file) => file.folder === folder || file.folder.startsWith(folder + SEPARATOR));
-
-const named = (file: FileRead): file is FileRead & { id: string } => file.id !== null;
-
-/** The operations that leave the files of `folder` in `to`, each as deep inside as it was;
- * none when that is where they are. A file no operation can name stays. */
-export function folderMoves(files: readonly FileRead[], folder: string, to: string): Operation[] {
-  const target = tidy(to);
-  if (target === folder) return [];
-  const inside = (path: string): string => (target === "" ? "" : target + SEPARATOR) + path.slice(folder.length + 1);
-  // No file goes where one of the folder still is: taken deeper inside itself, the deepest
-  // go first and leave their place; taken anywhere else, the least deep do.
-  const deeper = target.startsWith(folder + SEPARATOR) ? -1 : 1;
-  return filesIn(files, folder)
-    .filter(named)
-    .sort((one, other) => deeper * (depth(one) - depth(other)))
-    .map((file) => ({ op: "move_file", file: file.id, path: inside(file.path) }));
-}
-
-const depth = (file: FileRead): number => file.path.split(SEPARATOR).length;
-
-/** What is already where the files of `folder` would land were it moved to `to`, by path:
- * the files that stay, the folders they are in, and a file where a folder would be. The
- * board refuses such a change, and only once the ones before it are made, so a folder is
- * not moved while there is any. */
-export function folderMovesOnto(files: readonly FileRead[], folder: string, to: string): string[] {
-  const moves = folderMoves(files, folder, to);
-  const moved = new Set(moves.map((each) => each.file));
-  const staying = files.filter((file) => file.id === null || !moved.has(file.id));
-  const there = [...staying.map((file) => file.path), ...foldersOf(staying)];
-  const landings = moves.flatMap((each) => (each.path === undefined ? [] : [each.path]));
-  const taken = (landing: string): string[] => [
-    ...there.filter((each) => samePlace(each, landing)),
-    ...staying.map((file) => file.path).filter((path) => foldersAbove(landing).some((above) => samePlace(above, path))),
-  ];
-  return [...new Set(landings.flatMap(taken))].sort((one, other) => one.localeCompare(other));
-}
-
-/** The operations that take away the files of `folder`. A file no operation can name stays. */
-export const folderDeletions = (files: readonly FileRead[], folder: string): Operation[] =>
-  filesIn(files, folder)
-    .filter(named)
-    .map((file) => deleteOperation(file.id));
 
 // --- What a deletion would leave ---------------------------------------------------------
 

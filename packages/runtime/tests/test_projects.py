@@ -297,6 +297,22 @@ def test_operations_on_files_change_which_files_the_project_kept_has(
     assert deleted.kept.revision == stored.kept.revision
 
 
+def test_operations_on_a_folder_change_every_file_of_it_in_one_revision(kept: Projects) -> None:
+    stored = kept.store(_primum(_files()))
+    create = {"op": "create_file", "id": make_id(70), "path": "night/close.sec", "name": "Close"}
+    created = kept.apply(SHOP, stored.kept.revision, create)
+
+    moved = kept.apply(SHOP, created.kept.revision, _folder("move_folder", path="late/shows"))
+    deleted = kept.apply(SHOP, moved.kept.revision, _folder("delete_folder", folder="late"))
+
+    assert set(moved.files) - set(stored.files) == {PurePosixPath("late/shows/close.sec")}
+    assert deleted.files == stored.files
+
+
+def _folder(op: str, folder: str = "night", **fields: str) -> dict[str, object]:
+    return {"op": op, "folder": folder, **fields}
+
+
 def test_operations_on_variables_and_constants_change_what_a_vars_file_lists(
     kept: Projects, tmp_path: Path
 ) -> None:

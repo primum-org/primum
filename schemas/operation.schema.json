@@ -8,7 +8,7 @@
   "required": ["op"],
   "properties": {
     "op": {
-      "description": "set_project changes the manifest; create_variable and create_constant add one to a .vars file, named by its id; set_variable, set_constant, delete_variable and delete_constant change one or take it away, named by its id; create_board and create_element add one to a .hw file, and set_board, set_element, delete_board and delete_element change one or take it away, the same way; set_sequence changes what a .sec file says of its sequence, named by its id; create_clip adds a clip to a .sec file, on the track of the element it names, and set_clip and delete_clip change one or take it away, named by its id; set_event, set_schedule and set_automation change what an .evt, a .sched or an .auto file says, named by its id; create_file adds a file to the project, move_file gives one another path and delete_file takes one away, each named by its id.",
+      "description": "set_project changes the manifest; create_variable and create_constant add one to a .vars file, named by its id; set_variable, set_constant, delete_variable and delete_constant change one or take it away, named by its id; create_board and create_element add one to a .hw file, and set_board, set_element, delete_board and delete_element change one or take it away, the same way; set_sequence changes what a .sec file says of its sequence, named by its id; create_clip adds a clip to a .sec file, on the track of the element it names, and set_clip and delete_clip change one or take it away, named by its id; set_event, set_schedule and set_automation change what an .evt, a .sched or an .auto file says, named by its id; create_file adds a file to the project, move_file gives one another path and delete_file takes one away, each named by its id; move_folder puts every file of a folder under another path and delete_folder takes them all away, the folder named by its path, all of it or nothing.",
       "enum": [
         "set_project",
         "create_variable",
@@ -32,7 +32,9 @@
         "set_automation",
         "create_file",
         "move_file",
-        "delete_file"
+        "delete_file",
+        "move_folder",
+        "delete_folder"
       ]
     },
     "variable": { "$ref": "common.schema.json#/$defs/reference" },
@@ -55,8 +57,13 @@
       "description": "The id of what the operation creates: whoever asks makes it, core makes none.",
       "$ref": "common.schema.json#/$defs/id"
     },
+    "folder": {
+      "description": "The folder move_folder and delete_folder name, by its path inside the project's folder, with / between folders. A project has no folders of its own: one is there while a file is inside it.",
+      "type": "string",
+      "minLength": 1
+    },
     "path": {
-      "description": "Where a file is, inside the project's folder, with / between folders. Its extension says what kind of file it is.",
+      "description": "Where a file is, inside the project's folder, with / between folders. Its extension says what kind of file it is. For move_folder, where the folder goes.",
       "type": "string",
       "minLength": 1
     },
