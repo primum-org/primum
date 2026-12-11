@@ -1,8 +1,10 @@
-// The files of a project the board keeps, as the explorer shows them: a tree of folders,
-// each file with its kind and the id an operation names it by. A project has no folders of
-// its own: one is there while a file is inside it (docs/specs/operations.md). Nothing here
+// The files of a project the board keeps: each with its kind, the folder it is in and the
+// id an operation names it by. A project has no folders of its own: one is there while a
+// file is inside it (docs/specs/operations.md). Nothing here
 // judges a path: the board does, and says why it takes none. A file made with the name a
 // person reads is given a file name made from it, so that name can be any text.
+
+import type { ComputedRef, InjectionKey } from "vue";
 
 import type { ProjectBody, ProjectFile } from "@/api/types";
 import type { Operation } from "@/generated/formats";
@@ -19,13 +21,6 @@ const EXTENSIONS: Record<Kind, string> = {
   schedule: ".sched",
   automation: ".auto",
 };
-// A new file of these kinds is given the name a person reads; a hardware file may have
-// one and a variables file has none, so neither is given one.
-const NAMED: ReadonlySet<Kind> = new Set<Kind>(["sequence", "event", "schedule"]);
-/** The kinds a file can be created of. An automation has no empty form: it is made where
- * what starts it and what it does are chosen. */
-export const CREATABLE: readonly Kind[] = KINDS.filter((kind) => kind !== "automation");
-
 const SEPARATOR = "/";
 const HIDDEN = ".";
 
@@ -41,13 +36,6 @@ export interface FileRead {
   readonly kind: Kind | null;
   readonly id: string | null;
   readonly twin: boolean;
-}
-
-export interface Folder {
-  readonly name: string;
-  readonly path: string;
-  readonly folders: readonly Folder[];
-  readonly files: readonly FileRead[];
 }
 
 function kindOf(name: string): Kind | null {
@@ -74,7 +62,7 @@ function read(project: ProjectBody, file: ProjectFile): FileRead {
 
 const isHidden = (path: string): boolean => path.split(SEPARATOR).some((part) => part.startsWith(HIDDEN));
 
-/** The files the explorer shows, by path: not the project's own file, which the project's
+/** The files a screen shows, by path: not the project's own file, which the project's
  * form changes, nor hidden ones, which are no part of a project. */
 export function filesOf(project: ProjectBody): FileRead[] {
   const files = project.files
@@ -101,19 +89,59 @@ export function foldersOf(files: readonly FileRead[]): string[] {
   return [...found].sort((one, other) => one.localeCompare(other));
 }
 
-/** The tree `files` make: the folder at `path` ("" is the project's own). */
-export function treeOf(files: readonly FileRead[], path = ""): Folder {
-  const inside = path === "" ? "" : path + SEPARATOR;
-  const below = foldersOf(files).filter(
-    (folder) => folder.startsWith(inside) && !folder.slice(inside.length).includes(SEPARATOR),
-  );
-  return {
-    name: path.slice(path.lastIndexOf(SEPARATOR) + 1),
-    path,
-    folders: below.map((folder) => treeOf(files, folder)),
-    files: files.filter((file) => file.folder === path),
-  };
+// --- Folders ----------------------------------------------------------------------------
+
+/** What whoever shows a project gives the forms below it: the folders there are to choose. */
+export const FOLDERS: InjectionKey<ComputedRef<readonly string[]>> = Symbol("folders");
+
+/** The project's own folder: the one every other is inside. */
+export const ROOT = "";
+
+/** The folder a file or a folder is in. */
+export const folderOf = (path: string): string => path.slice(0, Math.max(0, path.lastIndexOf(SEPARATOR)));
+
+const nameOf = (path: string): string => path.slice(path.lastIndexOf(SEPARATOR) + 1);
+
+/** The folders `folder` is inside, the nearest first; none for the project's own. */
+export function foldersAbove(folder: string): string[] {
+  const above: string[] = [];
+  for (let at = folder; at !== ROOT; ) above.push((at = folderOf(at)));
+  return above;
 }
+
+/** Whether `folder` is `above` or inside it. */
+export const isWithin = (folder: string, above: string): boolean =>
+  above === ROOT || folder === above || folder.startsWith(above + SEPARATOR);
+
+/** A folder as a tree of folders lists it: how deep it is says how far in it is drawn. */
+export interface FolderRow {
+  readonly path: string;
+  readonly name: string;
+  readonly depth: number;
+}
+
+/** The tree `folders` make, a row each and the project's own first: every folder right
+ * after the one it is in, with the ones above it that were not given. */
+export function folderRows(folders: readonly string[]): FolderRow[] {
+  const all = new Set([ROOT, ...folders, ...folders.flatMap(foldersAbove)]);
+  const inside = (path: string, depth: number): FolderRow[] => [
+    { path, name: nameOf(path), depth },
+    ...[...all]
+      .filter((each) => each !== ROOT && folderOf(each) === path)
+      .sort((one, other) => one.localeCompare(other))
+      .flatMap((each) => inside(each, depth + 1)),
+  ];
+  return inside(ROOT, 0);
+}
+
+/** The folder shown when `chosen` was asked for: itself while it is one of `folders`, and
+ * the nearest above it that is once it is gone. */
+export const shownFolder = (folders: readonly string[], chosen: string): string =>
+  [chosen, ...foldersAbove(chosen)].find((each) => each === ROOT || folders.includes(each)) ?? ROOT;
+
+/** Where `folder` is once the folder `from` is `to`: taken along when it is inside. */
+export const followed = (folder: string, from: string, to: string): string =>
+  from !== ROOT && isWithin(folder, from) ? tidy(to) + folder.slice(from.length) : folder;
 
 // --- Ids ---------------------------------------------------------------------------------
 
@@ -185,17 +213,26 @@ export function stemFor(kind: Kind, name: string): string {
 export const pathFor = (kind: Kind, folder: string, name: string): string =>
   pathIn(folder, stemFor(kind, name), EXTENSIONS[kind]);
 
-/** The operation that makes a new, empty file of `kind`, with an id made here. One of a
- * kind that has a name is given `stem` as its name, and a file name made from it. */
-export function createOperation(kind: Kind, folder: string, stem: string): Operation {
-  if (!NAMED.has(kind)) return { op: "create_file", id: newId(), path: pathIn(folder, stem, EXTENSIONS[kind]) };
-  return { op: "create_file", id: newId(), path: pathFor(kind, folder, stem), name: stem.trim() };
+/** The operation that makes a new sequence, event or schedule a person named `name`, with
+ * an id made here: it is given that name, and a file name made from it. */
+export const createOperation = (kind: "sequence" | "event" | "schedule", folder: string, name: string): Operation => ({
+  op: "create_file",
+  id: newId(),
+  path: pathFor(kind, folder, name),
+  name: name.trim(),
+});
+
+/** A new file with nothing in it, for what is kept several to a file (variables, hardware):
+ * the operation that makes it and the id it will have, which what is put in it names. */
+export function newFile(kind: "variables" | "hardware", folder: string): { id: string; operation: Operation } {
+  const id = newId();
+  return { id, operation: { op: "create_file", id, path: pathIn(folder, kind, EXTENSIONS[kind]) } };
 }
 
-/** The operation that leaves a file with the name and in the folder its form says; null
- * when it is there already, or no operation can name it. */
-export function moveOperation(file: FileRead, folder: string, stem: string): Operation | null {
-  const path = pathIn(folder, stem, file.extension);
+/** The operation that leaves a file in `folder`, with the name it has; null when it is
+ * there already, or no operation can name it. */
+export function moveOperation(file: FileRead, folder: string): Operation | null {
+  const path = pathIn(folder, file.stem, file.extension);
   if (file.id === null || path === file.path) return null;
   return { op: "move_file", file: file.id, path };
 }
@@ -250,7 +287,7 @@ function idsIn(value: unknown): string[] {
 /** The files that name something `file` defines, by path: they would be left with a problem
  * were it taken away. Found by the ids in their text, so a file that only happens to hold
  * one is listed too: it is a warning before deleting, not what the board will say. Only
- * among the files the explorer shows: a path the person cannot find there tells nothing. */
+ * among the files a screen shows: a path of a hidden file tells the person nothing. */
 export function usersOf(project: ProjectBody, file: FileRead): string[] {
   const ids = idsIn(objectAt(project, file.path));
   if (ids.length === 0) return [];

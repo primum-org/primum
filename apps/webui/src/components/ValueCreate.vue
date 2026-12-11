@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // A new variable or constant for a `.vars` file: its name, its type and the value it
-// starts with or has. Its id is made here; the board says whether the name can be one.
+// starts with or has. Its id is made here; the board says whether the name can be one. In
+// a folder that has no `.vars` file yet, the file is made first, as a change of its own.
 // What else a variable has (limits, label, whether it is a setting) is given once it is
 // there, in its own form.
 import { computed, reactive, ref } from "vue";
@@ -8,6 +9,7 @@ import { computed, reactive, ref } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
 import SaveOutcome from "@/components/SaveOutcome.vue";
 import ValueField from "@/components/ValueField.vue";
+import { newFile } from "@/files";
 import { t } from "@/i18n";
 import { isValue, retyped } from "@/project";
 import { useSaving, type Change } from "@/saving";
@@ -15,7 +17,13 @@ import { session } from "@/session";
 import { createConstant, createVariable, emptyDraft, isComplete, VALUE_TYPES } from "@/variables";
 import { typeName } from "@/valueTypes";
 
-const props = defineProps<{ what: "variable" | "constant"; file: string; change: Change }>();
+const props = defineProps<{
+  what: "variable" | "constant";
+  // The id of the `.vars` file it goes in; null where `folder` has none yet.
+  file: string | null;
+  folder: string;
+  change: Change;
+}>();
 
 const draft = reactive(emptyDraft());
 const { working, saved, outcome, save } = useSaving(props.change);
@@ -32,9 +40,12 @@ const fresh = ref(false);
 
 async function submit(): Promise<void> {
   const create = props.what === "variable" ? createVariable : createConstant;
-  const operation = create(props.file, draft);
+  const made = props.file === null ? newFile("variables", props.folder) : null;
+  const operation = create(props.file ?? made?.id ?? "", draft);
   if (operation === null) return;
-  await save(operation);
+  if (made !== null) await save(made.operation);
+  // The file could not be made: why is said, and nothing is put in a file that is not there.
+  if (made === null || saved.value) await save(operation);
   // Made: the form is ready for another of the same type.
   if (saved.value) Object.assign(draft, emptyDraft(draft.type));
   fresh.value = saved.value;

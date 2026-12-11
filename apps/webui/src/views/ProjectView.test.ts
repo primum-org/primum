@@ -67,8 +67,7 @@ test("a project: its name, that it has no problems, where to download it, and it
       .find((each) => each.get("h2").text() === heading)
       ?.findAll(".fold summary")
       .map((each) => each.text());
-  expect(folds("Files")).toEqual(["shop.varsVariables", "New file"]);
-  expect(folds("shop.vars")).toEqual(["brightnessWhole number", "greetingText", "New variable", "New constant"]);
+  expect(folds("Variables")).toEqual(["brightnessWhole number", "greetingText", "New variable", "New constant"]);
 });
 
 test("a project with problems says how many keep it from running, and lists them all with their file", async () => {
@@ -222,7 +221,7 @@ test("a manifest that cannot be read is not changed from here, and says so", asy
 
   expect(view.get(".title").text()).toBe("A project with no name");
   expect(view.text()).toContain("project.json, cannot be read");
-  expect(view.text()).toContain("This file has no variables.");
+  expect(view.text()).toContain("There are no variables here yet.");
 });
 
 test("a project the board does not keep says so", async () => {
@@ -355,31 +354,169 @@ test("the answer to a change of one project is not shown as another, opened mean
   expect(view.get(".title").text()).toBe("Evening lights");
 });
 
-test("a folder renamed sends one operation for each file, each on the revision the one before left", async () => {
-  const [first, second] = ["0b6f7d2e-58a0-4d0f-9a36-4a1d7c0a1e11", "5a0e7c1d-2b3f-4c6a-8d9e-1f2a3b4c5d6e"];
-  const files = (one: string, other: string) => [
-    { path: "project.json", bytes: 2, text: JSON.stringify(manifest()) },
-    { path: one, bytes: 2, text: JSON.stringify({ id: first }) },
-    { path: other, bytes: 2, text: JSON.stringify({ id: second }) },
-  ];
-  const asked = boardWith(
-    json(project({ files: files("scenes/a.sec", "scenes/b.sec") })),
-    json(project({ revision: "sha256:two", files: files("shows/a.sec", "scenes/b.sec") })),
-    json(project({ revision: "sha256:three", files: files("shows/a.sec", "shows/b.sec") })),
-  );
-  const view = show();
-  await flushPromises();
-  const form = view.get(".folder > .folder-form");
+// --- The folder whose things are shown -------------------------------------------------------
 
+const [SCENE_A, SCENE_B] = ["0b6f7d2e-58a0-4d0f-9a36-4a1d7c0a1e11", "5a0e7c1d-2b3f-4c6a-8d9e-1f2a3b4c5d6e"];
+const scene = (path: string, id: string, name: string) => file(path, { id, kind: "sequence", schemaVersion: 1, name, tracks: [] });
+const scenes = (one: string, other: string) => [file("project.json", manifest()), scene(one, SCENE_A, "Open"), scene(other, SCENE_B, "Close")];
+const chooser = (view: View) => view.get(".chooser");
+const chosen = (view: View): string => chooser(view).get("summary .row-name").text();
+const folderRows = (view: View): string[] => chooser(view).findAll(".chooser-pick").map((each) => each.text());
+const pick = async (view: View, name: string): Promise<void> => {
+  const row = chooser(view).findAll(".chooser-pick").find((each) => each.text().startsWith(name));
+  if (row === undefined) throw new Error(`no folder ${name}`);
+  await row.trigger("click");
+};
+const act = async (view: View, label: string): Promise<void> => {
+  await chooser(view).get(`button[aria-label="${label}"]`).trigger("click");
+};
+// What was asked of the project to change it: not what the board was asked of itself.
+const changes = (asked: { method: string; body: unknown }[]) => asked.filter((each) => each.method === "POST");
+const sequenceRows = (view: View): string[] =>
+  view.findAllComponents(RouterLinkStub).filter((link) => link.classes("row-link")).map((link) => link.get(".row-name span").text());
+
+test("the folders of a project are a tree above its parts, and the parts show what is in the one chosen", async () => {
+  boardWith(json(project({ files: scenes("top.sec", "scenes/night/close.sec") })));
+  const view = show("sequences");
+  await flushPromises();
+
+  expect(chosen(view)).toBe("Project");
+  expect(folderRows(view)).toEqual(["Project", "scenes", "night"]);
+  expect(sequenceRows(view)).toEqual(["Open"]);
+
+  await pick(view, "night");
+  expect(chosen(view)).toBe("scenes / night");
+  expect(chooser(view).get(".chooser-pick[aria-current]").text()).toBe("night");
+  expect(sequenceRows(view)).toEqual(["Close"]);
+
+  // A folder that only holds folders has nothing of its own, and says so.
+  await pick(view, "scenes");
+  expect(sequenceRows(view)).toEqual([]);
+  expect(view.text()).toContain("This folder has no sequences yet.");
+});
+
+test("a new folder is a place to put things: what is made there is made in it, and nothing is asked of the board before", async () => {
+  const asked = boardWith(json(project()), json(KNOWN), json(project({ revision: "sha256:two" })));
+  const view = show("sequences");
+  await flushPromises();
+
+  await act(view, "New folder in Project");
+  await chooser(view).get(".chooser-doing input").setValue(" scenes/ ");
+  await chooser(view).get(".chooser-doing").trigger("submit");
+
+  expect(changes(asked)).toEqual([]);
+  expect(chosen(view)).toBe("scenes");
+  expect(folderRows(view)).toEqual(["Project", "scenesEmpty"]);
+
+  const form = fold(view, "New sequence");
+  await form.get("input").setValue("Open up");
+  await save(form);
+  expect(changes(asked).map(operationOf)).toEqual([{ op: "create_file", id: expect.stringMatching(UUID), path: "scenes/Open up.sec", name: "Open up" }]);
+});
+
+test("a new folder with nothing in it is forgotten when asked, and whoever was in it is in the one above", async () => {
+  boardWith(json(project()));
+  const view = show("sequences");
+  await flushPromises();
+  await act(view, "New folder in Project");
+  await chooser(view).get(".chooser-doing input").setValue("scenes");
+  await chooser(view).get(".chooser-doing").trigger("submit");
+
+  await act(view, "Delete scenes");
+
+  expect(folderRows(view)).toEqual(["Project"]);
+  expect(chosen(view)).toBe("Project");
+});
+
+test("a folder renamed sends one operation for each file, each on the revision the one before left, and is still the one shown", async () => {
+  const asked = boardWith(
+    json(project({ files: scenes("scenes/a.sec", "scenes/b.sec") })),
+    json(KNOWN),
+    json(project({ revision: "sha256:two", files: scenes("shows/a.sec", "scenes/b.sec") })),
+    json(project({ revision: "sha256:three", files: scenes("shows/a.sec", "shows/b.sec") })),
+  );
+  const view = show("sequences");
+  await flushPromises();
+  await pick(view, "scenes");
+
+  await act(view, "Rename or move scenes");
+  const form = chooser(view).get(".chooser-doing");
   await form.get("input").setValue("shows");
   await form.get("form").trigger("submit");
   await flushPromises();
 
-  expect(asked.slice(1)).toEqual([
-    { method: "POST", path: OPERATIONS, body: { revision: "sha256:one", operation: { op: "move_file", file: first, path: "shows/a.sec" } } },
-    { method: "POST", path: OPERATIONS, body: { revision: "sha256:two", operation: { op: "move_file", file: second, path: "shows/b.sec" } } },
+  expect(changes(asked)).toEqual([
+    { method: "POST", path: OPERATIONS, body: { revision: "sha256:one", operation: { op: "move_file", file: SCENE_A, path: "shows/a.sec" } } },
+    { method: "POST", path: OPERATIONS, body: { revision: "sha256:two", operation: { op: "move_file", file: SCENE_B, path: "shows/b.sec" } } },
   ]);
-  expect(view.findAll(".folder > summary").map((each) => each.text())).toEqual(["shows/"]);
+  expect(folderRows(view)).toEqual(["Project", "shows"]);
+  expect(chosen(view)).toBe("shows");
+  expect(sequenceRows(view)).toEqual(["Open", "Close"]);
+});
+
+test("a folder is deleted file by file, once it is said again, and the one above is shown", async () => {
+  const asked = boardWith(
+    json(project({ files: scenes("scenes/a.sec", "scenes/b.sec") })),
+    json(KNOWN),
+    json(project({ revision: "sha256:two", files: [file("project.json", manifest()), scene("scenes/b.sec", SCENE_B, "Close")] })),
+    json(project({ revision: "sha256:three", files: [file("project.json", manifest())] })),
+  );
+  const view = show("sequences");
+  await flushPromises();
+  await pick(view, "scenes");
+
+  await act(view, "Delete scenes");
+  expect(changes(asked)).toEqual([]);
+  expect(chooser(view).get(".chooser-doing").text()).toContain("The files in scenes/ (2) will be taken out of the project");
+  await press(chooser(view).get(".chooser-doing"), "Delete scenes/");
+
+  expect(changes(asked).map(operationOf)).toEqual([
+    { op: "delete_file", file: SCENE_A },
+    { op: "delete_file", file: SCENE_B },
+  ]);
+  expect(folderRows(view)).toEqual(["Project"]);
+  expect(chosen(view)).toBe("Project");
+});
+
+test("a sequence is taken to another folder from its page, with the name of its file as it was", async () => {
+  const asked = boardWith(json(project({ files: scenes("a.sec", "scenes/b.sec") })), json(KNOWN), json(project({ revision: "sha256:two", files: scenes("scenes/a.sec", "scenes/b.sec") })));
+  const view = mount(ProjectView, {
+    props: { id: PROJECT_ID, part: "sequences", item: SCENE_A },
+    global: { stubs: { RouterLink: RouterLinkStub, DeployPanel: true, SequencePreview: true } },
+  });
+  await flushPromises();
+  const move = fold(view, "Move to another folder");
+
+  expect(move.findAll("option").map((each) => each.text())).toEqual(["Project", "scenes"]);
+  await move.get("select").setValue("scenes");
+  await save(move);
+
+  expect(operationOf(asked.at(-1))).toEqual({ op: "move_file", file: SCENE_A, path: "scenes/a.sec" });
+});
+
+test("the files no part shows are listed with what the project says of itself, each with why nothing is done with it", async () => {
+  const files = [...scenes("a.sec", "copy.sec").map((each, index) => (index === 2 ? scene("copy.sec", SCENE_A, "Open") : each)), file("bell.wav", "RIFF"), file("broken.evt", "{ not json")];
+  boardWith(json(project({ files })));
+  const view = show();
+  await flushPromises();
+  const other = view.findAll("section").find((each) => each.get("h2").text() === "Other files");
+
+  expect(other?.findAll(".row").map((each) => each.get(".row-name").text())).toEqual([
+    "a.secSequence",
+    "bell.wavNot a project file",
+    "broken.evtEvent",
+    "copy.secSequence",
+  ]);
+  expect(other?.findAll(".row")[0]?.text()).toContain("Another file has the same id");
+  expect(other?.findAll(".row")[2]?.text()).toContain("its id cannot be read");
+});
+
+test("a project whose files every part shows lists no others", async () => {
+  boardWith(json(project()));
+  const view = show();
+  await flushPromises();
+
+  expect(view.text()).not.toContain("Other files");
 });
 
 test("two changes asked at once are made one after the other, the second on the revision the first left", async () => {
@@ -427,18 +564,16 @@ test("a project is shown a part at a time, and the links to the parts say which 
   await flushPromises();
   const links = view.findAllComponents(RouterLinkStub).filter((link) => link.classes("part"));
 
-  expect(links.map((link) => link.text())).toEqual(["Summary", "Files", "Variables", "Hardware", "Sequences", "Automations"]);
+  expect(links.map((link) => link.text())).toEqual(["Summary", "Variables", "Hardware", "Sequences", "Automations"]);
   // Each names no item: the address of a part does not keep the sequence that was open.
   expect(links.map((link): unknown => link.props("to"))).toEqual(
-    ["", "files", "variables", "hardware", "sequences", "automations"].map((part) => ({ name: "project", params: { id: PROJECT_ID, part, item: "" } })),
+    ["", "variables", "hardware", "sequences", "automations"].map((part) => ({ name: "project", params: { id: PROJECT_ID, part, item: "" } })),
   );
-  expect(links.map((link) => link.attributes("aria-current"))).toEqual(["page", undefined, undefined, undefined, undefined, undefined]);
+  expect(links.map((link) => link.attributes("aria-current"))).toEqual(["page", undefined, undefined, undefined, undefined]);
   expect(shownHeadings(view)).toEqual(["Shop window", "Project", "Problems"]);
 
-  await view.setProps({ part: "files" });
-  expect(shownHeadings(view)).toEqual(["Shop window", "Files"]);
   await view.setProps({ part: "variables" });
-  expect(shownHeadings(view)).toEqual(["Shop window", "shop.vars"]);
+  expect(shownHeadings(view)).toEqual(["Shop window", "Variables"]);
   await view.setProps({ part: "hardware" });
   expect(shownHeadings(view)).toEqual(["Shop window", "Hardware"]);
   expect(view.get("nav").findAll("[aria-current=page]").map((link) => link.text())).toEqual(["Hardware"]);
@@ -454,7 +589,7 @@ test("what is being typed in one part is still there after a look at another", a
   await flushPromises();
   await field(fold(view, "greeting"), INITIAL).setValue("Good evening");
 
-  await view.setProps({ part: "files" });
+  await view.setProps({ part: "summary" });
   await view.setProps({ part: "variables" });
 
   expect(field(fold(view, "greeting"), INITIAL).element.value).toBe("Good evening");
@@ -482,7 +617,7 @@ test("what the board knows is asked for only by the part that shows it, and once
 
   await view.setProps({ part: "hardware" });
   await flushPromises();
-  await view.setProps({ part: "files" });
+  await view.setProps({ part: "variables" });
   await view.setProps({ part: "hardware" });
   await flushPromises();
 
@@ -511,14 +646,17 @@ test("a board that does not say what it knows leaves the hardware as the project
   expect(view.text()).toContain("New element");
 });
 
-test("a project with no hardware file says where one is made", async () => {
-  boardWith(json(project()), json(KNOWN));
+test("a project with no hardware file offers to make one, in its own folder", async () => {
+  const asked = boardWith(json(project()), json(KNOWN), json(project({ revision: "sha256:two" })));
   const view = show("hardware");
   await flushPromises();
   const part = view.findAll("section").find((each) => each.find("h2").text() === "Hardware");
+  if (part === undefined) throw new Error("no hardware part");
 
-  expect(part?.text()).toContain("this project has none yet");
-  expect(part?.findComponent(RouterLinkStub).props("to")).toEqual({ name: "project", params: { id: PROJECT_ID, part: "files" } });
+  expect(part.text()).toContain("This project has no hardware yet.");
+  await press(part, "Add hardware to this project");
+
+  expect(operationOf(asked.at(-1))).toEqual({ op: "create_file", id: expect.stringMatching(UUID), path: "hardware.hw" });
 });
 
 // --- Variables and constants -----------------------------------------------------------------
@@ -541,10 +679,10 @@ const UUID = /^[0-9a-f-]{36}$/;
 const listed = (view: View): string[] =>
   view
     .findAll("section")
-    .filter((each) => each.find(".file-heading").exists())
+    .filter((each) => each.find("h2").text() === "Variables")
     .flatMap((each) => each.findAll(".fold summary").map((summary) => summary.text()));
 const operationOf = (asked: { body: unknown } | undefined): unknown => (asked?.body as { operation: unknown }).operation;
-const press = async (within: DOMWrapper<Element>, word: string): Promise<void> => {
+const press = async (within: Pick<DOMWrapper<Element>, "findAll">, word: string): Promise<void> => {
   const button = within.findAll("button").find((each) => each.text() === word);
   if (button === undefined) throw new Error(`no button ${word}`);
   await button.trigger("click");
@@ -706,30 +844,80 @@ test("a new constant and a constant deleted are one operation each", async () =>
   expect(asked[2]?.body).toEqual({ revision: "sha256:two", operation: { op: "delete_constant", constant: "c1" } });
 });
 
-test("a project with no file of variables says where one is made", async () => {
-  boardWith(json(project({ files: [file("project.json", manifest())] })));
+test("the first variable of a folder makes its file of variables, and then is put in it", async () => {
+  const bare = [file("project.json", manifest())];
+  const asked = boardWith(json(project({ files: bare })), json(project({ revision: "sha256:two", files: bare })), json(project({ revision: "sha256:three" })));
   const view = show("variables");
   await flushPromises();
-  const part = view.findAll("section").find((each) => each.find("h2").text() === "Variables");
+  expect(listed(view)).toEqual(["New variable", "New constant"]);
 
-  expect(part?.text()).toContain("this project has none yet");
-  expect(part?.findComponent(RouterLinkStub).props("to")).toEqual({ name: "project", params: { id: PROJECT_ID, part: "files" } });
+  const form = fold(view, "New variable");
+  await form.get("input[type=text]").setValue("speed");
+  await form.get("input[type=number]").setValue("2");
+  await save(form);
+
+  const made = operationOf(asked[1]) as { id: string };
+  expect(made).toEqual({ op: "create_file", id: expect.stringMatching(UUID), path: "variables.vars" });
+  expect(asked[2]?.body).toEqual({
+    revision: "sha256:two",
+    operation: { op: "create_variable", file: made.id, id: expect.stringMatching(UUID), name: "speed", type: "number", initial: 2 },
+  });
 });
 
-test("each file of variables is a section with what it holds; one whose id cannot be read takes nothing new", async () => {
+test("a file of variables that cannot be made leaves nothing asked to be put in it", async () => {
+  const refused = json({ code: "project.operation_refused", params: {}, issues: [issue()] }, 422);
+  const asked = boardWith(json(project({ files: [file("project.json", manifest())] })), refused);
+  const view = show("variables");
+  await flushPromises();
+
+  const form = fold(view, "New constant");
+  await form.get("input[type=text]").setValue("OPEN");
+  await form.get("input[type=number]").setValue("1");
+  await save(form);
+
+  expect(asked.slice(1).map(operationOf)).toEqual([expect.objectContaining({ op: "create_file" })]);
+  expect(form.find("[role=alert], [role=status]").exists()).toBe(true);
+});
+
+test("the variables shown are the ones of the folder chosen; the ones of the folders above are listed apart, and lead there", async () => {
   const files = [
     file("project.json", manifest()),
-    file("night/extra.vars", { id: "f2", constants: [CLOSING], variables: [] }),
+    vars([brightness(), greeting()], [CLOSING]),
+    file("night/variables.vars", { id: "f2", constants: [], variables: [{ id: "v9", name: "greeting", type: "text", initial: "Good night" }] }),
+    file("night/late/open.sec", { id: SCENE_A, kind: "sequence", schemaVersion: 1, name: "Open", tracks: [] }),
+  ];
+  boardWith(json(project({ files })));
+  const view = show("variables");
+  await flushPromises();
+  const inherited = (): string[] => view.findAll(".inherited .row").map((each) => each.findAll(".row-name > span").map((span) => span.text()).join(" | "));
+
+  expect(listed(view)).toEqual(["brightnessWhole number", "greetingText", "New variable", "CLOSINGText", "New constant"]);
+  expect(view.find(".inherited").exists()).toBe(false);
+
+  await pick(view, "late");
+  expect(listed(view)).toEqual(["New variable", "New constant"]);
+  // The nearest first; the greeting of the project is not seen under the one of night.
+  expect(inherited()).toEqual(["greeting | Text | night", "brightness | Whole number | Project", "CLOSING | Constant | Project"]);
+
+  await view.get(".inherited .row-link").trigger("click");
+  expect(chosen(view)).toBe("night");
+  expect(listed(view)).toEqual(["greetingText", "New variable", "New constant"]);
+});
+
+test("two files of variables in one folder are a section each, by path; one whose id cannot be read takes nothing new", async () => {
+  const files = [
+    file("project.json", manifest()),
+    file("extra.vars", { id: "f2", constants: [CLOSING], variables: [] }),
     vars([brightness()], [], 7),
   ];
   boardWith(json(project({ files })));
   const view = show("variables");
   await flushPromises();
-  const [night, shop] = view.findAll("section").filter((each) => each.find(".file-heading").exists());
+  const [extra, shop] = view.findAll("section").filter((each) => each.find(".file-heading").exists());
 
-  expect([night?.get("h2").text(), shop?.get("h2").text()]).toEqual(["night/extra.vars", "shop.vars"]);
-  expect(night?.findAll(".fold summary").map((each) => each.text())).toEqual(["New variable", "CLOSINGText", "New constant"]);
-  expect(night?.text()).toContain("This file has no variables.");
+  expect([extra?.get("h2").text(), shop?.get("h2").text()]).toEqual(["extra.vars", "shop.vars"]);
+  expect(extra?.findAll(".fold summary").map((each) => each.text())).toEqual(["New variable", "CLOSINGText", "New constant"]);
+  expect(extra?.text()).toContain("There are no variables here yet.");
   expect(shop?.findAll(".fold summary").map((each) => each.text())).toEqual(["brightnessWhole number"]);
   expect(shop?.text()).toContain("its id cannot be read");
 });
@@ -850,7 +1038,7 @@ test("how the project stands on the board is said with what it says of itself, a
   await flushPromises();
 
   expect(view.findComponent({ name: "DeployPanel" }).exists()).toBe(true);
-  await view.setProps({ part: "files" });
+  await view.setProps({ part: "variables" });
   expect(view.findComponent({ name: "DeployPanel" }).exists()).toBe(false);
 });
 

@@ -1,0 +1,126 @@
+<script setup lang="ts">
+// The folder of a project whose things the parts show, chosen above them: the folders as
+// a tree, each with what can be done with it (a new one inside, renamed or moved, deleted).
+// A project has no folders of its own: a new one is only a place to put things until
+// something is made in it, and is forgotten if nothing is.
+import { computed, ref } from "vue";
+
+import AppIcon from "@/components/AppIcon.vue";
+import FolderForm from "@/components/FolderForm.vue";
+import { filesIn, folderRows, ROOT, tidy, type FileRead, type FolderRow } from "@/files";
+import { t } from "@/i18n";
+import type { Change } from "@/saving";
+
+const props = defineProps<{
+  // Every file of the project, every folder there is to choose and the one chosen.
+  files: readonly FileRead[];
+  folders: readonly string[];
+  folder: string;
+  change: Change;
+}>();
+const emit = defineEmits<{ choose: [folder: string]; add: [folder: string]; drop: [folder: string]; moved: [from: string, to: string] }>();
+
+type Doing = "add" | "move" | "delete";
+
+const rows = computed(() => folderRows(props.folders));
+const open = ref(false);
+// What is being done with which folder: one at a time, under its row.
+const doing = ref<{ path: string; what: Doing } | null>(null);
+const added = ref("");
+
+const labelOf = (path: string): string => (path === ROOT ? t("folders.project") : path.split("/").join(" / "));
+const nameOf = (row: FolderRow): string => (row.path === ROOT ? t("folders.project") : row.name);
+const isEmpty = (path: string): boolean => path !== ROOT && filesIn(props.files, path).length === 0;
+const isDoing = (path: string, what: Doing): boolean => doing.value?.path === path && doing.value.what === what;
+
+function choose(path: string): void {
+  emit("choose", path);
+  open.value = false;
+  doing.value = null;
+}
+
+function toggle(path: string, what: Doing): void {
+  doing.value = isDoing(path, what) ? null : { path, what };
+  added.value = "";
+}
+
+function add(inside: string): void {
+  const name = tidy(added.value);
+  if (name === "") return;
+  const path = inside === ROOT ? name : `${inside}/${name}`;
+  emit("add", path);
+  choose(path);
+}
+
+function moved(from: string, to: string): void {
+  emit("moved", from, to);
+  doing.value = null;
+}
+</script>
+
+<template>
+  <details class="fold chooser" :open="open" @toggle="open = ($event.target as HTMLDetailsElement).open">
+    <summary>
+      <span class="secondary">{{ t("folders.folder") }}</span>
+      <span class="row-name">{{ labelOf(folder) }}</span>
+    </summary>
+    <ul class="chooser-tree" :aria-label="t('folders.all')">
+      <li v-for="row in rows" :key="row.path" :style="{ '--depth': row.depth }">
+        <div class="chooser-row">
+          <button
+            class="chooser-pick" type="button" :aria-current="row.path === folder ? 'true' : undefined"
+            @click="choose(row.path)"
+          >
+            <span class="row-name">{{ nameOf(row) }}</span>
+            <span v-if="isEmpty(row.path)" class="secondary">{{ t("folders.empty") }}</span>
+          </button>
+          <button
+            class="icon-button" type="button" :aria-label="t('folders.add_in', { name: nameOf(row) })"
+            :title="t('folders.add_in', { name: nameOf(row) })" :aria-expanded="isDoing(row.path, 'add')"
+            @click="toggle(row.path, 'add')"
+          >
+            <AppIcon name="u-plus" />
+          </button>
+          <template v-if="row.path !== ROOT">
+            <button
+              v-if="!isEmpty(row.path)" class="icon-button" type="button"
+              :aria-label="t('folders.move', { name: row.name })" :title="t('folders.move', { name: row.name })"
+              :aria-expanded="isDoing(row.path, 'move')" @click="toggle(row.path, 'move')"
+            >
+              <AppIcon name="u-more" />
+            </button>
+            <button
+              v-if="isEmpty(row.path)" class="icon-button icon-button-danger" type="button"
+              :aria-label="t('files.delete_of', { name: row.name })" :title="t('files.delete_of', { name: row.name })"
+              @click="emit('drop', row.path)"
+            >
+              <AppIcon name="u-x" />
+            </button>
+            <button
+              v-else class="icon-button icon-button-danger" type="button"
+              :aria-label="t('files.delete_of', { name: row.name })" :title="t('files.delete_of', { name: row.name })"
+              :aria-expanded="isDoing(row.path, 'delete')" @click="toggle(row.path, 'delete')"
+            >
+              <AppIcon name="u-x" />
+            </button>
+          </template>
+        </div>
+        <form v-if="isDoing(row.path, 'add')" class="form form-wide chooser-doing" @submit.prevent="add(row.path)">
+          <label class="form-field">
+            <span>{{ t("folders.new_name") }}</span>
+            <input
+              v-model="added" class="field" type="text" autocapitalize="off" autocomplete="off" spellcheck="false"
+            >
+            <span>{{ t("folders.new_hint") }}</span>
+          </label>
+          <button class="button" type="submit" :disabled="tidy(added) === ''">{{ t("folders.add") }}</button>
+        </form>
+        <FolderForm
+          v-if="isDoing(row.path, 'move') || isDoing(row.path, 'delete')" :key="doing?.what ?? ''" class="chooser-doing"
+          :folder="row.path" :what="isDoing(row.path, 'move') ? 'move' : 'delete'" :files="files" :change="change"
+          :moved="moved" @close="doing = null"
+        />
+      </li>
+    </ul>
+  </details>
+</template>

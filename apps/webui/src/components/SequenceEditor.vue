@@ -3,16 +3,20 @@
 // played from the preview the board works out; what it says of itself; and its clips,
 // track by track, each a form, ending with the one that makes a new clip. Tracks are not
 // made or deleted: one is there while its element has a clip (decision 0048). What it
-// includes (blocks) and what it takes (parameters) is shown, and changed in its file.
+// includes (blocks) and what it takes (parameters) is shown, and changed in its file. The
+// sequence itself is taken to another folder, or out of the project, from here.
 import { computed } from "vue";
 import { RouterLink } from "vue-router";
 
 import type { KnownHardware, ProjectBody } from "@/api/types";
 import AppIcon from "@/components/AppIcon.vue";
 import ClipForm from "@/components/ClipForm.vue";
+import DeleteAsk from "@/components/DeleteAsk.vue";
 import IssueList from "@/components/IssueList.vue";
+import MoveTo from "@/components/MoveTo.vue";
 import SequenceForm from "@/components/SequenceForm.vue";
 import SequencePreview from "@/components/SequencePreview.vue";
+import { deleteOperation, filesOf, usersOf } from "@/files";
 import { hardwareFilesOf } from "@/hardware";
 import { t } from "@/i18n";
 import { isType, issuesAt } from "@/project";
@@ -29,6 +33,10 @@ const props = defineProps<{
   change: Change;
 }>();
 
+const users = (): string[] => {
+  const file = filesOf(props.project).find((each) => each.path === props.sequence.path);
+  return file === undefined ? [] : usersOf(props.project, file);
+};
 const elements = computed(() => hardwareFilesOf(props.project).flatMap((file) => file.elements));
 const names = computed(() => namesFor(props.project, props.sequence.id));
 const clips = computed(() => props.sequence.tracks.flatMap((track) => track.clips));
@@ -81,6 +89,11 @@ const parameterType = (type: string): string => (type === "element" ? t("sequenc
   <section class="list" aria-labelledby="sequence-about">
     <h2 id="sequence-about">{{ t("sequences.about") }}</h2>
     <SequenceForm :sequence="sequence" :change="change" />
+    <MoveTo :path="sequence.path" :name="sequence.name || sequence.path" :project="project" :change="change" />
+    <DeleteAsk
+      :name="sequence.name || sequence.path" :operation="deleteOperation(sequence.id)" :users="users"
+      :used="t('files.delete_used')" :change="change"
+    />
   </section>
 
   <section class="list" aria-labelledby="sequence-clips">

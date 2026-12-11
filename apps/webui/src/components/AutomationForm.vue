@@ -15,7 +15,6 @@ import {
   createAutomation,
   draftOfAutomation,
   emptyAutomation,
-  folderOf,
   isActionComplete,
   isAutomationComplete,
   moved,
@@ -28,10 +27,11 @@ import {
 import AppIcon from "@/components/AppIcon.vue";
 import ActionFields from "@/components/ActionFields.vue";
 import DeleteAsk from "@/components/DeleteAsk.vue";
+import MoveTo from "@/components/MoveTo.vue";
 import IssueList from "@/components/IssueList.vue";
 import SaveOutcome from "@/components/SaveOutcome.vue";
 import ToggleField from "@/components/ToggleField.vue";
-import { deleteOperation, filesOf, tidy, usersOf } from "@/files";
+import { deleteOperation, filesOf, folderOf, usersOf } from "@/files";
 import { t } from "@/i18n";
 import { useSaving, type Change } from "@/saving";
 import type { SequenceRead } from "@/sequences";
@@ -40,8 +40,9 @@ import { session } from "@/session";
 const CONDITION = "/if";
 
 const props = defineProps<{
-  // The automation; null for the form that makes a new one.
+  // The automation; null for the form that makes a new one, in `folder`.
   automation: AutomationRead | null;
+  folder: string;
   project: ProjectBody;
   events: readonly EventRead[];
   schedules: readonly ScheduleRead[];
@@ -54,7 +55,6 @@ const props = defineProps<{
 const starting = () => (props.automation === null ? emptyAutomation() : draftOfAutomation(props.automation));
 const draft = reactive(starting());
 // Where a new one goes: its file is named from its name.
-const folder = ref("");
 const { working, saved, outcome, save } = useSaving(props.change);
 watch(
   () => JSON.stringify(props.automation),
@@ -64,7 +64,7 @@ watch(
 const fresh = ref(false);
 
 const names = computed(() =>
-  namesSeenIn(props.project, props.automation === null ? tidy(folder.value) : folderOf(props.automation.path)),
+  namesSeenIn(props.project, props.automation === null ? props.folder : folderOf(props.automation.path)),
 );
 // What may start it: every event and schedule, and what the file names that is neither.
 const starters = computed(() => [
@@ -81,7 +81,7 @@ const named = computed(() => draft.name.trim() !== "");
 const complete = computed(() => named.value && isAutomationComplete(draft));
 const operation = computed(() => {
   if (!complete.value) return null;
-  return props.automation === null ? createAutomation(folder.value, draft) : automationOperation(props.automation, draft);
+  return props.automation === null ? createAutomation(props.folder, draft) : automationOperation(props.automation, draft);
 });
 const able = computed(() => session.online && !working.value && operation.value !== null);
 const users = (): string[] => {
@@ -127,14 +127,6 @@ async function submit(): Promise<void> {
           <span>{{ t("values.name") }}</span>
           <input v-model="draft.name" class="field" type="text" autocomplete="off" :disabled="!session.online">
           <span v-if="automation && !named">{{ t("values.name_needed") }}</span>
-        </label>
-        <label v-if="!automation" class="form-field">
-          <span>{{ t("files.folder") }}</span>
-          <input
-            v-model="folder" class="field" type="text" autocapitalize="off" autocomplete="off" spellcheck="false"
-            :disabled="!session.online"
-          >
-          <span>{{ t("files.folder_hint") }}</span>
         </label>
         <ToggleField v-model="draft.enabled" :label="t('automations.enabled')" :disabled="!session.online" />
 
@@ -227,6 +219,10 @@ async function submit(): Promise<void> {
         </button>
         <SaveOutcome :saved="automation ? saved && complete && operation === null : fresh" :outcome="outcome" />
       </form>
+      <MoveTo
+        v-if="automation" :path="automation.path" :name="automation.name || automation.path" :project="project"
+        :change="change"
+      />
       <DeleteAsk
         v-if="automation" :name="automation.name || automation.path" :operation="deleteOperation(automation.id)"
         :users="users" :used="t('files.delete_used')" :change="change" :busy="working"

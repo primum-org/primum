@@ -1831,8 +1831,21 @@ control on the API there is · 5.4 the project on the board and the first edit o
     `design/README.md`). Sections are ruled boxes with a band, rows are one line, an open
     row is tinted, and what saves, deletes or makes a new thing no longer looks like text.
     CSS on the markup there was; no new token.
-  - Noted in a, not done: `design/brandbook.es.html` is not synced; the two buttons of
-    *Files* that delete are not in the danger color (the part goes in b).
+  - Noted in a, not done: `design/brandbook.es.html` is not synced.
+  - **b, the folder: code done, not tried on a real phone** (decision 0055,
+    `docs/specs/projects-on-the-board.md`). A tree above the parts chooses the folder and
+    makes, renames, moves and deletes one; Variables, Sequences and Automations show and
+    make what is in it; the names of the folders above are listed greyed under Variables;
+    a sequence, an event, a schedule and an automation are moved from their form, and a
+    sequence is deleted from its page; *Files* is gone, and the files no part shows are in
+    Summary. Tried on the simulated board with `examples/shop-window`, in Spanish, at
+    phone width: a new folder, a variable made in it (its `.vars` file first), a sequence
+    moved into it, the folder renamed and its deletion asked.
+  - Noted in b, not done: a variable, a constant, a board or an element cannot be moved to
+    another folder (no operation for it); a `.vars` or `.hw` file is not deleted by itself;
+    the folder chosen is not in the address, so a reload starts at the project's own; the
+    icons of the tree are the ones there are (a pencil and a folder go with the
+    brandbook).
 
 ## Phase 6 · Hardware manager
 

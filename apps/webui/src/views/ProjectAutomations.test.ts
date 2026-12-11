@@ -85,6 +85,13 @@ const options = (select: Within): string[] => select.findAll("option").map((each
 const operations = (asked: Asked[]): unknown[] =>
   asked.filter((each) => each.method === "POST").map((each) => (each.body as { operation: unknown }).operation);
 const UUID = /^[0-9a-f-]{36}$/;
+// Chooses a folder that is not there yet, made inside the project's own.
+async function inNewFolder(view: View, name: string): Promise<void> {
+  const chooser = view.get(".chooser");
+  await chooser.get('button[aria-label="New folder in Project"]').trigger("click");
+  await chooser.get(".chooser-doing input").setValue(name);
+  await chooser.get(".chooser-doing").trigger("submit");
+}
 
 enableAutoUnmount(afterEach);
 afterEach(() => {
@@ -96,7 +103,7 @@ afterEach(() => {
 test("the automations, the events and the schedules of a project are listed, each with what it is", async () => {
   boardWith(having(undefined, { problems: [issue({ path: "greet.auto", pointer: "/if" })] }));
   const view = await show();
-  const rows = (heading: string): string[] => section(view, heading).findAll(".fold > summary").map((each) => each.text());
+  const rows = (heading: string): string[] => section(view, heading).findAll(".folds > .fold > summary").map((each) => each.text());
 
   expect(rows("Automations")).toEqual(["GreetSteps: 2Problems: 1", "New automation"]);
   expect(rows("Events")).toEqual(["DoorAn element of the hardware", "New event"]);
@@ -107,8 +114,8 @@ test("a project with none says so, and a schedule without a time zone says where
   boardWith(project({ files: [file("project.json", manifest()), scheduleFile()] }));
   const view = await show();
 
-  expect(section(view, "Automations").text()).toContain("This project has no automations yet.");
-  expect(section(view, "Events").text()).toContain("This project has no events yet.");
+  expect(section(view, "Automations").text()).toContain("This folder has no automations yet.");
+  expect(section(view, "Events").text()).toContain("This folder has no events yet.");
   expect(section(view, "Schedules").get("[role=status]").text()).toContain("has no time zone");
   expect(section(view, "Schedules").getComponent(RouterLinkStub).props("to")).toMatchObject({ params: { part: "" } });
 });
@@ -120,7 +127,8 @@ test("an event offers the inputs of the project, and with another source loses i
 
   expect(options(labelled(form, "Element"))).toEqual(["Choose an element", "Sensor"]);
   await labelled(form, "Where it comes from").get("select").setValue("ui");
-  expect(form.findAll("label").map((each) => each.get("span").text())).toEqual(["Name", "Where it comes from"]);
+  // The last is of what moves it to another folder, not of what the event says.
+  expect(form.findAll("label").map((each) => each.get("span").text())).toEqual(["Name", "Where it comes from", "Folder"]);
   await save(form);
 
   expect(operations(asked)).toEqual([{ op: "set_event", event: DOOR, source: "ui", clear: ["element", "trigger"] }]);
@@ -275,10 +283,10 @@ test("an automation is turned off and its schedules taken away in one change", a
 test("a new automation needs a name, something to start it and a step, and is made with all of it", async () => {
   const asked = boardWith(having());
   const view = await show();
+  await inNewFolder(view, "night");
   const form = fold(view, "New automation");
 
   await labelled(form, "Name").get("input").setValue("Late");
-  await labelled(form, "Folder").get("input").setValue("night");
   expect(submit(form).attributes("disabled")).toBeDefined();
   expect(group(form, "What starts it").text()).toContain("It needs at least one event or schedule to start it.");
   await check(group(form, "What starts it"), "Hours").setValue(true);
@@ -302,16 +310,16 @@ test("a new automation needs a name, something to start it and a step, and is ma
   expect(form.get("[role=status]").text()).toBe("Saved in the project.");
 });
 
-test("a new event and a new schedule are made with their name, where they are listed", async () => {
+test("a new event and a new schedule are made with their name, where they are listed, in the folder chosen", async () => {
   const asked = boardWith(having());
   const view = await show();
 
   const event = fold(view, "New event");
   await labelled(event, "Name").get("input").setValue("Open");
   await save(event);
+  await inNewFolder(view, "night");
   const schedule = fold(view, "New schedule");
   await labelled(schedule, "Name").get("input").setValue("Weekend");
-  await labelled(schedule, "Folder").get("input").setValue("night/");
   await save(schedule);
 
   expect(operations(asked)).toEqual([

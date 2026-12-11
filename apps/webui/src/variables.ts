@@ -3,7 +3,8 @@
 // said before it is changed or taken away.
 
 import type { ProjectBody } from "@/api/types";
-import { filesOf, newId } from "@/files";
+import { filesOf, folderOf, foldersAbove, newId } from "@/files";
+import type { VarsFileRead } from "@/project";
 import type { Operation, Variable } from "@/generated/formats";
 import { emptyOf, finished, isObject, isValue, objectAt, type ConstantRead, type Draft, type Value } from "@/project";
 
@@ -101,4 +102,34 @@ export function writersOf(project: ProjectBody, path: string, name: string): str
     .filter((file) => textsIn(objectAt(project, file.path)).some((text) => holdsWord(text, name)))
     .map((file) => file.path)
     .sort((one, other) => one.localeCompare(other));
+}
+
+// --- What a folder sees from above -------------------------------------------------------
+
+/** A variable or a constant of a folder above the one looked at. */
+export interface InheritedName {
+  readonly id: string;
+  readonly name: string;
+  readonly type: ValueType;
+  readonly constant: boolean;
+  readonly folder: string;
+}
+
+/** The variables and the constants of the folders above `folder`, which what is in it sees
+ * too, the nearest first. One named as a nearer one, or as one of `folder` itself, is not
+ * seen from there and is left out. */
+export function inheritedIn(files: readonly VarsFileRead[], folder: string): InheritedName[] {
+  const namesIn = (at: string): InheritedName[] =>
+    files
+      .filter((file) => folderOf(file.path) === at)
+      .flatMap((file) => [
+        ...file.variables.map((each) => ({ id: each.id, name: each.name, type: each.type, constant: false, folder: at })),
+        ...file.constants.map((each) => ({ id: each.id, name: each.name, type: each.type, constant: true, folder: at })),
+      ]);
+  const taken = new Set(namesIn(folder).map((each) => each.name));
+  return foldersAbove(folder).flatMap((above) => {
+    const seen = namesIn(above).filter((each) => !taken.has(each.name));
+    seen.forEach((each) => taken.add(each.name));
+    return seen;
+  });
 }

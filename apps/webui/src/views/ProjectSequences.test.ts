@@ -92,7 +92,7 @@ afterEach(() => {
 });
 
 test("the sequences of a project are listed, each a link to its own address", async () => {
-  const dim = sequenceFile({ id: "s2", name: "Dim", parameters: [{ id: "p1", name: "level", type: "number" }] }, [], "scenes/dim.sec");
+  const dim = sequenceFile({ id: "s2", name: "Dim", parameters: [{ id: "p1", name: "level", type: "number" }] }, [], "dim.sec");
   const asked = boardWith(having([sequenceFile(), dim], { problems: [issue({ path: "show.sec", pointer: "/tracks/0" })] }));
   const view = await show(null);
 
@@ -105,12 +105,34 @@ test("the sequences of a project are listed, each a link to its own address", as
   expect(previewsAsked(asked)).toBe(0);
 });
 
-test("a project without sequences says where one is made", async () => {
-  boardWith(having([]));
+test("a project without sequences says so, and makes one where they are listed", async () => {
+  const asked = boardWith(having([]));
   const view = await show(null);
+  const part = section(view, "Sequences");
 
-  expect(section(view, "Sequences").text()).toContain("this project has none yet");
-  expect(linkTo(section(view, "Sequences").getComponent(RouterLinkStub))).toMatchObject({ part: "files" });
+  expect(part.text()).toContain("This folder has no sequences yet.");
+  const form = part.get(".fold-new");
+  await form.get("input").setValue("Opening");
+  await form.get("form").trigger("submit");
+  await flushPromises();
+
+  expect(asked.filter((each) => each.method === "POST").map((each) => (each.body as { operation: unknown }).operation)).toEqual([
+    { op: "create_file", id: expect.stringMatching(/^[0-9a-f-]{36}$/) as unknown, path: "Opening.sec", name: "Opening" },
+  ]);
+});
+
+test("a sequence is deleted from its page, once it is said again, and the list says nothing of the address it had", async () => {
+  const asked = boardWith(having([sequenceFile()]), { changes: [json(having([]))] });
+  const view = await show(SHOW);
+  const about = section(view, "What it says of itself");
+
+  await about.findAll("button").find((each) => each.text() === "Delete")?.trigger("click");
+  await about.findAll("button").find((each) => each.text() === "Delete Show")?.trigger("click");
+  await flushPromises();
+
+  expect(asked.filter((each) => each.method === "POST").map((each) => (each.body as { operation: unknown }).operation)).toEqual([{ op: "delete_file", file: SHOW }]);
+  expect(section(view, "Sequences").find("[role=status]").exists()).toBe(false);
+  expect(section(view, "Sequences").text()).toContain("This folder has no sequences yet.");
 });
 
 test("an address that names no sequence of the project says so above the ones it has", async () => {

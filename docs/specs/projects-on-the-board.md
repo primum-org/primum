@@ -123,21 +123,36 @@ board answers the package that runs with the new revision, and there is nothing 
 activate. On `project.revision_stale` the project is read again. Going back to the
 package before is in Settings, as before.
 
-The project's page lists its files as a tree (decision 0042). Creating, renaming, moving
-and deleting a file is one operation each, the new file's id made by the browser. A whole
-folder is one operation for each of its files, each on the revision the one before left:
-the first that is refused stops the rest and leaves the ones before it made.
+Above the parts of a project's page, a **folder** is chosen (decision 0055): the folders
+of the project as a tree, the project's own first. Variables, Sequences and Automations
+show what is in the folder chosen, and make what is new there; Summary and Hardware are of
+the whole project. Each folder of the tree has what is done with it: a new folder inside
+it, renamed or moved (its path, typed), deleted (asked for twice). A whole folder is one
+operation for each of its files, each on the revision the one before left: the first that
+is refused stops the rest and leaves the ones before it made. A project has no folders of
+its own (`operations.md`): a new one is kept by the page, not the board, until something
+is made in it, and is forgotten with the page. The folder chosen is not in the address:
+it starts as the project's own. One that is moved takes the choice along; one that is
+gone leaves the nearest above it chosen.
 
-A project is shown in five parts (decisions 0045 and 0050), each with its address: Summary
-(`#/projects/<id>`), Files (`…/files`), Variables (`…/variables`), Hardware
-(`…/hardware`) and Sequences (`…/sequences`). A word after the project that is no part
-shows the first. All five are in the page and four are out of sight, so what is typed in
+A sequence, an event, a schedule and an automation each have, in their form, what moves
+them to another folder (`move_file`, the name of the file kept). A variable, a constant, a
+board and an element are not moved: there is no operation for it. The files no part shows
+(not a project file, an id that cannot be read, an id two files have) are listed in
+Summary, each with why nothing is done with it there. There is no part that lists the
+files, and none is renamed: a file made here is named from the name a person gave.
+
+A project is shown in five parts (decisions 0045, 0050 and 0052), each with its address:
+Summary (`#/projects/<id>`), Variables (`…/variables`), Hardware (`…/hardware`),
+Sequences (`…/sequences`) and Automations (`…/automations`). A word after the project that
+is no part shows the first. All five are in the page and four are out of sight, so what is typed in
 one stays while another is looked at. What Hardware and Sequences offer comes from
 `GET /api/hardware`, asked for once when one of them is first shown, and again when the
 board is back if it did not answer.
 
-Hardware (decision 0047) is a section for each `.hw` file: its boards, then its elements,
-each list ending with the form that makes a new one in that file. A board has a name and
+Hardware (decision 0047) is a section for each `.hw` file, of whatever folder: its boards,
+then its elements, each list ending with the form that makes a new one in that file. A
+project with no `.hw` file offers to make one (`hardware.hw`, in its own folder). A board has a name and
 a model, chosen among the profiles the board has. An element has a name, a type, a board
 (any of the project), a pin and the options of its driver:
 
@@ -171,22 +186,30 @@ any while the board has not answered `GET /api/hardware`, has only its name, its
 its button; then nothing new is made either. Deleting is asked for twice: a board lists
 the elements wired to it, an element the files that hold its id.
 
-Variables (decision 0046) is a section for each `.vars` file, called by its path: its
-variables, then its constants, each list ending with the form that makes a new one in that
-file (name, type and value; the id made by the browser). A project with no `.vars` file
-says so and leads to Files; a file whose id cannot be read takes nothing new. A variable's
+Variables (decision 0046) shows the `.vars` file of the folder chosen: its variables, then
+its constants, each list ending with the form that makes a new one in that file (name,
+type and value; the id made by the browser). In a folder with no `.vars` file the lists
+are empty, and the first thing made there makes the file first (`create_file`,
+`variables.vars`), as a change of its own; if that is refused, nothing else is sent. Two
+`.vars` files in one folder are a section each, called by its path; a file whose id cannot
+be read takes nothing new. Under them, the variables and the constants of the folders
+above are listed, the nearest first and without the ones a nearer folder names again:
+they are not changed there, and pressing one chooses its folder. A variable's
 form has its name and type with the rest and sends one `set_variable` with only what
 differs; a constant's sends one `set_constant`. A type that is another starts from an
 empty value unless both are numbers, is sent with that value, and, when it is no number,
 with the `clear` of the limits and the step the variable had: the form says so first. A
 form with no name, or no number where one is needed, sends nothing. Before a rename, and
-before a deletion (asked for twice), the form lists the other files shown in Files that
+before a deletion (asked for twice), the form lists the other files of the project that
 hold the name as a whole word in a text that is a value of their JSON (not in the name of
 a field): a warning of who may be left with a problem, not what the board will say. A
 constant or a variable whose value is none of its type is shown with the empty value of
 its type and says that saving gives it that one.
 
-Sequences (decision 0050) lists the sequences of the project, each a link to its page:
+Sequences (decision 0050) lists the sequences of the folder chosen, the list ending with
+the form that makes a new one there (its name; `create_file`), each a link to its page,
+where it is also moved to another folder and deleted (asked for twice, with the files that
+seem to use it). The page of a sequence is shown whatever folder is chosen, at
 `#/projects/<id>/sequences/<its id>`. The sequence that is open stays open, with what is
 being typed in it, while another part is looked at, and the link to Sequences leads back
 to it; only an address in Sequences names another, or none (the list). The page shows its preview (`preview.md`), a form for
@@ -209,10 +232,11 @@ answered `GET /api/hardware`, has only its times and its button. Deleting a clip
 for twice. The blocks and the parameters of a sequence are shown and not changed. The web
 UI checks no overlap, no type and no limit: the project says the problem next to the clip.
 
-Automations (decision 0052) is one part with three lists: the automations of the project,
-its events and its schedules, each a file of its own shown as a form that opens in its
+Automations (decision 0052) is one part with three lists: the automations of the folder
+chosen, its events and its schedules, each a file of its own shown as a form that opens in its
 place, and each list ending with the form that makes a new one. A file whose id cannot be
-read is not listed: the explorer shows it. The problems the project has in a file are
+read is not listed: Summary lists it with the other files. An automation is offered the
+events, the schedules and the sequences of every folder. The problems the project has in a file are
 shown in its form, and counted in its row.
 
 - An **event** has its name and where it comes from: an element, the phone or a request
@@ -237,16 +261,17 @@ shown in its form, and counted in its row.
   sends one `set_automation` with only what differs, each list whole; `during` and `if`
   left empty go in its `clear`. Nothing is sent while nothing starts it or a step lacks
   its sequence, its variable or its value.
-- A **new** event or schedule asks for its name and its folder, and is made as the least
-  there is (`create_file`: an event of the phone, a schedule with no times). A new
-  automation is the whole form plus its folder, and is made by one `create_file` with its
+- A **new** event or schedule asks for its name, and is made in the folder chosen as the
+  least there is (`create_file`: an event of the phone, a schedule with no times). A new
+  automation is the whole form, and is made there by one `create_file` with its
   `when` and `do`, and `enabled`, `during` and `if` when it says them.
 - A name is any text. The file of a new sequence, event, schedule or automation is named
   from it: a space where the name has what no file name holds on some system or a person
   would not see (`/ \ : * ? " < > |`, controls, other spaces), no dots or spaces first, no
   name that is a device to Windows, no more than a name holds, and the kind when nothing
   is left. `name`, in the file, is the text as written, and the file goes in the folder
-  the form says. A file with no name of its own (hardware, variables) is named as typed.
+  chosen. A file with no name of its own is named after its kind (`variables.vars`,
+  `hardware.hw`).
 - What a file names that the project does not have (an element, an event, a schedule, a
   sequence, a variable) is shown as it is and stays unless it is taken away.
 - Deleting one deletes its file (`delete_file`), asked for twice, with the files that

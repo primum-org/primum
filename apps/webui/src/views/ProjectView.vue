@@ -1,11 +1,12 @@
 <script setup lang="ts">
 // One project the board keeps, a part at a time (parts.ts): what it says of itself and its
-// problems, its files, its variables, its hardware and its sequences, changed with operations made on the
-// revision this device saw. A change the project refuses says why
+// problems, its variables, its hardware, its sequences and its automations, changed with
+// operations made on the revision this device saw. Above the parts, the folder whose things
+// they show is chosen. A change the project refuses says why
 // next to the form it came from; one made on a project that changed meanwhile is not made,
 // and the project is read again. No change of the project changes what the board runs:
 // that is asked for apart, in two steps (DeployPanel).
-import { computed, ref, watch } from "vue";
+import { computed, provide, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
 
 import { api, ApiError, projectArchive } from "@/api/client";
@@ -13,14 +14,16 @@ import type { ProjectBody } from "@/api/types";
 import AppIcon from "@/components/AppIcon.vue";
 import AutomationsPart from "@/components/AutomationsPart.vue";
 import DeployPanel from "@/components/DeployPanel.vue";
-import FileExplorer from "@/components/FileExplorer.vue";
+import FolderChooser from "@/components/FolderChooser.vue";
 import HardwarePart from "@/components/HardwarePart.vue";
 import IssueList from "@/components/IssueList.vue";
+import OtherFiles from "@/components/OtherFiles.vue";
 import ProblemNotice from "@/components/ProblemNotice.vue";
 import ProjectForm from "@/components/ProjectForm.vue";
 import ProjectParts from "@/components/ProjectParts.vue";
 import SequencesPart from "@/components/SequencesPart.vue";
 import VariablesPart from "@/components/VariablesPart.vue";
+import { filesOf, FOLDERS, followed, foldersOf, ROOT, shownFolder } from "@/files";
 import type { Operation } from "@/generated/formats";
 import { t } from "@/i18n";
 import { askKnown, known } from "@/known";
@@ -57,7 +60,32 @@ watch(
   { immediate: true },
 );
 
+// The folder asked for, and the ones made here that have nothing in them yet: a project
+// has no folders of its own, so one is only a place to put things until a file is in it.
+const chosen = ref(ROOT);
+const added = ref<string[]>([]);
+const files = computed(() => (project.value === null ? [] : filesOf(project.value)));
+const folders = computed(() => [...new Set([...foldersOf(files.value), ...added.value])]);
+// The folder asked for while it is there; the nearest above it once it is gone.
+const folder = computed(() => shownFolder(folders.value, chosen.value));
+provide(FOLDERS, folders);
+
+function addFolder(path: string): void {
+  if (!folders.value.includes(path)) added.value = [...added.value, path];
+}
+
+function dropFolder(path: string): void {
+  added.value = added.value.filter((each) => each !== path);
+}
+
+// A folder that was moved takes along whoever was looking at it, or inside it.
+function folderMoved(from: string, to: string): void {
+  chosen.value = followed(chosen.value, from, to);
+}
+
 function forget(): void {
+  chosen.value = ROOT;
+  added.value = [];
   sequence.value = props.part === "sequences" ? props.item : null;
   project.value = null;
   problem.value = null;
@@ -157,6 +185,10 @@ const name = computed(() => project.value?.name ?? t("projects.unnamed"));
 
   <template v-if="project">
     <h2 id="project-name" class="title">{{ name }}</h2>
+    <FolderChooser
+      :files="files" :folders="folders" :folder="folder" :change="change" @choose="chosen = $event"
+      @add="addFolder" @drop="dropFolder" @moved="folderMoved"
+    />
     <ProjectParts :id="id" :current="part" :sequence="sequence" />
 
     <!-- Every part is there, and the others are out of sight: what is typed in one is
@@ -194,18 +226,23 @@ const name = computed(() => project.value?.name ?? t("projects.unnamed"));
         <h2 id="problems-heading">{{ t("editor.problems") }}</h2>
         <IssueList :issues="project.problems" places />
       </section>
+
+      <OtherFiles :project="project" />
     </div>
 
-    <FileExplorer v-show="part === 'files'" :project="project" :change="change" />
-
-    <VariablesPart v-show="part === 'variables'" :project="project" :change="change" />
-
-    <HardwarePart v-show="part === 'hardware'" :project="project" :known="known" :change="change" />
-
-    <SequencesPart
-      v-show="part === 'sequences'" :project="project" :known="known" :item="sequence" :change="change"
+    <VariablesPart
+      v-show="part === 'variables'" :project="project" :folder="folder" :change="change" @choose="chosen = $event"
     />
 
-    <AutomationsPart v-show="part === 'automations'" :project="project" :known="known" :change="change" />
+    <HardwarePart v-show="part === 'hardware'" :project="project" :known="known" :folder="folder" :change="change" />
+
+    <SequencesPart
+      v-show="part === 'sequences'" :project="project" :known="known" :folder="folder" :item="sequence"
+      :change="change"
+    />
+
+    <AutomationsPart
+      v-show="part === 'automations'" :project="project" :known="known" :folder="folder" :change="change"
+    />
   </template>
 </template>
