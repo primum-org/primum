@@ -63,6 +63,7 @@ A decision is never edited to say something else: write a new one that supersede
 | [0053](0053-a-project-is-prepared-on-the-board-and-then-activated-and-the-board-says-which-revision-runs.md) | The board builds the package of a project it keeps, from the revision the caller saw, and stores it as any package; activating is the second step, asked for beside the words that say what it does; the board notes the project and the revision of each package, and the page compares revisions to say whether what runs has the last changes | Accepted |
 | [0054](0054-sections-are-ruled-boxes-with-a-band-and-rows-of-one-line.md) | A section is a box ruled in ink with its name on a band; what it holds are rows of one line; an open row is tinted between two blue rules; what saves is the blue block, what deletes is in danger, the row that makes a new thing is blue with a plus; fields and buttons are 44 px and numbers go two to a line | Accepted |
 | [0055](0055-a-folder-is-chosen-above-the-parts-and-there-is-no-part-for-files.md) | A folder is chosen in a tree above the parts of a project, and Variables, Sequences and Automations show and make what is in it; a new folder is kept by the page until something is in it; no form asks for a folder or a file name; what a folder sees from above is listed greyed; there is no part that lists the files |
+| [0057](0057-a-folder-is-moved-and-deleted-by-one-operation-that-names-it-by-its-path.md) | `move_folder` and `delete_folder` change every file under a folder, or none; a folder is named by its path, told as a disk tells it, and one moved where another is joins it under that one's name; the web UI no longer changes a folder file by file | Accepted |
 
 ## Template
 
@@ -84,4 +85,3 @@ What else was on the table and why it lost.
 ## Consequences
 What this makes easier, what it makes harder, what must now be true.
 ```
-| [0057](0057-a-folder-is-moved-and-deleted-by-one-operation-that-names-it-by-its-path.md) | `move_folder` and `delete_folder` change every file under a folder, or none; a folder is named by its path, told as a disk tells it, and one moved where another is joins it under that one's name; the web UI no longer changes a folder file by file | Accepted |
