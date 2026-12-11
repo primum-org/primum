@@ -541,6 +541,48 @@ test("a new folder that is forgotten takes the new ones inside it along", async 
   expect(chosen(view)).toBe("Project");
 });
 
+test("a folder left with only a new folder inside is still one to choose", async () => {
+  const bare = file("project.json", manifest());
+  boardWith(
+    json(project({ files: [bare, scene("scenes/a.sec", SCENE_A, "Open")] })),
+    json(KNOWN),
+    json(project({ revision: "sha256:two", files: [bare, scene("a.sec", SCENE_A, "Open")] })),
+  );
+  const view = mount(ProjectView, {
+    props: { id: PROJECT_ID, part: "sequences", item: SCENE_A },
+    global: { stubs: { RouterLink: RouterLinkStub, DeployPanel: true, SequencePreview: true } },
+  });
+  await flushPromises();
+  await addFolder(view, "scenes", "new");
+  await pick(view, "scenes");
+  const move = fold(view, "Move to another folder");
+  await move.get("select").setValue("");
+  await save(move);
+  expect(folderRows(view)).toEqual(["Project", "scenesEmpty", "newEmpty"]);
+
+  await pick(view, "scenes");
+
+  expect(chosen(view)).toBe("scenes");
+});
+
+test("a folder that is deleted takes the new ones inside it along", async () => {
+  const bare = file("project.json", manifest());
+  boardWith(
+    json(project({ files: [bare, scene("scenes/a.sec", SCENE_A, "Open")] })),
+    json(KNOWN),
+    json(project({ revision: "sha256:two", files: [bare] })),
+  );
+  const view = show("sequences");
+  await flushPromises();
+  await addFolder(view, "scenes", "new");
+
+  await act(view, "Delete scenes");
+  await press(chooser(view).get(".chooser-doing"), "Delete scenes/");
+
+  expect(folderRows(view)).toEqual(["Project"]);
+  expect(chosen(view)).toBe("Project");
+});
+
 test("the name of a folder is a name, not a path: what no folder name holds is a space", async () => {
   const asked = boardWith(
     json(project({ files: scenes("scenes/a.sec", "top.sec") })),

@@ -1854,6 +1854,10 @@ control on the API there is · 5.4 the project on the board and the first edit o
     of a folder made a path (it is a space now, as in a file's name); a thing moved to
     another folder vanished without a word (the page follows it and its form says so).
     The label of a folder was written in four components and is in `folderNames.ts`.
+  - From a third review of b, each with a test that failed before: a folder whose last
+    file went elsewhere while a new folder was inside it stayed in the tree but could not
+    be chosen (the folders above a new one are ones to choose now), and a folder deleted
+    left the new ones inside it, and so itself, in the tree (they are forgotten with it).
   - Noted in b, not done: a variable, a constant, a board or an element cannot be moved to
     another folder (no operation for it); a `.vars` or `.hw` file is not deleted by itself;
     the folder chosen is not in the address, so a reload starts at the project's own; the

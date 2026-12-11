@@ -136,7 +136,8 @@ its own (`operations.md`): a new one is kept by the page, not the board, until s
 is made in it, and is forgotten with the page. The folder chosen is not in the address:
 it starts as the project's own. One that is moved takes the choice along, and the new
 folders inside it; one that is gone leaves the nearest above it chosen; a new one that is
-forgotten takes the new ones inside it along.
+forgotten takes the new ones inside it along, and so does one that is deleted. The
+folders above a new one are folders to choose even with no file left in them.
 
 A sequence, an event, a schedule and an automation each have, in their form, what moves
 them to another folder (`move_file`, the name of the file kept). One moved out of the

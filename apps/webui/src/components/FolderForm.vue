@@ -34,6 +34,8 @@ const props = defineProps<{
   // Told once all of it is elsewhere. Not an event: by then the folder is gone, and this
   // form with it, and what is gone emits nothing.
   moved: (from: string, to: string) => void;
+  // Told once every file of it is deleted, for the same reason.
+  removed: (folder: string) => void;
 }>();
 const emit = defineEmits<{ close: [] }>();
 
@@ -65,8 +67,11 @@ async function move(): Promise<void> {
 }
 
 async function remove(): Promise<void> {
+  const gone = props.folder;
   await series.run(deletions.value);
-  if (series.outcome.value === null) emit("close");
+  if (series.outcome.value !== null) return;
+  props.removed(gone);
+  emit("close");
 }
 </script>
 
