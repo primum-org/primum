@@ -3,6 +3,7 @@
 // its schedules are in. Saved with one button, as one change: made whole, or not at all.
 import { computed, reactive, watch } from "vue";
 
+import InfoHint from "@/components/InfoHint.vue";
 import SaveOutcome from "@/components/SaveOutcome.vue";
 import { t } from "@/i18n";
 import { manifestOperation, type ManifestRead } from "@/project";
@@ -42,13 +43,12 @@ async function submit(): Promise<void> {
       <textarea v-model="draft.description" class="field field-long" :disabled="!session.online"></textarea>
     </label>
     <label class="form-field">
-      <span>{{ t("editor.time_zone") }}</span>
+      <span>{{ t("editor.time_zone") }}<InfoHint :about="t('editor.time_zone')" :text="t('editor.time_zone_hint')" /></span>
       <input
         v-model="draft.timeZone" class="field" type="text" list="time-zones" autocapitalize="off"
         autocomplete="off" spellcheck="false" :placeholder="t('editor.time_zone_example')"
         :disabled="!session.online"
       >
-      <span>{{ t("editor.time_zone_hint") }}</span>
     </label>
     <datalist id="time-zones">
       <option v-for="zone in zones" :key="zone" :value="zone"></option>

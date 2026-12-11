@@ -315,6 +315,7 @@
     "folders.inherited": "From the folders above",
     "folders.inherited_about": "What is in this folder sees these too. Each is changed in its own folder: press one to go there.",
     "folders.go_to": "{name}, in {folder}: go to its folder",
+    "info.about": "About {name}",
     "values.constant": "Constant",
     "sequences.none": "This folder has no sequences yet.",
     "sequences.new": "New sequence",

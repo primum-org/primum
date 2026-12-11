@@ -315,6 +315,7 @@
     "folders.inherited": "De las carpetas de arriba",
     "folders.inherited_about": "Lo que hay en esta carpeta también ve esto. Cada cosa se cambia en su carpeta: pulsa una para ir a ella.",
     "folders.go_to": "{name}, en {folder}: ir a su carpeta",
+    "info.about": "Sobre {name}",
     "values.constant": "Constante",
     "sequences.none": "Esta carpeta aún no tiene secuencias.",
     "sequences.new": "Secuencia nueva",

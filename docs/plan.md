@@ -1846,6 +1846,14 @@ control on the API there is · 5.4 the project on the board and the first edit o
     the folder chosen is not in the address, so a reload starts at the project's own; the
     icons of the tree are the ones there are (a pencil and a folder go with the
     brandbook).
+  - **c, help in a bubble: code done, not tried on a real phone** (decision 0056,
+    `design/README.md`). The fixed lines that explain a field or a section (18 of them)
+    are behind an information icon after its name and show in a bubble as wide as the
+    form; warnings, what is missing and what a change will do stay in sight. Tried on the
+    simulated board at phone width, in Spanish.
+  - Noted in c, not done: the bubble was not looked at in the dark theme; the two help
+    lines that take turns with a warning (what starts an automation, preparing a project)
+    stay as lines.
 
 ## Phase 6 · Hardware manager
 

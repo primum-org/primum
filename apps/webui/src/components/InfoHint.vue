@@ -1,0 +1,50 @@
+<script setup lang="ts">
+// What explains a field or a section, kept out of the way: an icon next to its name that
+// shows the text in a bubble over what is below, when pressed, pointed at or reached with
+// the keyboard. Only for what is always true of the thing: a warning, a problem or what a
+// change will do is said in sight, not here.
+import { onBeforeUnmount, ref, useId, watch } from "vue";
+
+import AppIcon from "@/components/AppIcon.vue";
+import { t } from "@/i18n";
+
+// `about` is the name of what it explains, for whoever does not see the icon.
+defineProps<{ text: string; about: string }>();
+
+const id = useId();
+const root = ref<HTMLElement | null>(null);
+// Pressed open, it stays until it is pressed again, something else is, or Escape; pointed
+// at, it is there while the pointer is.
+const pressed = ref(false);
+const pointed = ref(false);
+
+function close(): void {
+  pressed.value = false;
+  pointed.value = false;
+}
+
+function pressedElsewhere(event: Event): void {
+  if (event.target instanceof Node && root.value?.contains(event.target)) return;
+  close();
+}
+
+watch(pressed, (open) => {
+  if (open) document.addEventListener("pointerdown", pressedElsewhere);
+  else document.removeEventListener("pointerdown", pressedElsewhere);
+});
+onBeforeUnmount(() => document.removeEventListener("pointerdown", pressedElsewhere));
+</script>
+
+<template>
+  <span ref="root" class="info" @mouseenter="pointed = true" @mouseleave="pointed = false" @keydown.esc="close">
+    <!-- Inside a label, a press would go on to its field: it stops here. -->
+    <button
+      class="info-button" type="button" :aria-label="t('info.about', { name: about })" :aria-expanded="pressed || pointed"
+      :aria-describedby="pressed || pointed ? id : undefined" @click.stop.prevent="pressed = !pressed" @blur="close"
+    >
+      <AppIcon name="s-info" />
+    </button>
+    <!-- A press on the bubble puts it away: it is over what the person may want next. -->
+    <span v-if="pressed || pointed" :id="id" class="info-bubble" role="tooltip" @click.stop.prevent="close">{{ text }}</span>
+  </span>
+</template>

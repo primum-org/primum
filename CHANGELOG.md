@@ -238,6 +238,8 @@ All notable changes to this project are documented here. The format follows
   folder chosen and are made there, with no file name or path to type; a sequence, an
   event, a schedule and an automation can be moved to another folder. The *Files* section
   is gone: the files no section shows are listed in the summary.
+- The lines that explain a field or a section are behind an information icon next to its
+  name, and show in a bubble when it is pressed or pointed at. Warnings stay in sight.
 - `GET /api/hardware`: the board profiles and the driver manifests the board has.
 - A *Projects* tab in the web interface: the projects the board keeps, a `.primum` file
   given to the board or downloaded from it, and a project opened to see its problems and
