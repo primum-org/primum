@@ -186,6 +186,9 @@ export const pathIn = (folder: string, stem: string, extension: string): string 
 const NOT_IN_A_FILE_NAME = /[\\/:*?"<>|\p{C}\p{Z}\p{Default_Ignorable_Code_Point}\u2800]+/gu;
 // A file that starts with a dot is hidden, and no part of a project.
 const DOTS_AND_SPACES_FIRST = /^[. ]+/;
+// A file's name goes on with its extension; a folder's ends here, and no part of a path
+// ends in a dot.
+const DOTS_AND_SPACES_LAST = /[. ]+$/;
 // Devices to Windows, whatever follows their first dot: CON, nul.txt, Com1.
 const DEVICE = /^(con|prn|aux|nul|conin\$|conout\$|(com|lpt)[0-9\u00b9\u00b2\u00b3])$/i;
 const NOT_A_DEVICE = "_";
@@ -218,7 +221,13 @@ export const stemFor = (kind: Kind, name: string): string =>
 
 /** The name of a folder from what a person typed for it: one name, never a path, so a bar
  * in it is a space as anything else no name holds. Nothing when that leaves none. */
-export const folderNameFor = (typed: string): string => nameFrom(typed, MAX_NAME_BYTES);
+export const folderNameFor = (typed: string): string => nameFrom(typed, MAX_NAME_BYTES).replace(DOTS_AND_SPACES_LAST, "");
+
+const placeOf = (folder: string): string => folder.normalize("NFC").toLowerCase();
+
+/** Whether two folders are one place to the board, which tells paths apart neither by
+ * their capitals nor by how an accent is written (`primum_core.paths`). */
+export const samePlace = (one: string, other: string): boolean => placeOf(one) === placeOf(other);
 
 /** The path of the folder named `name` inside `inside`. */
 export const folderIn = (inside: string, name: string): string => (inside === ROOT ? "" : inside + SEPARATOR) + name;

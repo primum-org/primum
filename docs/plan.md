@@ -1858,9 +1858,18 @@ control on the API there is · 5.4 the project on the board and the first edit o
     file went elsewhere while a new folder was inside it stayed in the tree but could not
     be chosen (the folders above a new one are ones to choose now), and a folder deleted
     left the new ones inside it, and so itself, in the tree (they are forgotten with it).
+  - From a fourth review of b, each with a test that failed before: a folder's name could
+    end in a dot, which the board takes in no path, so nothing could be made in it (the
+    dots at its end are taken off); a new folder named as one there is but for its capitals
+    was a second row for the same place (it is that one now); what was typed for a new
+    sequence, event, schedule or automation went along to another folder while a new
+    variable's did not (all start clean in another folder, decision 0055).
   - Noted in b, not done: a variable, a constant, a board or an element cannot be moved to
     another folder (no operation for it); a `.vars` or `.hw` file is not deleted by itself;
-    the folder chosen is not in the address, so a reload starts at the project's own; the
+    the folder chosen is not in the address, so a reload starts at the project's own; a
+    new folder is kept until the page is left, so one whose folder above another device
+    renamed or emptied stays in the tree, empty, until then; a folder renamed to the name
+    of another but for its capitals is not told it is the same place; the
     icons of the tree are the ones there are (a pencil and a folder go with the
     brandbook).
 

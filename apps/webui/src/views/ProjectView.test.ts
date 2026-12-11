@@ -583,6 +583,28 @@ test("a folder that is deleted takes the new ones inside it along", async () => 
   expect(chosen(view)).toBe("Project");
 });
 
+test("a new folder named as one there is, but for its capitals, is that one", async () => {
+  boardWith(json(project({ files: scenes("Scenes/a.sec", "top.sec") })), json(KNOWN));
+  const view = show("sequences");
+  await flushPromises();
+
+  await addFolder(view, "Project", "scenes");
+
+  expect(folderRows(view)).toEqual(["Project", "Scenes"]);
+  expect(chosen(view)).toBe("Scenes");
+});
+
+test("what was being typed for a new sequence is of the folder it was typed in: another folder starts clean", async () => {
+  boardWith(json(project({ files: scenes("scenes/a.sec", "top.sec") })), json(KNOWN));
+  const view = show("sequences");
+  await flushPromises();
+  await fold(view, "New sequence").get("input").setValue("Dawn");
+
+  await pick(view, "scenes");
+
+  expect((fold(view, "New sequence").get("input").element as HTMLInputElement).value).toBe("");
+});
+
 test("the name of a folder is a name, not a path: what no folder name holds is a space", async () => {
   const asked = boardWith(
     json(project({ files: scenes("scenes/a.sec", "top.sec") })),

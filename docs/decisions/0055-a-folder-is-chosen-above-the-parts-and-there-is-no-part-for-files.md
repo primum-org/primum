@@ -42,6 +42,9 @@ keep a large project in order) was nowhere to be seen.
 - **The files no part shows are listed in Summary**, each with why nothing is done with it.
 - **The folder chosen is state of the page**, not of the address: an address still names a
   part and a sequence, and a sequence's page is shown whatever folder is chosen.
+- **What is being typed for something new is of the folder it is typed in.** Another
+  folder chosen starts every such form clean, in every part: what is on the page is what
+  is in the folder chosen, and nothing is made in a folder it was not typed in.
 
 ## Alternatives considered
 - **Keep Files next to the chooser.** Two places that do the same, one of them in the
@@ -50,6 +53,9 @@ keep a large project in order) was nowhere to be seen.
   uses folders, and it hides what a folder sees and what it does not.
 - **Put the folder in the address.** A folder's path has bars and any text; the address of
   a part and of a sequence would change for every link there is. It can be added later.
+- **Take what is being typed along to the folder chosen next.** It saves typing a name
+  again, but a new variable's form cannot (its section is of its folder), and one rule for
+  every part is told more easily than two.
 - **An operation that makes an empty folder.** A change of the project's format for
   something the page can hold; a folder with nothing in it means nothing to the board.
 

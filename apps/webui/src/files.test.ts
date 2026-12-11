@@ -15,6 +15,7 @@ import {
   moveOperation,
   newFile,
   newId,
+  samePlace,
   shownFolder,
   stemFor,
   usersOf,
@@ -259,4 +260,18 @@ test("the name of a folder made from what was typed is one name: no bar, nothing
   expect(folderNameFor(".hidden")).toBe("hidden");
   expect(folderNameFor("CON")).toBe("CON_");
   expect(folderNameFor(" / ")).toBe("");
+});
+
+test("the name of a folder does not end in a dot or a space: the board takes no path that has one", () => {
+  expect(folderNameFor("scene.")).toBe("scene");
+  expect(folderNameFor("scene. .")).toBe("scene");
+  expect(folderNameFor("con.")).toBe("con_");
+  expect(folderNameFor("a.b")).toBe("a.b");
+  expect(folderNameFor("...")).toBe("");
+});
+
+test("a folder that differs from another only in capitals, or in how an accent is written, is the same place", () => {
+  expect(samePlace("Scenes/Night", "scenes/night")).toBe(true);
+  expect(samePlace("caf\u00e9", "cafe\u0301")).toBe(true);
+  expect(samePlace("scenes", "scenes/night")).toBe(false);
 });
