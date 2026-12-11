@@ -23,7 +23,8 @@ import ProjectForm from "@/components/ProjectForm.vue";
 import ProjectParts from "@/components/ProjectParts.vue";
 import SequencesPart from "@/components/SequencesPart.vue";
 import VariablesPart from "@/components/VariablesPart.vue";
-import { filesOf, FOLDERS, folderOf, followed, foldersAbove, foldersOf, isWithin, ROOT, shownFolder } from "@/files";
+import { FOLDERS } from "@/files";
+import { useFolders } from "@/folders";
 import type { Operation } from "@/generated/formats";
 import { t } from "@/i18n";
 import { askKnown, known } from "@/known";
@@ -60,46 +61,10 @@ watch(
   { immediate: true },
 );
 
-// The folder asked for, and the ones made here that have nothing in them yet: a project
-// has no folders of its own, so one is only a place to put things until a file is in it.
-const chosen = ref(ROOT);
-const added = ref<string[]>([]);
-const files = computed(() => (project.value === null ? [] : filesOf(project.value)));
-// The folders above a new one are folders too, even once their last file is elsewhere: the
-// tree draws them, so they are ones to choose.
-const pending = computed(() => added.value.flatMap((each) => [each, ...foldersAbove(each)]).filter((each) => each !== ROOT));
-const folders = computed(() => [...new Set([...foldersOf(files.value), ...pending.value])]);
-// The folder asked for while it is there; the nearest above it once it is gone.
-const folder = computed(() => shownFolder(folders.value, chosen.value));
+const { files, folders, folder, choose, add: addFolder, drop: dropFolder, moved: folderMoved, followMoved } = useFolders(project, () => props.id);
 provide(FOLDERS, folders);
 
-function addFolder(path: string): void {
-  if (!folders.value.includes(path)) added.value = [...added.value, path];
-}
-
-// The new folders inside it are forgotten with it: one left would keep it in the tree.
-function dropFolder(path: string): void {
-  added.value = added.value.filter((each) => !isWithin(each, path));
-}
-
-// A folder that was moved takes along whoever was looking at it, or inside it, and the new
-// folders inside it that the board knows nothing of.
-function folderMoved(from: string, to: string): void {
-  chosen.value = followed(chosen.value, from, to);
-  added.value = added.value.map((each) => followed(each, from, to));
-}
-
-// A file taken out of the folder that is shown is followed to where it went: what was
-// moved stays in sight, in its form, and the folder above the parts says where it is now.
-function followMoved(operation: Operation, before: ProjectBody): void {
-  if (operation.op !== "move_file" || operation.path === undefined) return;
-  const was = filesOf(before).find((each) => each.id === operation.file);
-  if (was !== undefined && was.folder === folder.value) chosen.value = folderOf(operation.path);
-}
-
 function forget(): void {
-  chosen.value = ROOT;
-  added.value = [];
   sequence.value = props.part === "sequences" ? props.item : null;
   project.value = null;
   problem.value = null;
@@ -204,7 +169,7 @@ const name = computed(() => project.value?.name ?? t("projects.unnamed"));
   <template v-if="project">
     <h2 id="project-name" class="title">{{ name }}</h2>
     <FolderChooser
-      :files="files" :folders="folders" :folder="folder" :change="change" @choose="chosen = $event"
+      :files="files" :folders="folders" :folder="folder" :change="change" @choose="choose"
       @add="addFolder" @drop="dropFolder" @moved="folderMoved"
     />
     <ProjectParts :id="id" :current="part" :sequence="sequence" />
@@ -249,7 +214,7 @@ const name = computed(() => project.value?.name ?? t("projects.unnamed"));
     </div>
 
     <VariablesPart
-      v-show="part === 'variables'" :project="project" :folder="folder" :change="change" @choose="chosen = $event"
+      v-show="part === 'variables'" :project="project" :folder="folder" :change="change" @choose="choose"
     />
 
     <HardwarePart v-show="part === 'hardware'" :project="project" :known="known" :folder="folder" :change="change" />

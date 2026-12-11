@@ -42,6 +42,10 @@ keep a large project in order) was nowhere to be seen.
 - **The files no part shows are listed in Summary**, each with why nothing is done with it.
 - **The folder chosen is state of the page**, not of the address: an address still names a
   part and a sequence, and a sequence's page is shown whatever folder is chosen.
+- **The new folders and the folder chosen are kept for the tab**, by project (the
+  browser's session storage, the first thing the web UI keeps there): whoever makes a
+  folder and reads the page again finds it. Nothing of the project is kept there, only
+  paths; where the browser keeps nothing, they are of the page alone.
 - **What is being typed for something new is of the folder it is typed in.** Another
   folder chosen starts every such form clean, in every part: what is on the page is what
   is in the folder chosen, and nothing is made in a folder it was not typed in.

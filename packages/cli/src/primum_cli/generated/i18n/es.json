@@ -305,6 +305,7 @@
     "folders.all": "Carpetas del proyecto",
     "folders.empty": "Vacía",
     "folders.add_in": "Carpeta nueva en {name}",
+    "folders.name": "Nombre",
     "folders.new_name": "Nombre de la carpeta nueva",
     "folders.new_hint": "Una carpeta se guarda cuando se crea algo en ella. Hasta entonces solo está aquí, en este dispositivo.",
     "folders.add": "Añadir",

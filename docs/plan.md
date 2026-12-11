@@ -1871,12 +1871,26 @@ control on the API there is · 5.4 the project on the board and the first edit o
     that holds a file of the same name (each its `variables.vars`) was left half moved,
     its sequences away from their variables (the form finds what is in the way before
     anything is asked, says which, and moves nothing).
+  - From a seventh review of b: the folders' state (chosen, new, followed) is out of the
+    project page, in `folders.ts` with tests of its own; the new folders and the folder
+    chosen are kept for the tab, so a page read again has them (it lost them); a folder as
+    deep as a file can be offers no folder inside it; the folder form has its own label;
+    a test for what is typed for a new automation, event and schedule starting clean in
+    another folder.
+  - Follow-up, not in b: `move_folder` and `delete_folder` operations in `core`. A folder
+    is changed file by file today, each a change by itself, so one that stops part of the
+    way (the board out of reach) leaves the folder in two places, and the web UI repeats
+    rules of `primum_core.paths` (what a name holds, which two paths are one place, what
+    is in the way) to find beforehand what the board would refuse. One operation would be
+    all or nothing and take that mirror away.
   - Noted in b, not done: two folders that each have variables cannot be made one from
     the web UI (a variable is not moved to another file); a variable, a constant, a board
-    or an element cannot be moved to another folder (no operation for it); a `.vars` or `.hw` file is not deleted by itself;
-    the folder chosen is not in the address, so a reload starts at the project's own; a
-    new folder is kept until the page is left, so one whose folder above another device
-    renamed or emptied stays in the tree, empty, until then; the
+    or an element cannot be moved to another folder (no operation for it); a `.vars` or
+    `.hw` file is not deleted by itself; the folder chosen is not in the address, so
+    another tab starts at the project's own; a new folder is kept while the tab is, so
+    one whose folder above another device renamed or emptied stays in the tree, empty,
+    until it is deleted there; a folder moved is not checked against how deep the board
+    takes a file (the board refuses it, part of the way); the
     icons of the tree are the ones there are (a pencil and a folder go with the
     brandbook).
   - **c, help in a bubble: code done, not tried on a real phone** (decision 0056,
