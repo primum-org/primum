@@ -7,6 +7,7 @@ import {
   filesOf,
   folderDeletions,
   folderMoves,
+  folderMovesOnto,
   folderNameFor,
   folderRows,
   foldersAbove,
@@ -198,6 +199,28 @@ test("moving a folder moves each file that can be named, as deep inside as it wa
     { op: "move_file", file: SCENE, path: "shows/2026/night/close.sec" },
   ]);
   expect(folderMoves(files, "scenes/night", "")).toEqual([{ op: "move_file", file: SCENE, path: "close.sec" }]);
+});
+
+test("a folder moved where one of its files would land on another says which files are there", () => {
+  const merged = project({
+    files: [
+      file("scenes/variables.vars", { id: "mine" }),
+      file("scenes/a.sec", { id: "a" }),
+      file("Shows/Variables.vars", { id: "theirs" }),
+      file("Shows/b.sec", { id: "b" }),
+    ],
+  });
+
+  expect(folderMovesOnto(filesOf(merged), "scenes", "Shows")).toEqual(["Shows/Variables.vars"]);
+  expect(folderMovesOnto(filesOf(merged), "scenes", "plays")).toEqual([]);
+});
+
+test("a folder whose capitals alone change lands on none of its own files", () => {
+  const one = project({ files: [file("shows/a.sec", { id: "a" }), file("shows/night/a.sec", { id: "n" })] });
+
+  expect(folderMovesOnto(filesOf(one), "shows", "SHOWS")).toEqual([]);
+  expect(folderMovesOnto(filesOf(one), "shows/night", "")).toEqual([]);
+  expect(folderMovesOnto(filesOf(one), "shows/night", "SHOWS/a.sec")).toEqual(["shows/a.sec"]);
 });
 
 test("a folder left where it is has nothing to move", () => {

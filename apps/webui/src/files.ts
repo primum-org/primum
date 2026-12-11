@@ -289,6 +289,23 @@ export function folderMoves(files: readonly FileRead[], folder: string, to: stri
 
 const depth = (file: FileRead): number => file.path.split(SEPARATOR).length;
 
+/** What is already where the files of `folder` would land were it moved to `to`, by path:
+ * the files that stay, the folders they are in, and a file where a folder would be. The
+ * board refuses such a change, and only once the ones before it are made, so a folder is
+ * not moved while there is any. */
+export function folderMovesOnto(files: readonly FileRead[], folder: string, to: string): string[] {
+  const moves = folderMoves(files, folder, to);
+  const moved = new Set(moves.map((each) => each.file));
+  const staying = files.filter((file) => file.id === null || !moved.has(file.id));
+  const there = [...staying.map((file) => file.path), ...foldersOf(staying)];
+  const landings = moves.flatMap((each) => (each.path === undefined ? [] : [each.path]));
+  const taken = (landing: string): string[] => [
+    ...there.filter((each) => samePlace(each, landing)),
+    ...staying.map((file) => file.path).filter((path) => foldersAbove(landing).some((above) => samePlace(above, path))),
+  ];
+  return [...new Set(landings.flatMap(taken))].sort((one, other) => one.localeCompare(other));
+}
+
 /** The operations that take away the files of `folder`. A file no operation can name stays. */
 export const folderDeletions = (files: readonly FileRead[], folder: string): Operation[] =>
   filesIn(files, folder)

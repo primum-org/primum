@@ -12,6 +12,7 @@ import {
   folderDeletions,
   folderIn,
   folderMoves,
+  folderMovesOnto,
   folderNameFor,
   folderOf,
   folderRows,
@@ -56,6 +57,9 @@ const series = useSeries(props.change);
 const shown = computed(() => `${props.folder}/`);
 const held = computed(() => filesIn(props.files, props.folder));
 const moves = computed(() => (named.value ? folderMoves(props.files, props.folder, to.value) : []));
+// What is already where one of its files would land: the board would refuse that file only
+// once the ones before it were moved, and leave the folder in two places.
+const inTheWay = computed(() => (named.value ? folderMovesOnto(props.files, props.folder, to.value) : []));
 const deletions = computed(() => folderDeletions(props.files, props.folder));
 const fixed = computed(() => held.value.length - deletions.value.length);
 const able = computed(() => session.online && !series.working.value);
@@ -65,7 +69,7 @@ const unknown = computed(() => series.outcome.value?.problem === "unanswered");
 const progress = computed(() => ({ made: series.made.value, total: series.total.value }));
 
 async function move(): Promise<void> {
-  if (moves.value.length === 0) return;
+  if (moves.value.length === 0 || inTheWay.value.length > 0) return;
   const from = props.folder;
   const target = to.value;
   await series.run(moves.value);
@@ -101,8 +105,11 @@ async function remove(): Promise<void> {
         <span>{{ t("files.folder_each", { count: deletions.length }) }}</span>
         <span v-if="moves.length > 0">{{ t("files.folder_scope") }}</span>
       </label>
+      <p v-if="inTheWay.length > 0" class="notice notice-warning" role="status">
+        <span class="notice-text">{{ t("files.folder_in_the_way", { paths: inTheWay.join(", ") }) }}</span>
+      </p>
       <button
-        class="button" type="submit" :disabled="!able || moves.length === 0"
+        class="button" type="submit" :disabled="!able || moves.length === 0 || inTheWay.length > 0"
         :aria-label="t('editor.save_of', { name: shown })"
       >
         {{ series.working.value ? t("editor.saving") : t("editor.save") }}

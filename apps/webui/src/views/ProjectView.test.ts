@@ -514,6 +514,26 @@ test("a folder named as another there is, but for its capitals, goes into that o
   ]);
 });
 
+test("a folder is not moved where one of its files would land on another: nothing is asked, and it says which", async () => {
+  const vars = (path: string, id: string) => file(path, { id, kind: "variables", schemaVersion: 1, constants: [], variables: [] });
+  const asked = boardWith(
+    json(project({ files: [...scenes("scenes/a.sec", "Shows/b.sec"), vars("scenes/variables.vars", "v1"), vars("Shows/variables.vars", "v2")] })),
+    json(KNOWN),
+  );
+  const view = show("sequences");
+  await flushPromises();
+
+  await act(view, "Rename or move scenes");
+  const form = chooser(view).get(".chooser-doing");
+  await form.get("input").setValue("shows");
+
+  expect(form.get(".notice").text()).toContain("Shows/variables.vars");
+  expect(form.get<HTMLButtonElement>("button[type=submit]").element.disabled).toBe(true);
+  await form.get("form").trigger("submit");
+  await flushPromises();
+  expect(changes(asked)).toEqual([]);
+});
+
 test("a folder left with no name moves nothing", async () => {
   const asked = boardWith(json(project({ files: scenes("scenes/a.sec", "scenes/b.sec") })), json(KNOWN));
   const view = show("sequences");

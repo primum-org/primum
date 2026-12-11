@@ -132,7 +132,10 @@ ones there are that are not inside it), deleted (asked for twice). The name of a
 one name, made from what is typed as the name of a file is: a bar in it is a space, and
 it does not end in a dot. A folder, new or renamed or moved, that differs from another there is only in its capitals,
 or in how an accent is written, is that one: the board tells no two such paths apart. The
-capitals of a folder's own name can be changed. A whole folder is one
+capitals of a folder's own name can be changed. A folder is not moved where one of its
+files would land on a file that stays (two folders that each have a `variables.vars`,
+say): the form says which, and asks nothing of the board, which would refuse that file
+only once the ones before it were moved. A whole folder is one
 operation for each of its files, each on the revision the one before left: the first that
 is refused stops the rest and leaves the ones before it made. A project has no folders of
 its own (`operations.md`): a new one is kept by the page, not the board, until something
