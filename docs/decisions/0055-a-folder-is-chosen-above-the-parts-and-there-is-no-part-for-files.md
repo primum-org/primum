@@ -23,6 +23,9 @@ keep a large project in order) was nowhere to be seen.
 - **A new folder is only a place until something is in it.** A project has no folders of
   its own, so the page keeps the new one, says it is empty, and forgets it with the page.
   Nothing is asked of the board for it.
+- **No path is typed.** A folder is renamed by its name and moved by choosing the folder it
+  goes inside, among the ones that are not inside it; to move it into one that is not there
+  yet, that one is made first. What is a file of its own is moved by choosing too.
 - **No form asks for a folder or a file name.** What is made is made in the folder chosen;
   its file is named from its name (a sequence, an event, a schedule, an automation) or
   after its kind (`variables.vars`, `hardware.hw`). The first variable or constant of a

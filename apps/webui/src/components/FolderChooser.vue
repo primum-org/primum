@@ -117,7 +117,7 @@ function moved(from: string, to: string): void {
         </form>
         <FolderForm
           v-if="isDoing(row.path, 'move') || isDoing(row.path, 'delete')" :key="doing?.what ?? ''" class="chooser-doing"
-          :folder="row.path" :what="isDoing(row.path, 'move') ? 'move' : 'delete'" :files="files" :change="change"
+          :folder="row.path" :what="isDoing(row.path, 'move') ? 'move' : 'delete'" :files="files" :folders="folders" :change="change"
           :moved="moved" @close="doing = null"
         />
       </li>

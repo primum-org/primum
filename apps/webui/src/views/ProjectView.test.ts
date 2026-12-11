@@ -454,6 +454,49 @@ test("a folder renamed sends one operation for each file, each on the revision t
   expect(sequenceRows(view)).toEqual(["Open", "Close"]);
 });
 
+test("a folder is moved by choosing the folder it goes inside, among the ones that are not inside it", async () => {
+  const [inner, top] = [scene("scenes/night/a.sec", SCENE_A, "Open"), scene("shows/b.sec", SCENE_B, "Close")];
+  const asked = boardWith(
+    json(project({ files: [file("project.json", manifest()), inner, top] })),
+    json(KNOWN),
+    json(project({ revision: "sha256:two", files: [file("project.json", manifest()), scene("shows/night/a.sec", SCENE_A, "Open"), top] })),
+  );
+  const view = show("sequences");
+  await flushPromises();
+  await pick(view, "night");
+
+  await act(view, "Rename or move scenes");
+  // Not itself, and not the folder inside it.
+  expect(chooser(view).findAll(".chooser-doing option").map((each) => each.text())).toEqual(["Project", "shows"]);
+  await act(view, "Rename or move night");
+  const form = chooser(view).get(".chooser-doing");
+  expect(form.findAll("option").map((each) => each.text())).toEqual(["Project", "scenes", "shows"]);
+  expect(form.get<HTMLInputElement>("input").element.value).toBe("night");
+  expect(form.get<HTMLSelectElement>("select").element.value).toBe("scenes");
+
+  await form.get("select").setValue("shows");
+  await form.get("form").trigger("submit");
+  await flushPromises();
+
+  expect(changes(asked).map(operationOf)).toEqual([{ op: "move_file", file: SCENE_A, path: "shows/night/a.sec" }]);
+  expect(chosen(view)).toBe("shows / night");
+});
+
+test("a folder left with no name moves nothing", async () => {
+  const asked = boardWith(json(project({ files: scenes("scenes/a.sec", "scenes/b.sec") })), json(KNOWN));
+  const view = show("sequences");
+  await flushPromises();
+
+  await act(view, "Rename or move scenes");
+  const form = chooser(view).get(".chooser-doing");
+  await form.get("input").setValue("  ");
+
+  expect(form.get("button[type=submit]").attributes("disabled")).toBeDefined();
+  await form.get("form").trigger("submit");
+  await flushPromises();
+  expect(changes(asked)).toEqual([]);
+});
+
 test("a folder is deleted file by file, once it is said again, and the one above is shown", async () => {
   const asked = boardWith(
     json(project({ files: scenes("scenes/a.sec", "scenes/b.sec") })),

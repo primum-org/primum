@@ -1,11 +1,12 @@
 <script setup lang="ts">
-// What is done with a whole folder: renamed or moved (its path), or deleted. There is no
+// What is done with a whole folder: renamed (its name), moved (the folder it is inside,
+// chosen among the ones there are) or deleted. There is no
 // operation on a folder, so each of its files is moved or deleted in turn, each a change of
 // the project: one the project refuses stops the rest, and the form says how far it got.
 import { computed, ref } from "vue";
 
 import SaveOutcome from "@/components/SaveOutcome.vue";
-import { filesIn, folderDeletions, folderMoves, tidy, type FileRead } from "@/files";
+import { filesIn, folderDeletions, folderMoves, folderOf, folderRows, isWithin, ROOT, tidy, type FileRead } from "@/files";
 import { t } from "@/i18n";
 import { useSeries, type Change } from "@/saving";
 import { session } from "@/session";
@@ -15,6 +16,8 @@ const props = defineProps<{
   what: "move" | "delete";
   // Every file of the project: the ones inside this folder are taken from them.
   files: readonly FileRead[];
+  // Every folder there is: the ones this one can be put inside are taken from them.
+  folders: readonly string[];
   change: Change;
   // Told once all of it is elsewhere. Not an event: by then the folder is gone, and this
   // form with it, and what is gone emits nothing.
@@ -22,13 +25,19 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ close: [] }>();
 
-const to = ref(props.folder);
+const name = ref(props.folder.slice(props.folder.lastIndexOf("/") + 1));
+const inside = ref(folderOf(props.folder));
+const named = computed(() => tidy(name.value) !== "");
+// Where it would be: no folder is put inside itself, so those are not offered.
+const offered = computed(() => folderRows(props.folders).filter((row) => !isWithin(row.path, props.folder)));
+const to = computed(() => (inside.value === ROOT ? "" : `${inside.value}/`) + tidy(name.value));
+const labelOf = (path: string): string => (path === ROOT ? t("folders.project") : path.split("/").join(" / "));
 const series = useSeries(props.change);
-const name = computed(() => `${props.folder}/`);
-const inside = computed(() => filesIn(props.files, props.folder));
-const moves = computed(() => folderMoves(props.files, props.folder, to.value));
+const shown = computed(() => `${props.folder}/`);
+const held = computed(() => filesIn(props.files, props.folder));
+const moves = computed(() => (named.value ? folderMoves(props.files, props.folder, to.value) : []));
 const deletions = computed(() => folderDeletions(props.files, props.folder));
-const fixed = computed(() => inside.value.length - deletions.value.length);
+const fixed = computed(() => held.value.length - deletions.value.length);
 const able = computed(() => session.online && !series.working.value);
 const stopped = computed(() => series.outcome.value !== null);
 // Nobody knows whether the change that stopped it was made: the board did not answer.
@@ -38,7 +47,7 @@ const progress = computed(() => ({ made: series.made.value, total: series.total.
 async function move(): Promise<void> {
   if (moves.value.length === 0) return;
   const from = props.folder;
-  const target = tidy(to.value);
+  const target = to.value;
   await series.run(moves.value);
   // All of it is elsewhere: whoever was looking at it is taken along.
   if (series.outcome.value === null) props.moved(from, target);
@@ -55,28 +64,33 @@ async function remove(): Promise<void> {
     <p v-if="fixed > 0" class="secondary">{{ t("files.folder_fixed", { count: fixed }) }}</p>
     <form v-if="what === 'move'" class="form form-wide" @submit.prevent="move">
       <label class="form-field">
-        <span>{{ t("folders.path") }}</span>
+        <span>{{ t("values.name") }}</span>
         <input
-          v-model="to" class="field" type="text" autocapitalize="off" autocomplete="off" spellcheck="false"
+          v-model="name" class="field" type="text" autocapitalize="off" autocomplete="off" spellcheck="false"
           :disabled="!session.online"
         >
-        <span>{{ t("folders.path_hint") }}</span>
+      </label>
+      <label class="form-field">
+        <span>{{ t("folders.inside") }}</span>
+        <select v-model="inside" class="field" :disabled="!session.online">
+          <option v-for="row in offered" :key="row.path" :value="row.path">{{ labelOf(row.path) }}</option>
+        </select>
         <span>{{ t("files.folder_each", { count: deletions.length }) }}</span>
         <span v-if="moves.length > 0">{{ t("files.folder_scope") }}</span>
       </label>
       <button
         class="button" type="submit" :disabled="!able || moves.length === 0"
-        :aria-label="t('editor.save_of', { name })"
+        :aria-label="t('editor.save_of', { name: shown })"
       >
         {{ series.working.value ? t("editor.saving") : t("editor.save") }}
       </button>
     </form>
 
     <div v-else class="confirm">
-      <p>{{ t("files.folder_delete_confirm", { name, count: deletions.length }) }}</p>
+      <p>{{ t("files.folder_delete_confirm", { name: shown, count: deletions.length }) }}</p>
       <div class="confirm-actions">
         <button class="button button-danger" type="button" :disabled="!able || deletions.length === 0" @click="remove">
-          {{ series.working.value ? t("files.deleting") : t("files.delete_of", { name }) }}
+          {{ series.working.value ? t("files.deleting") : t("files.delete_of", { name: shown }) }}
         </button>
         <button class="button" type="button" :disabled="series.working.value" @click="emit('close')">
           {{ t("confirm.cancel") }}

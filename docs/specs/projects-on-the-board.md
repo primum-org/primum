@@ -127,7 +127,8 @@ Above the parts of a project's page, a **folder** is chosen (decision 0055): the
 of the project as a tree, the project's own first. Variables, Sequences and Automations
 show what is in the folder chosen, and make what is new there; Summary and Hardware are of
 the whole project. Each folder of the tree has what is done with it: a new folder inside
-it, renamed or moved (its path, typed), deleted (asked for twice). A whole folder is one
+it, renamed or moved (its name, typed, and the folder it goes inside, chosen among the
+ones there are that are not inside it), deleted (asked for twice). A whole folder is one
 operation for each of its files, each on the revision the one before left: the first that
 is refused stops the rest and leaves the ones before it made. A project has no folders of
 its own (`operations.md`): a new one is kept by the page, not the board, until something
