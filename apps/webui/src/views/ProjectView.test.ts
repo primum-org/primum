@@ -497,6 +497,71 @@ test("a folder left with no name moves nothing", async () => {
   expect(changes(asked)).toEqual([]);
 });
 
+const addFolder = async (view: View, inside: string, name: string): Promise<void> => {
+  await act(view, `New folder in ${inside}`);
+  await chooser(view).get(".chooser-doing input").setValue(name);
+  await chooser(view).get(".chooser-doing").trigger("submit");
+  // Choosing the new one closes the tree: its rows are read again from it.
+  expect(chooser(view).find(".chooser-doing").exists()).toBe(false);
+};
+
+test("a folder that is moved takes along the new folders inside it that have nothing yet", async () => {
+  boardWith(
+    json(project({ files: scenes("a/one.sec", "a/two.sec") })),
+    json(KNOWN),
+    json(project({ revision: "sha256:two", files: scenes("c/one.sec", "a/two.sec") })),
+    json(project({ revision: "sha256:three", files: scenes("c/one.sec", "c/two.sec") })),
+  );
+  const view = show("sequences");
+  await flushPromises();
+  await addFolder(view, "a", "b");
+  expect(folderRows(view)).toEqual(["Project", "a", "bEmpty"]);
+
+  await act(view, "Rename or move a");
+  const form = chooser(view).get(".chooser-doing");
+  await form.get("input").setValue("c");
+  await form.get("form").trigger("submit");
+  await flushPromises();
+
+  expect(folderRows(view)).toEqual(["Project", "c", "bEmpty"]);
+  expect(chosen(view)).toBe("c / b");
+});
+
+test("a new folder that is forgotten takes the new ones inside it along", async () => {
+  boardWith(json(project()), json(KNOWN));
+  const view = show("sequences");
+  await flushPromises();
+  await addFolder(view, "Project", "p");
+  await addFolder(view, "p", "q");
+  expect(folderRows(view)).toEqual(["Project", "pEmpty", "qEmpty"]);
+
+  await act(view, "Delete p");
+
+  expect(folderRows(view)).toEqual(["Project"]);
+  expect(chosen(view)).toBe("Project");
+});
+
+test("the name of a folder is a name, not a path: what no folder name holds is a space", async () => {
+  const asked = boardWith(
+    json(project({ files: scenes("scenes/a.sec", "top.sec") })),
+    json(KNOWN),
+    json(project({ revision: "sha256:two", files: scenes("x y/a.sec", "top.sec") })),
+  );
+  const view = show("sequences");
+  await flushPromises();
+
+  await addFolder(view, "Project", " new/one ");
+  expect(folderRows(view)).toEqual(["Project", "new oneEmpty", "scenes"]);
+
+  await act(view, "Rename or move scenes");
+  const form = chooser(view).get(".chooser-doing");
+  await form.get("input").setValue("x/y");
+  await form.get("form").trigger("submit");
+  await flushPromises();
+
+  expect(changes(asked).map(operationOf)).toEqual([{ op: "move_file", file: SCENE_A, path: "x y/a.sec" }]);
+});
+
 test("a folder is deleted file by file, once it is said again, and the one above is shown", async () => {
   const asked = boardWith(
     json(project({ files: scenes("scenes/a.sec", "scenes/b.sec") })),
@@ -979,12 +1044,46 @@ test("the variables shown are the ones of the folder chosen; the ones of the fol
 
   await pick(view, "late");
   expect(listed(view)).toEqual(["New variable", "New constant"]);
-  // The nearest first; the greeting of the project is not seen under the one of night.
-  expect(inherited()).toEqual(["greeting | Text | night", "brightness | Whole number | Project", "CLOSING | Constant | Project"]);
+  // The nearest first. No name hides another: two of one name in sight are a problem of
+  // the project, and both are there to be found.
+  expect(inherited()).toEqual([
+    "greeting | Text | night",
+    "brightness | Whole number | Project",
+    "greeting | Text | Project",
+    "CLOSING | Constant | Project",
+  ]);
 
   await view.get(".inherited .row-link").trigger("click");
   expect(chosen(view)).toBe("night");
   expect(listed(view)).toEqual(["greetingText", "New variable", "New constant"]);
+  // The greeting above is listed in the folder that names another the same.
+  expect(inherited()).toEqual(["brightness | Whole number | Project", "greeting | Text | Project", "CLOSING | Constant | Project"]);
+});
+
+test("what a folder imports from another is listed with what it sees from above, while the board says it sees it", async () => {
+  const counted = { id: "v7", name: "visits", type: "integer", initial: 0 };
+  const files = [
+    file("project.json", manifest()),
+    file("counters/variables.vars", { id: "f5", constants: [], variables: [counted, { id: "v8", name: "kept", type: "integer", initial: 0 }], exports: ["visits"] }),
+    file("night/variables.vars", { id: "f2", constants: [], variables: [], imports: [{ from: "f5", name: "visits" }, { from: "f5", name: "kept" }] }),
+  ];
+  const seen: ReturnType<typeof project>["seen"] = [
+    { folder: "", names: [] },
+    { folder: "counters", names: [{ name: "kept", kind: "variable", type: "integer" }, { name: "visits", kind: "variable", type: "integer" }] },
+    { folder: "night", names: [{ name: "visits", kind: "variable", type: "integer" }] },
+  ];
+  boardWith(json(project({ files, seen })));
+  const view = show("variables");
+  await flushPromises();
+
+  await pick(view, "night");
+  // Not `kept`: it is not exported, so the board does not say night sees it.
+  expect(view.findAll(".inherited .row").map((each) => each.findAll(".row-name > span").map((span) => span.text()).join(" | "))).toEqual([
+    "visits | Whole number | Imported from counters",
+  ]);
+
+  await view.get(".inherited .row-link").trigger("click");
+  expect(chosen(view)).toBe("counters");
 });
 
 test("two files of variables in one folder are a section each, by path; one whose id cannot be read takes nothing new", async () => {

@@ -4,8 +4,10 @@
 import { computed, inject, ref, watch } from "vue";
 
 import type { ProjectBody } from "@/api/types";
+import AppIcon from "@/components/AppIcon.vue";
 import SaveOutcome from "@/components/SaveOutcome.vue";
-import { filesOf, folderOf, folderRows, FOLDERS, foldersOf, moveOperation, ROOT } from "@/files";
+import { filesOf, folderOf, folderRows, FOLDERS, foldersOf, moveOperation } from "@/files";
+import { folderLabel } from "@/folderNames";
 import { t } from "@/i18n";
 import { useSaving, type Change } from "@/saving";
 import { session } from "@/session";
@@ -19,7 +21,7 @@ const props = defineProps<{
 }>();
 
 const to = ref(folderOf(props.path));
-const { working, outcome, save } = useSaving(props.change);
+const { working, saved, outcome, save } = useSaving(props.change);
 // Where the file is replaces what was chosen when it changes, here or from another device.
 watch(
   () => props.path,
@@ -32,7 +34,6 @@ const offered = inject(FOLDERS, null);
 const rows = computed(() => folderRows(offered?.value ?? foldersOf(filesOf(props.project))));
 const operation = computed(() => (file.value === null ? null : moveOperation(file.value, to.value)));
 const able = computed(() => session.online && !working.value && operation.value !== null);
-const labelOf = (path: string): string => (path === ROOT ? t("folders.project") : path.split("/").join(" / "));
 
 async function submit(): Promise<void> {
   if (operation.value !== null) await save(operation.value);
@@ -48,13 +49,18 @@ async function submit(): Promise<void> {
       <label class="form-field">
         <span>{{ t("folders.move_to") }}</span>
         <select v-model="to" class="field" :disabled="!session.online">
-          <option v-for="row in rows" :key="row.path" :value="row.path">{{ labelOf(row.path) }}</option>
+          <option v-for="row in rows" :key="row.path" :value="row.path">{{ folderLabel(row.path) }}</option>
         </select>
         <span v-if="operation">{{ t("files.folder_scope") }}</span>
       </label>
       <button class="button" type="submit" :disabled="!able" :aria-label="t('folders.move', { name })">
         {{ working ? t("editor.saving") : t("folders.move_button") }}
       </button>
+      <!-- Whoever shows the project follows it to its folder: this form is still here to say so. -->
+      <p v-if="saved && operation === null" class="notice notice-success" role="status">
+        <AppIcon name="s-ok" />
+        <span class="notice-text">{{ t("folders.moved") }}</span>
+      </p>
       <SaveOutcome :saved="false" :outcome="outcome" />
     </form>
   </details>
