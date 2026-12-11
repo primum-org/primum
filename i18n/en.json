@@ -293,6 +293,7 @@
     "files.folder_each": "Its files ({count}) are moved one after another: each is a change of the project by itself.",
     "files.folder_fixed": "{count} of its files cannot be moved or deleted from here, and will stay where they are.",
     "files.folder_delete_confirm": "The files in {name} ({count}) will be taken out of the project, one after another. Nothing is kept of them: they cannot be brought back.",
+    "files.folder_in_the_way": "Nothing is moved: a file of this folder would land where there already is one ({paths}). Its sequences, events, schedules and automations can still be moved one by one, each from its own form.",
     "files.folder_partial": "It stopped part of the way: {made} of {total} files were done. The rest are as they were.",
     "files.twin": "Another file has the same id as this one (a copy made by hand, perhaps), so the board cannot tell which is meant: neither can be moved or deleted from here. Give the board the project again without the copy.",
     "files.folder_scope": "A file sees the names of its folder and of the folders above: in another folder it may see other variables, and others may stop seeing its own. The project's problems will say so.",

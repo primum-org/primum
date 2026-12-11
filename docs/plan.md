@@ -1867,8 +1867,13 @@ control on the API there is · 5.4 the project on the board and the first edit o
   - From a fifth review of b, with a test that failed before: a folder renamed or moved to
     the name of another but for its capitals was a second row, and a second scope, for
     one place (it goes into that one; its own capitals can still be changed).
-  - Noted in b, not done: a variable, a constant, a board or an element cannot be moved to
-    another folder (no operation for it); a `.vars` or `.hw` file is not deleted by itself;
+  - From a sixth review of b, with tests that failed before: a folder moved into another
+    that holds a file of the same name (each its `variables.vars`) was left half moved,
+    its sequences away from their variables (the form finds what is in the way before
+    anything is asked, says which, and moves nothing).
+  - Noted in b, not done: two folders that each have variables cannot be made one from
+    the web UI (a variable is not moved to another file); a variable, a constant, a board
+    or an element cannot be moved to another folder (no operation for it); a `.vars` or `.hw` file is not deleted by itself;
     the folder chosen is not in the address, so a reload starts at the project's own; a
     new folder is kept until the page is left, so one whose folder above another device
     renamed or emptied stays in the tree, empty, until then; the
