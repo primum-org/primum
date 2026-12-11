@@ -230,6 +230,9 @@ All notable changes to this project are documented here. The format follows
   another project or nothing.
 - `POST /api/projects/{id}/package` builds and stores the package of a project the board
   keeps; `GET /api/package` says the project and the revision of each package.
+- The web interface is easier to read and takes less room: each section is a box with its
+  name on a dark band, each thing is one line that opens to its form, the form that is open
+  is tinted, and what saves, what deletes and what makes a new thing can be told from text.
 - `GET /api/hardware`: the board profiles and the driver manifests the board has.
 - A *Projects* tab in the web interface: the projects the board keeps, a `.primum` file
   given to the board or downloaded from it, and a project opened to see its problems and

@@ -4,6 +4,7 @@
 // phone, a schedule with no times) and is opened to say the rest.
 import { computed, reactive, ref } from "vue";
 
+import AppIcon from "@/components/AppIcon.vue";
 import SaveOutcome from "@/components/SaveOutcome.vue";
 import { createOperation } from "@/files";
 import { t } from "@/i18n";
@@ -28,8 +29,9 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-  <details class="fold">
+  <details class="fold fold-new">
     <summary>
+      <AppIcon name="u-plus" />
       <span>{{ kind === "event" ? t("automations.new_event") : t("automations.new_schedule") }}</span>
     </summary>
     <form class="form form-wide" @submit.prevent="submit" @input="fresh = false">

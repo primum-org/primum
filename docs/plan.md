@@ -1825,6 +1825,14 @@ control on the API there is · 5.4 the project on the board and the first edit o
   - Noted, not done: a package staged that is the one that runs is still shown as ready
     to activate in Settings; the time a build takes on a Pi; a project deleted; a package
     given from outside cannot be told from the project as it is without preparing again.
+- [ ] **5.9 The look and the shape of a project's page**, after phase 5 was seen whole, in
+  two pull requests: a, the style; b, a folder chosen above the parts in place of *Files*.
+  - **a, the style: code done, not tried on a real phone** (decision 0054,
+    `design/README.md`). Sections are ruled boxes with a band, rows are one line, an open
+    row is tinted, and what saves, deletes or makes a new thing no longer looks like text.
+    CSS on the markup there was; no new token.
+  - Noted in a, not done: `design/brandbook.es.html` is not synced; the two buttons of
+    *Files* that delete are not in the danger color (the part goes in b).
 
 ## Phase 6 · Hardware manager
 

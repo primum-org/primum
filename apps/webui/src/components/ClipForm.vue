@@ -7,6 +7,7 @@
 // an element whose actions this screen does not know (a type with no driver here, an
 // element the sequence takes as a parameter, any while the board has not said what it
 // knows) has its times and its button.
+import AppIcon from "@/components/AppIcon.vue";
 import { computed, reactive, ref, watch } from "vue";
 
 import type { IssueBody, KnownHardware, TakeableName } from "@/api/types";
@@ -118,8 +119,9 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-  <details class="fold">
+  <details class="fold" :class="{ 'fold-new': clip === null }">
     <summary>
+      <AppIcon v-if="clip === null" name="u-plus" />
       <template v-if="clip">
         <span class="row-name option-name">{{ clip.action }}</span>
         <span v-if="clip.atMs !== null && clip.durationMs !== null" class="secondary">
