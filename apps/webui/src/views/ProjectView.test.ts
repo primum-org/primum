@@ -482,6 +482,38 @@ test("a folder is moved by choosing the folder it goes inside, among the ones th
   expect(chosen(view)).toBe("shows / night");
 });
 
+test("a folder named as another there is, but for its capitals, goes into that one; its own capitals can be changed", async () => {
+  const bare = file("project.json", manifest());
+  const asked = boardWith(
+    json(project({ files: scenes("scenes/a.sec", "Shows/b.sec") })),
+    json(KNOWN),
+    json(project({ revision: "sha256:two", files: [bare, scene("Shows/a.sec", SCENE_A, "Open"), scene("Shows/b.sec", SCENE_B, "Close")] })),
+    json(project({ revision: "sha256:three", files: [bare, scene("SHOWS/a.sec", SCENE_A, "Open"), scene("Shows/b.sec", SCENE_B, "Close")] })),
+    json(project({ revision: "sha256:four", files: [bare, scene("SHOWS/a.sec", SCENE_A, "Open"), scene("SHOWS/b.sec", SCENE_B, "Close")] })),
+  );
+  const view = show("sequences");
+  await flushPromises();
+  await pick(view, "scenes");
+
+  await act(view, "Rename or move scenes");
+  await chooser(view).get(".chooser-doing input").setValue("shows");
+  await chooser(view).get(".chooser-doing form").trigger("submit");
+  await flushPromises();
+
+  expect(changes(asked).map(operationOf)).toEqual([{ op: "move_file", file: SCENE_A, path: "Shows/a.sec" }]);
+  expect(chosen(view)).toBe("Shows");
+
+  await act(view, "Rename or move Shows");
+  await chooser(view).get(".chooser-doing input").setValue("SHOWS");
+  await chooser(view).get(".chooser-doing form").trigger("submit");
+  await flushPromises();
+
+  expect(changes(asked).map(operationOf).slice(1)).toEqual([
+    { op: "move_file", file: SCENE_A, path: "SHOWS/a.sec" },
+    { op: "move_file", file: SCENE_B, path: "SHOWS/b.sec" },
+  ]);
+});
+
 test("a folder left with no name moves nothing", async () => {
   const asked = boardWith(json(project({ files: scenes("scenes/a.sec", "scenes/b.sec") })), json(KNOWN));
   const view = show("sequences");

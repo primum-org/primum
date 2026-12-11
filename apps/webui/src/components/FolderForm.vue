@@ -16,6 +16,7 @@ import {
   folderOf,
   folderRows,
   isWithin,
+  samePlace,
   type FileRead,
 } from "@/files";
 import { folderLabel } from "@/folderNames";
@@ -44,7 +45,13 @@ const inside = ref(folderOf(props.folder));
 const named = computed(() => folderNameFor(name.value) !== "");
 // Where it would be: no folder is put inside itself, so those are not offered.
 const offered = computed(() => folderRows(props.folders).filter((row) => !isWithin(row.path, props.folder)));
-const to = computed(() => folderIn(inside.value, folderNameFor(name.value)));
+// One that differs from another folder there is only in its capitals is that folder to the
+// board, so it goes into that one and not next to it. Its own name is not another folder:
+// its capitals can be changed.
+const typed = computed(() => folderIn(inside.value, folderNameFor(name.value)));
+const to = computed(
+  () => props.folders.find((each) => !isWithin(each, props.folder) && samePlace(each, typed.value)) ?? typed.value,
+);
 const series = useSeries(props.change);
 const shown = computed(() => `${props.folder}/`);
 const held = computed(() => filesIn(props.files, props.folder));
