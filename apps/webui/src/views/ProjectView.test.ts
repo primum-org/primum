@@ -428,12 +428,11 @@ test("a new folder with nothing in it is forgotten when asked, and whoever was i
   expect(chosen(view)).toBe("Project");
 });
 
-test("a folder renamed sends one operation for each file, each on the revision the one before left, and is still the one shown", async () => {
+test("a folder renamed is one change of the project, whatever it holds, and is still the one shown", async () => {
   const asked = boardWith(
     json(project({ files: scenes("scenes/a.sec", "scenes/b.sec") })),
     json(KNOWN),
-    json(project({ revision: "sha256:two", files: scenes("shows/a.sec", "scenes/b.sec") })),
-    json(project({ revision: "sha256:three", files: scenes("shows/a.sec", "shows/b.sec") })),
+    json(project({ revision: "sha256:two", files: scenes("shows/a.sec", "shows/b.sec") })),
   );
   const view = show("sequences");
   await flushPromises();
@@ -446,8 +445,7 @@ test("a folder renamed sends one operation for each file, each on the revision t
   await flushPromises();
 
   expect(changes(asked)).toEqual([
-    { method: "POST", path: OPERATIONS, body: { revision: "sha256:one", operation: { op: "move_file", file: SCENE_A, path: "shows/a.sec" } } },
-    { method: "POST", path: OPERATIONS, body: { revision: "sha256:two", operation: { op: "move_file", file: SCENE_B, path: "shows/b.sec" } } },
+    { method: "POST", path: OPERATIONS, body: { revision: "sha256:one", operation: { op: "move_folder", folder: "scenes", path: "shows" } } },
   ]);
   expect(folderRows(view)).toEqual(["Project", "shows"]);
   expect(chosen(view)).toBe("shows");
@@ -478,18 +476,17 @@ test("a folder is moved by choosing the folder it goes inside, among the ones th
   await form.get("form").trigger("submit");
   await flushPromises();
 
-  expect(changes(asked).map(operationOf)).toEqual([{ op: "move_file", file: SCENE_A, path: "shows/night/a.sec" }]);
+  expect(changes(asked).map(operationOf)).toEqual([{ op: "move_folder", folder: "scenes/night", path: "shows/night" }]);
   expect(chosen(view)).toBe("shows / night");
 });
 
-test("a folder named as another there is, but for its capitals, goes into that one; its own capitals can be changed", async () => {
+test("a folder moved into one the board names otherwise is shown where the board put it", async () => {
   const bare = file("project.json", manifest());
   const asked = boardWith(
     json(project({ files: scenes("scenes/a.sec", "Shows/b.sec") })),
     json(KNOWN),
+    // The board joins the folder there is, under the name it has.
     json(project({ revision: "sha256:two", files: [bare, scene("Shows/a.sec", SCENE_A, "Open"), scene("Shows/b.sec", SCENE_B, "Close")] })),
-    json(project({ revision: "sha256:three", files: [bare, scene("SHOWS/a.sec", SCENE_A, "Open"), scene("Shows/b.sec", SCENE_B, "Close")] })),
-    json(project({ revision: "sha256:four", files: [bare, scene("SHOWS/a.sec", SCENE_A, "Open"), scene("SHOWS/b.sec", SCENE_B, "Close")] })),
   );
   const view = show("sequences");
   await flushPromises();
@@ -500,38 +497,31 @@ test("a folder named as another there is, but for its capitals, goes into that o
   await chooser(view).get(".chooser-doing form").trigger("submit");
   await flushPromises();
 
-  expect(changes(asked).map(operationOf)).toEqual([{ op: "move_file", file: SCENE_A, path: "Shows/a.sec" }]);
+  expect(changes(asked).map(operationOf)).toEqual([{ op: "move_folder", folder: "scenes", path: "shows" }]);
+  expect(folderRows(view)).toEqual(["Project", "Shows"]);
   expect(chosen(view)).toBe("Shows");
-
-  await act(view, "Rename or move Shows");
-  await chooser(view).get(".chooser-doing input").setValue("SHOWS");
-  await chooser(view).get(".chooser-doing form").trigger("submit");
-  await flushPromises();
-
-  expect(changes(asked).map(operationOf).slice(1)).toEqual([
-    { op: "move_file", file: SCENE_A, path: "SHOWS/a.sec" },
-    { op: "move_file", file: SCENE_B, path: "SHOWS/b.sec" },
-  ]);
 });
 
-test("a folder is not moved where one of its files would land on another: nothing is asked, and it says which", async () => {
-  const vars = (path: string, id: string) => file(path, { id, kind: "variables", schemaVersion: 1, constants: [], variables: [] });
-  const asked = boardWith(
-    json(project({ files: [...scenes("scenes/a.sec", "Shows/b.sec"), vars("scenes/variables.vars", "v1"), vars("Shows/variables.vars", "v2")] })),
+test("a folder the project does not move says why, and is as it was", async () => {
+  const taken = issue({ code: "operation.path_taken", params: { path: "Shows/variables.vars" }, path: null, pointer: null, fileId: null });
+  boardWith(
+    json(project({ files: scenes("scenes/a.sec", "Shows/b.sec") })),
     json(KNOWN),
+    json({ code: "project.operation_refused", params: {}, issues: [taken] }, 422),
   );
   const view = show("sequences");
   await flushPromises();
+  await pick(view, "scenes");
 
   await act(view, "Rename or move scenes");
   const form = chooser(view).get(".chooser-doing");
   await form.get("input").setValue("shows");
-
-  expect(form.get(".notice").text()).toContain("Shows/variables.vars");
-  expect(form.get<HTMLButtonElement>("button[type=submit]").element.disabled).toBe(true);
   await form.get("form").trigger("submit");
   await flushPromises();
-  expect(changes(asked)).toEqual([]);
+
+  expect(chooser(view).get(".chooser-doing .issue").text()).toContain("Shows/variables.vars");
+  expect(folderRows(view)).toEqual(["Project", "scenes", "Shows"]);
+  expect(chosen(view)).toBe("scenes");
 });
 
 test("a new folder and the folder chosen are still there when the page is read again", async () => {
@@ -586,8 +576,7 @@ test("a folder that is moved takes along the new folders inside it that have not
   boardWith(
     json(project({ files: scenes("a/one.sec", "a/two.sec") })),
     json(KNOWN),
-    json(project({ revision: "sha256:two", files: scenes("c/one.sec", "a/two.sec") })),
-    json(project({ revision: "sha256:three", files: scenes("c/one.sec", "c/two.sec") })),
+    json(project({ revision: "sha256:two", files: scenes("c/one.sec", "c/two.sec") })),
   );
   const view = show("sequences");
   await flushPromises();
@@ -700,15 +689,14 @@ test("the name of a folder is a name, not a path: what no folder name holds is a
   await form.get("form").trigger("submit");
   await flushPromises();
 
-  expect(changes(asked).map(operationOf)).toEqual([{ op: "move_file", file: SCENE_A, path: "x y/a.sec" }]);
+  expect(changes(asked).map(operationOf)).toEqual([{ op: "move_folder", folder: "scenes", path: "x y" }]);
 });
 
-test("a folder is deleted file by file, once it is said again, and the one above is shown", async () => {
+test("a folder is deleted as one change, once it is said again, and the one above is shown", async () => {
   const asked = boardWith(
-    json(project({ files: scenes("scenes/a.sec", "scenes/b.sec") })),
+    json(project({ files: [...scenes("scenes/a.sec", "scenes/b.sec"), file("scenes/bell.wav", "RIFF")] })),
     json(KNOWN),
-    json(project({ revision: "sha256:two", files: [file("project.json", manifest()), scene("scenes/b.sec", SCENE_B, "Close")] })),
-    json(project({ revision: "sha256:three", files: [file("project.json", manifest())] })),
+    json(project({ revision: "sha256:two", files: [file("project.json", manifest())] })),
   );
   const view = show("sequences");
   await flushPromises();
@@ -716,13 +704,11 @@ test("a folder is deleted file by file, once it is said again, and the one above
 
   await act(view, "Delete scenes");
   expect(changes(asked)).toEqual([]);
-  expect(chooser(view).get(".chooser-doing").text()).toContain("The files in scenes/ (2) will be taken out of the project");
+  // Every file of it, the ones no part shows too.
+  expect(chooser(view).get(".chooser-doing").text()).toContain("The files in scenes/ (3) will be taken out of the project");
   await press(chooser(view).get(".chooser-doing"), "Delete scenes/");
 
-  expect(changes(asked).map(operationOf)).toEqual([
-    { op: "delete_file", file: SCENE_A },
-    { op: "delete_file", file: SCENE_B },
-  ]);
+  expect(changes(asked).map(operationOf)).toEqual([{ op: "delete_folder", folder: "scenes" }]);
   expect(folderRows(view)).toEqual(["Project"]);
   expect(chosen(view)).toBe("Project");
 });

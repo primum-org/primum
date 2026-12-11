@@ -84,3 +84,4 @@ What else was on the table and why it lost.
 ## Consequences
 What this makes easier, what it makes harder, what must now be true.
 ```
+| [0057](0057-a-folder-is-moved-and-deleted-by-one-operation-that-names-it-by-its-path.md) | `move_folder` and `delete_folder` change every file under a folder, or none; a folder is named by its path, told as a disk tells it, and one moved where another is joins it under that one's name; the web UI no longer changes a folder file by file | Accepted |

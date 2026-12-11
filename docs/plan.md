@@ -1877,20 +1877,22 @@ control on the API there is · 5.4 the project on the board and the first edit o
     deep as a file can be offers no folder inside it; the folder form has its own label;
     a test for what is typed for a new automation, event and schedule starting clean in
     another folder.
-  - Follow-up, not in b: `move_folder` and `delete_folder` operations in `core`. A folder
-    is changed file by file today, each a change by itself, so one that stops part of the
-    way (the board out of reach) leaves the folder in two places, and the web UI repeats
-    rules of `primum_core.paths` (what a name holds, which two paths are one place, what
-    is in the way) to find beforehand what the board would refuse. One operation would be
-    all or nothing and take that mirror away.
+  - From an eighth review of b: `move_folder` and `delete_folder` are operations of `core`
+    (decision 0057), every file of a folder or none. The web UI asks one of them and says
+    what the board answers: what it had to find beforehand (what is in the way, a folder
+    that differs in its capitals) and "it stopped part of the way" are gone, and so are
+    the files that stayed behind for having no id. What it still makes by itself (a
+    folder's name from what was typed, which two new folders are one place, how deep a
+    folder holds another) is held to `primum_core.paths` by cases both test suites read.
   - Noted in b, not done: two folders that each have variables cannot be made one from
     the web UI (a variable is not moved to another file); a variable, a constant, a board
     or an element cannot be moved to another folder (no operation for it); a `.vars` or
     `.hw` file is not deleted by itself; the folder chosen is not in the address, so
     another tab starts at the project's own; a new folder is kept while the tab is, so
     one whose folder above another device renamed or emptied stays in the tree, empty,
-    until it is deleted there; a folder moved is not checked against how deep the board
-    takes a file (the board refuses it, part of the way); the
+    until it is deleted there; `create_file` and `move_file` to a folder that differs from
+    one there only in its capitals write the path as given (only `move_folder` joins);
+    the
     icons of the tree are the ones there are (a pencil and a folder go with the
     brandbook).
 

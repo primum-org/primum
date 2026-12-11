@@ -18,8 +18,8 @@ keep a large project in order) was nowhere to be seen.
   and Hardware are of the whole project, and Hardware says so when another folder is
   chosen.
 - **Each folder has its actions in its row**, as icons with a name: a new folder inside,
-  rename or move, delete. Moving and deleting stay file by file (decision 0042): there is
-  no operation on a folder.
+  rename or move, delete. Each is one operation on the folder, all of it or nothing
+  (decision 0057).
 - **A new folder is only a place until something is in it.** A project has no folders of
   its own, so the page keeps the new one, says it is empty, and forgets it with the page.
   Nothing is asked of the board for it.
@@ -74,4 +74,4 @@ keep a large project in order) was nowhere to be seen.
 - The action icons are the ones the brand has (`u-plus`, `u-more`, `u-x`); one of a pencil
   and one of a folder go with the brandbook.
 - This replaces what decision 0042 says of where the tree is shown; what it says of a
-  folder being changed file by file stands.
+  folder being changed file by file is replaced by decision 0057.

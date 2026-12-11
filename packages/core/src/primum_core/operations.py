@@ -37,6 +37,7 @@ from primum_core.documents import (
 )
 from primum_core.errors import CoreErrorCode, Issue, Location
 from primum_core.file_operations import create_file, delete_file, move_file
+from primum_core.folder_operations import FOLDER_FIELD, delete_folder, move_folder
 from primum_core.formats import (
     MAX_DEPTH,
     Parsed,
@@ -148,6 +149,8 @@ FILE_OPERATIONS: Mapping[str, Callable[[Files, JsonObject], Parsed[Files]]] = {
     "create_file": create_file,
     "move_file": move_file,
     "delete_file": delete_file,
+    "move_folder": move_folder,
+    "delete_folder": delete_folder,
 }
 
 
@@ -752,4 +755,6 @@ KINDS: Mapping[str, _Kind] = {
     "create_file": _kind(None, "id path name enabled when during if do", required="id path"),
     "move_file": _kind(FILE_FIELD, "path", required="path"),
     "delete_file": _kind(FILE_FIELD, ""),
+    "move_folder": _kind(FOLDER_FIELD, "path", required="path"),
+    "delete_folder": _kind(FOLDER_FIELD, ""),
 }

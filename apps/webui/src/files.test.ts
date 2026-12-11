@@ -5,9 +5,6 @@ import {
   deleteOperation,
   filesIn,
   filesOf,
-  folderDeletions,
-  folderMoves,
-  folderMovesOnto,
   folderNameFor,
   folderRows,
   holdsFolders,
@@ -107,6 +104,11 @@ test("a folder that is gone shows the nearest above it that is there", () => {
   expect(shownFolder([], "scenes/night")).toBe("");
 });
 
+test("a folder is shown as it is named where it is: one moved into another joins it under that one's name", () => {
+  expect(shownFolder(["Shows", "Shows/Late"], "shows/late")).toBe("Shows/Late");
+  expect(shownFolder(["Shows"], "shows/late")).toBe("Shows");
+});
+
 test("a folder that is moved takes along what was inside it, and nothing else", () => {
   expect(followed("scenes/night", "scenes", "shows/")).toBe("shows/night");
   expect(followed("scenes", "scenes", "shows")).toBe("shows");
@@ -192,79 +194,12 @@ test("the files in a folder are its own and those of the folders inside it, not 
   expect(filesIn(files, "scenes/night").map((each) => each.path)).toEqual(["scenes/night/close.sec"]);
 });
 
-test("moving a folder moves each file that can be named, as deep inside as it was", () => {
-  const files = filesOf(shop(file("scenes/bell.wav", "RIFF")));
-
-  expect(folderMoves(files, "scenes", " shows/2026/ ")).toEqual([
-    { op: "move_file", file: "w", path: "shows/2026/Welcome.SEC" },
-    { op: "move_file", file: SCENE, path: "shows/2026/night/close.sec" },
-  ]);
-  expect(folderMoves(files, "scenes/night", "")).toEqual([{ op: "move_file", file: SCENE, path: "close.sec" }]);
-});
-
-test("a folder moved where one of its files would land on another says which files are there", () => {
-  const merged = project({
-    files: [
-      file("scenes/variables.vars", { id: "mine" }),
-      file("scenes/a.sec", { id: "a" }),
-      file("Shows/Variables.vars", { id: "theirs" }),
-      file("Shows/b.sec", { id: "b" }),
-    ],
-  });
-
-  expect(folderMovesOnto(filesOf(merged), "scenes", "Shows")).toEqual(["Shows/Variables.vars"]);
-  expect(folderMovesOnto(filesOf(merged), "scenes", "plays")).toEqual([]);
-});
-
-test("a folder whose capitals alone change lands on none of its own files", () => {
-  const one = project({ files: [file("shows/a.sec", { id: "a" }), file("shows/night/a.sec", { id: "n" })] });
-
-  expect(folderMovesOnto(filesOf(one), "shows", "SHOWS")).toEqual([]);
-  expect(folderMovesOnto(filesOf(one), "shows/night", "")).toEqual([]);
-  expect(folderMovesOnto(filesOf(one), "shows/night", "SHOWS/a.sec")).toEqual(["shows/a.sec"]);
-});
-
 test("a folder as deep as a file can be holds no folder", () => {
   const deep = (levels: number): string => Array.from({ length: levels }, (_, index) => `f${index}`).join("/");
 
   expect(holdsFolders("")).toBe(true);
   expect(holdsFolders(deep(15))).toBe(true);
   expect(holdsFolders(deep(16))).toBe(false);
-});
-
-test("a folder left where it is has nothing to move", () => {
-  expect(folderMoves(filesOf(shop()), "scenes", "scenes/")).toEqual([]);
-});
-
-test("deleting a folder deletes each file that can be named", () => {
-  const files = filesOf(shop(file("scenes/bell.wav", "RIFF")));
-
-  expect(folderDeletions(files, "scenes")).toEqual([
-    { op: "delete_file", file: SCENE },
-    { op: "delete_file", file: "w" },
-  ]);
-});
-
-test("a folder taken a level up moves first what is least deep, so that no file goes where one still is", () => {
-  const nested = project({
-    files: [file("a/a/x.sec", { id: "deep" }), file("a/x.sec", { id: "shallow" })],
-  });
-
-  expect(folderMoves(filesOf(nested), "a", "")).toEqual([
-    { op: "move_file", file: "shallow", path: "x.sec" },
-    { op: "move_file", file: "deep", path: "a/x.sec" },
-  ]);
-});
-
-test("a folder taken inside itself moves first what is deepest", () => {
-  const nested = project({
-    files: [file("a/a/x.sec", { id: "deep" }), file("a/x.sec", { id: "shallow" })],
-  });
-
-  expect(folderMoves(filesOf(nested), "a", "a/a")).toEqual([
-    { op: "move_file", file: "deep", path: "a/a/a/x.sec" },
-    { op: "move_file", file: "shallow", path: "a/a/x.sec" },
-  ]);
 });
 
 test("an id two project files have names neither: both are left with none, and say so", () => {

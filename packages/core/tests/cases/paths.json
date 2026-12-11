@@ -1,0 +1,110 @@
+{
+  "about": "What the web UI makes or tells of a path the same way primum_core.paths does. Both test suites read this file: packages/core/tests/test_path_cases.py and apps/webui/src/paths.parity.test.ts.",
+  "folderNames": [
+    {
+      "typed": " scenes ",
+      "name": "scenes"
+    },
+    {
+      "typed": "x/y\\z",
+      "name": "x y z"
+    },
+    {
+      "typed": "/night/",
+      "name": "night"
+    },
+    {
+      "typed": ".hidden",
+      "name": "hidden"
+    },
+    {
+      "typed": "..",
+      "name": ""
+    },
+    {
+      "typed": "scene.",
+      "name": "scene"
+    },
+    {
+      "typed": "scene. .",
+      "name": "scene"
+    },
+    {
+      "typed": "CON",
+      "name": "CON_"
+    },
+    {
+      "typed": "con.",
+      "name": "con_"
+    },
+    {
+      "typed": "nul.txt",
+      "name": "nul_.txt"
+    },
+    {
+      "typed": "a:b*c?d\"e<f>g|h",
+      "name": "a b c d e f g h"
+    },
+    {
+      "typed": "a\u200bb",
+      "name": "a b"
+    },
+    {
+      "typed": "a\u00a0b",
+      "name": "a b"
+    },
+    {
+      "typed": "tab\there",
+      "name": "tab here"
+    },
+    {
+      "typed": "Escena de noche",
+      "name": "Escena de noche"
+    },
+    {
+      "typed": "caf\u00e9",
+      "name": "caf\u00e9"
+    },
+    {
+      "typed": "\u5915\u65b9",
+      "name": "\u5915\u65b9"
+    },
+    {
+      "typed": "\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1",
+      "name": "\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1\u00f1"
+    },
+    {
+      "typed": " / ",
+      "name": ""
+    }
+  ],
+  "samePlace": [
+    {
+      "one": "Scenes/Night",
+      "other": "scenes/night",
+      "same": true
+    },
+    {
+      "one": "caf\u00e9",
+      "other": "cafe\u0301",
+      "same": true
+    },
+    {
+      "one": "Stra\u00dfe",
+      "other": "Strasse",
+      "same": false
+    },
+    {
+      "one": "scenes",
+      "other": "scenes/night",
+      "same": false
+    },
+    {
+      "one": "a b",
+      "other": "a  b",
+      "same": false
+    }
+  ],
+  "deepestFolder": "f0/f1/f2/f3/f4/f5/f6/f7/f8/f9/f10/f11/f12/f13/f14/f15",
+  "deepestFolderThatHoldsOne": "f0/f1/f2/f3/f4/f5/f6/f7/f8/f9/f10/f11/f12/f13/f14"
+}
