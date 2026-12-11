@@ -8,7 +8,7 @@ import { computed, ref } from "vue";
 import InfoHint from "@/components/InfoHint.vue";
 import AppIcon from "@/components/AppIcon.vue";
 import FolderForm from "@/components/FolderForm.vue";
-import { filesIn, folderIn, folderNameFor, folderRows, ROOT, type FileRead, type FolderRow } from "@/files";
+import { filesIn, folderIn, folderNameFor, folderRows, ROOT, samePlace, type FileRead, type FolderRow } from "@/files";
 import { folderLabel } from "@/folderNames";
 import { t } from "@/i18n";
 import type { Change } from "@/saving";
@@ -49,8 +49,11 @@ function add(inside: string): void {
   const name = folderNameFor(added.value);
   if (name === "") return;
   const path = folderIn(inside, name);
-  emit("add", path);
-  choose(path);
+  // One that differs from a folder there is only in its capitals is that folder to the
+  // board: a second row for it would be a place that is not there.
+  const there = props.folders.find((each) => samePlace(each, path));
+  if (there === undefined) emit("add", path);
+  choose(there ?? path);
 }
 
 function moved(from: string, to: string): void {

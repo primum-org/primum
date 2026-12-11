@@ -56,7 +56,7 @@ function keyOf(all: readonly { id: string; path: string }[], one: { id: string; 
           :problems="problemsIn(automation.path)" :change="change"
         />
         <AutomationForm
-          :automation="null" :folder="folder" :project="project" :events="events" :schedules="schedules" :sequences="sequences"
+          :key="`new in ${folder}`" :automation="null" :folder="folder" :project="project" :events="events" :schedules="schedules" :sequences="sequences"
           :problems="[]" :change="change"
         />
       </div>
@@ -70,7 +70,7 @@ function keyOf(all: readonly { id: string; path: string }[], one: { id: string; 
           v-for="event in shownEvents" :key="keyOf(events, event)" :event="event" :project="project" :known="known"
           :problems="problemsIn(event.path)" :change="change"
         />
-        <NamedFileCreate kind="event" :folder="folder" :change="change" />
+        <NamedFileCreate :key="folder" kind="event" :folder="folder" :change="change" />
       </div>
     </section>
 
@@ -91,7 +91,7 @@ function keyOf(all: readonly { id: string; path: string }[], one: { id: string; 
           v-for="schedule in shownSchedules" :key="keyOf(schedules, schedule)" :schedule="schedule" :project="project"
           :problems="problemsIn(schedule.path)" :change="change"
         />
-        <NamedFileCreate kind="schedule" :folder="folder" :change="change" />
+        <NamedFileCreate :key="folder" kind="schedule" :folder="folder" :change="change" />
       </div>
     </section>
   </div>

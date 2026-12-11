@@ -70,7 +70,7 @@ const problemsOf = (sequence: SequenceRead): number => issuesAt(props.project.pr
         </li>
       </ul>
       <div class="folds">
-        <NamedFileCreate kind="sequence" :folder="folder" :change="change" />
+        <NamedFileCreate :key="folder" kind="sequence" :folder="folder" :change="change" />
       </div>
     </section>
   </div>

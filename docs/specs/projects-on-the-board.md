@@ -129,7 +129,9 @@ show what is in the folder chosen, and make what is new there; Summary and Hardw
 the whole project. Each folder of the tree has what is done with it: a new folder inside
 it, renamed or moved (its name, typed, and the folder it goes inside, chosen among the
 ones there are that are not inside it), deleted (asked for twice). The name of a folder is
-one name, made from what is typed as the name of a file is: a bar in it is a space. A whole folder is one
+one name, made from what is typed as the name of a file is: a bar in it is a space, and
+it does not end in a dot. A new folder that differs from one there is only in its capitals,
+or in how an accent is written, is that one: the board tells no two such paths apart. A whole folder is one
 operation for each of its files, each on the revision the one before left: the first that
 is refused stops the rest and leaves the ones before it made. A project has no folders of
 its own (`operations.md`): a new one is kept by the page, not the board, until something
@@ -137,7 +139,9 @@ is made in it, and is forgotten with the page. The folder chosen is not in the a
 it starts as the project's own. One that is moved takes the choice along, and the new
 folders inside it; one that is gone leaves the nearest above it chosen; a new one that is
 forgotten takes the new ones inside it along, and so does one that is deleted. The
-folders above a new one are folders to choose even with no file left in them.
+folders above a new one are folders to choose even with no file left in them. What is
+being typed for something new is of the folder it is typed in: another folder chosen
+starts clean, whatever the part.
 
 A sequence, an event, a schedule and an automation each have, in their form, what moves
 them to another folder (`move_file`, the name of the file kept). One moved out of the
