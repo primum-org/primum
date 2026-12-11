@@ -1,8 +1,13 @@
 // The files of a project the board keeps: each with its kind, the folder it is in and the
 // id an operation names it by. A project has no folders of its own: one is there while a
-// file is inside it (docs/specs/operations.md). Nothing here
-// judges a path: the board does, and says why it takes none. A file made with the name a
-// person reads is given a file name made from it, so that name can be any text.
+// file is inside it (docs/specs/operations.md). The board
+// judges every path, and says why it takes none. What here is the same rule as the board's
+// (`primum_core.paths`: what a name holds, how long it is, which two are one place, what
+// is in the way of a folder that is moved) is here because a folder is changed file by
+// file, each a change by itself, so what the board would refuse part of the way is found
+// before the first is asked; an operation on a whole folder would take it all away
+// (docs/plan.md). A file made with the name a person reads is given a file name made from
+// it, so that name can be any text.
 
 import type { ComputedRef, InjectionKey } from "vue";
 
@@ -193,6 +198,8 @@ const DOTS_AND_SPACES_LAST = /[. ]+$/;
 const DEVICE = /^(con|prn|aux|nul|conin\$|conout\$|(com|lpt)[0-9\u00b9\u00b2\u00b3])$/i;
 const NOT_A_DEVICE = "_";
 const MAX_NAME_BYTES = 255;
+// How many folders down a file can be.
+const MAX_FOLDERS = 16;
 const bytesOf = (text: string): number => new TextEncoder().encode(text).length;
 
 function cutTo(text: string, bytes: number): string {
@@ -228,6 +235,10 @@ const placeOf = (folder: string): string => folder.normalize("NFC").toLowerCase(
 /** Whether two folders are one place to the board, which tells paths apart neither by
  * their capitals nor by how an accent is written (`primum_core.paths`). */
 export const samePlace = (one: string, other: string): boolean => placeOf(one) === placeOf(other);
+
+/** Whether a folder can be made inside `folder`: a file in one deeper than the board
+ * takes could never be made. */
+export const holdsFolders = (folder: string): boolean => folder === ROOT || folder.split(SEPARATOR).length < MAX_FOLDERS;
 
 /** The path of the folder named `name` inside `inside`. */
 export const folderIn = (inside: string, name: string): string => (inside === ROOT ? "" : inside + SEPARATOR) + name;

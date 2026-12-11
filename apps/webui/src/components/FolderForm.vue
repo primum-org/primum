@@ -91,7 +91,7 @@ async function remove(): Promise<void> {
     <p v-if="fixed > 0" class="secondary">{{ t("files.folder_fixed", { count: fixed }) }}</p>
     <form v-if="what === 'move'" class="form form-wide" @submit.prevent="move">
       <label class="form-field">
-        <span>{{ t("values.name") }}</span>
+        <span>{{ t("folders.name") }}</span>
         <input
           v-model="name" class="field" type="text" autocapitalize="off" autocomplete="off" spellcheck="false"
           :disabled="!session.online"

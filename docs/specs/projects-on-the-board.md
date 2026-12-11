@@ -139,8 +139,10 @@ only once the ones before it were moved. A whole folder is one
 operation for each of its files, each on the revision the one before left: the first that
 is refused stops the rest and leaves the ones before it made. A project has no folders of
 its own (`operations.md`): a new one is kept by the page, not the board, until something
-is made in it, and is forgotten with the page. The folder chosen is not in the address:
-it starts as the project's own. One that is moved takes the choice along, and the new
+is made in it. The folder chosen is not in the address: it starts as the project's own.
+Both are kept for the tab, by project, so a page read again has them; another tab, or
+another device, has neither. A folder as deep as a file can be (16 folders down) offers
+no folder inside it. One that is moved takes the choice along, and the new
 folders inside it; one that is gone leaves the nearest above it chosen; a new one that is
 forgotten takes the new ones inside it along, and so does one that is deleted. The
 folders above a new one are folders to choose even with no file left in them. What is

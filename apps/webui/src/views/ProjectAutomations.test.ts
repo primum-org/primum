@@ -310,6 +310,18 @@ test("a new automation needs a name, something to start it and a step, and is ma
   expect(form.get("[role=status]").text()).toBe("Saved in the project.");
 });
 
+test("what was being typed for a new automation, event or schedule is of the folder it was typed in: another folder starts clean", async () => {
+  boardWith(having());
+  const view = await show();
+  for (const name of ["New automation", "New event", "New schedule"]) await labelled(fold(view, name), "Name").get("input").setValue("Late");
+
+  await inNewFolder(view, "night");
+
+  for (const name of ["New automation", "New event", "New schedule"]) {
+    expect(labelled(fold(view, name), "Name").get<HTMLInputElement>("input").element.value).toBe("");
+  }
+});
+
 test("a new event and a new schedule are made with their name, where they are listed, in the folder chosen", async () => {
   const asked = boardWith(having());
   const view = await show();

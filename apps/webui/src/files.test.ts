@@ -10,6 +10,7 @@ import {
   folderMovesOnto,
   folderNameFor,
   folderRows,
+  holdsFolders,
   foldersAbove,
   foldersOf,
   followed,
@@ -221,6 +222,14 @@ test("a folder whose capitals alone change lands on none of its own files", () =
   expect(folderMovesOnto(filesOf(one), "shows", "SHOWS")).toEqual([]);
   expect(folderMovesOnto(filesOf(one), "shows/night", "")).toEqual([]);
   expect(folderMovesOnto(filesOf(one), "shows/night", "SHOWS/a.sec")).toEqual(["shows/a.sec"]);
+});
+
+test("a folder as deep as a file can be holds no folder", () => {
+  const deep = (levels: number): string => Array.from({ length: levels }, (_, index) => `f${index}`).join("/");
+
+  expect(holdsFolders("")).toBe(true);
+  expect(holdsFolders(deep(15))).toBe(true);
+  expect(holdsFolders(deep(16))).toBe(false);
 });
 
 test("a folder left where it is has nothing to move", () => {

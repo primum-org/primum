@@ -7,7 +7,7 @@ import { computed, ref } from "vue";
 
 import AppIcon from "@/components/AppIcon.vue";
 import FolderForm from "@/components/FolderForm.vue";
-import { filesIn, folderIn, folderNameFor, folderRows, ROOT, samePlace, type FileRead, type FolderRow } from "@/files";
+import { filesIn, folderIn, folderNameFor, folderRows, holdsFolders, ROOT, samePlace, type FileRead, type FolderRow } from "@/files";
 import { folderLabel } from "@/folderNames";
 import { t } from "@/i18n";
 import type { Change } from "@/saving";
@@ -85,7 +85,7 @@ function removed(folder: string): void {
             <span v-if="isEmpty(row.path)" class="secondary">{{ t("folders.empty") }}</span>
           </button>
           <button
-            class="icon-button" type="button" :aria-label="t('folders.add_in', { name: nameOf(row) })"
+            v-if="holdsFolders(row.path)" class="icon-button" type="button" :aria-label="t('folders.add_in', { name: nameOf(row) })"
             :title="t('folders.add_in', { name: nameOf(row) })" :aria-expanded="isDoing(row.path, 'add')"
             @click="toggle(row.path, 'add')"
           >

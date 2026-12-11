@@ -534,6 +534,31 @@ test("a folder is not moved where one of its files would land on another: nothin
   expect(changes(asked)).toEqual([]);
 });
 
+test("a new folder and the folder chosen are still there when the page is read again", async () => {
+  boardWith(json(project()), json(KNOWN));
+  const view = show("sequences");
+  await flushPromises();
+  await addFolder(view, "Project", "night");
+  view.unmount();
+
+  boardWith(json(project()), json(KNOWN));
+  const again = show("sequences");
+  await flushPromises();
+
+  expect(folderRows(again)).toEqual(["Project", "nightEmpty"]);
+  expect(chosen(again)).toBe("night");
+});
+
+test("a folder as deep as the board takes offers no folder inside it", async () => {
+  const deep = Array.from({ length: 16 }, (_, index) => `f${index}`).join("/");
+  boardWith(json(project({ files: [file("project.json", manifest()), scene(`${deep}/a.sec`, SCENE_A, "Open")] })), json(KNOWN));
+  const view = show("sequences");
+  await flushPromises();
+
+  expect(chooser(view).find('button[aria-label="New folder in f14"]').exists()).toBe(true);
+  expect(chooser(view).find('button[aria-label="New folder in f15"]').exists()).toBe(false);
+});
+
 test("a folder left with no name moves nothing", async () => {
   const asked = boardWith(json(project({ files: scenes("scenes/a.sec", "scenes/b.sec") })), json(KNOWN));
   const view = show("sequences");

@@ -305,6 +305,7 @@
     "folders.all": "Folders of the project",
     "folders.empty": "Empty",
     "folders.add_in": "New folder in {name}",
+    "folders.name": "Name",
     "folders.new_name": "Name of the new folder",
     "folders.new_hint": "A folder is kept once something is made in it. Until then it is only here, on this device.",
     "folders.add": "Add",
