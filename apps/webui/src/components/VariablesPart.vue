@@ -27,6 +27,11 @@ const all = computed(() => varsFilesOf(props.project));
 const own = computed(() => all.value.filter((file) => folderOf(file.path) === props.folder));
 const files = computed(() => (own.value.length === 0 ? [NOT_MADE] : own.value));
 const inherited = computed(() => inheritedIn(all.value, props.folder));
+// A section is of its folder, not of its file: the first thing made in a folder makes the
+// file and then is put in it, and the form that asked for both must still be there, with
+// what was typed, to say how the second went. Only two files in one folder (made by hand)
+// are told apart by their paths.
+const sectionKey = (file: VarsFileRead): string => (own.value.length > 1 ? `file/${file.path}` : `folder/${props.folder}`);
 const creates = (file: VarsFileRead): boolean => file === NOT_MADE || file.id !== null;
 const labelOf = (folder: string): string => (folder === ROOT ? t("folders.project") : folder.split("/").join(" / "));
 
@@ -41,7 +46,7 @@ function keyOf(all: readonly { id: string; pointer: string }[], one: { id: strin
 
 <template>
   <div class="part-shown">
-    <section v-for="file in files" :key="file.path" class="list" :aria-label="file.path || t('editor.part_variables')">
+    <section v-for="file in files" :key="sectionKey(file)" class="list" :aria-label="file.path || t('editor.part_variables')">
       <!-- Two files in one folder (made by hand) are told apart by their paths. -->
       <h2 :class="{ 'file-heading': own.length > 1 }">{{ own.length > 1 ? file.path : t("editor.part_variables") }}</h2>
       <h3>{{ t("editor.variables") }}</h3>

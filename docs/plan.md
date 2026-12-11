@@ -1841,6 +1841,11 @@ control on the API there is · 5.4 the project on the board and the first edit o
     Summary. Tried on the simulated board with `examples/shop-window`, in Spanish, at
     phone width: a new folder, a variable made in it (its `.vars` file first), a sequence
     moved into it, the folder renamed and its deletion asked.
+  - From review of b: the first variable of a folder is two changes (its file, then the
+    variable), and the section was keyed by the file's path, so the form was made anew
+    when the file appeared and lost what was typed, and why, if the variable was refused.
+    The section is keyed by its folder. The test answered the first change without the
+    file, which no board does; it now answers as the board would.
   - Noted in b, not done: a variable, a constant, a board or an element cannot be moved to
     another folder (no operation for it); a `.vars` or `.hw` file is not deleted by itself;
     the folder chosen is not in the address, so a reload starts at the project's own; the

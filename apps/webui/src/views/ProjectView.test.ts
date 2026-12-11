@@ -887,9 +887,27 @@ test("a new constant and a constant deleted are one operation each", async () =>
   expect(asked[2]?.body).toEqual({ revision: "sha256:two", operation: { op: "delete_constant", constant: "c1" } });
 });
 
+// A board that answers the first change with the project as it is once the `.vars` file
+// asked for is there, with the id it was asked with, and the second with `then`.
+function boardThatMakesTheFile(then: (made: ReturnType<typeof file>) => Response) {
+  const bare = file("project.json", manifest());
+  let made: ReturnType<typeof file> | null = null;
+  const asked = board(state(), () => {
+    const last = asked.at(-1);
+    if (last?.method !== "POST") return json(project({ files: [bare] }));
+    if (made !== null) return then(made);
+    const { id, path } = operationOf(last) as { id: string; path: string };
+    made = file(path, { id, kind: "variables", schemaVersion: 1, constants: [], variables: [] });
+    return json(project({ revision: "sha256:two", files: [bare, made] }));
+  });
+  return asked;
+}
+
 test("the first variable of a folder makes its file of variables, and then is put in it", async () => {
-  const bare = [file("project.json", manifest())];
-  const asked = boardWith(json(project({ files: bare })), json(project({ revision: "sha256:two", files: bare })), json(project({ revision: "sha256:three" })));
+  const speed = { id: "v3", name: "speed", type: "number", initial: 2 };
+  const asked = boardThatMakesTheFile((made) =>
+    json(project({ revision: "sha256:three", files: [file("project.json", manifest()), { ...made, text: made.text.replace('"variables":[]', `"variables":[${JSON.stringify(speed)}]`) }] })),
+  );
   const view = show("variables");
   await flushPromises();
   expect(listed(view)).toEqual(["New variable", "New constant"]);
@@ -905,6 +923,28 @@ test("the first variable of a folder makes its file of variables, and then is pu
     revision: "sha256:two",
     operation: { op: "create_variable", file: made.id, id: expect.stringMatching(UUID), name: "speed", type: "number", initial: 2 },
   });
+  expect(listed(view)).toEqual(["speedNumber", "New variable", "New constant"]);
+  expect(fold(view, "New variable").get("[role=status]").text()).toBe("Saved in the project.");
+});
+
+test("a first variable the project refuses, once its file is made, says why and what was typed stays", async () => {
+  const twice = issue({ code: "name.invalid", params: { name: "my speed" }, path: null, pointer: null, fileId: null });
+  const asked = boardThatMakesTheFile(() => json({ code: "project.operation_refused", params: {}, issues: [twice] }, 422));
+  const view = show("variables");
+  await flushPromises();
+
+  const form = fold(view, "New variable");
+  (form.element as HTMLDetailsElement).open = true;
+  await form.get("input[type=text]").setValue("my speed");
+  await form.get("input[type=number]").setValue("2");
+  await save(form);
+
+  expect(asked.slice(1).map((each) => (operationOf(each) as { op: string }).op)).toEqual(["create_file", "create_variable"]);
+  const after = fold(view, "New variable");
+  expect(after.get<HTMLInputElement>("input[type=text]").element.value).toBe("my speed");
+  expect(after.get<HTMLInputElement>("input[type=number]").element.value).toBe("2");
+  expect(after.find("[role=alert]").exists()).toBe(true);
+  expect((after.element as HTMLDetailsElement).open).toBe(true);
 });
 
 test("a file of variables that cannot be made leaves nothing asked to be put in it", async () => {
