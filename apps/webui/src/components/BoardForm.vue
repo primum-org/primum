@@ -7,6 +7,7 @@
 import { computed, reactive, ref, watch } from "vue";
 
 import type { IssueBody, KnownHardware } from "@/api/types";
+import AppIcon from "@/components/AppIcon.vue";
 import DeleteAsk from "@/components/DeleteAsk.vue";
 import IssueList from "@/components/IssueList.vue";
 import SaveOutcome from "@/components/SaveOutcome.vue";
@@ -73,8 +74,9 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-  <details class="fold">
+  <details class="fold" :class="{ 'fold-new': board === null }">
     <summary>
+      <AppIcon v-if="board === null" name="u-plus" />
       <template v-if="board">
         <span class="row-name">{{ board.name }}</span>
         <span class="secondary">{{ profileOf(known, board.model)?.name ?? board.model }}</span>

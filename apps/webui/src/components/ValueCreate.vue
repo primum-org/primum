@@ -5,6 +5,7 @@
 // there, in its own form.
 import { computed, reactive, ref } from "vue";
 
+import AppIcon from "@/components/AppIcon.vue";
 import SaveOutcome from "@/components/SaveOutcome.vue";
 import ValueField from "@/components/ValueField.vue";
 import { t } from "@/i18n";
@@ -41,8 +42,9 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-  <details class="fold">
+  <details class="fold fold-new">
     <summary>
+      <AppIcon name="u-plus" />
       <span>{{ what === "variable" ? t("values.new_variable") : t("values.new_constant") }}</span>
     </summary>
     <form class="form form-wide" @submit.prevent="submit" @input="fresh = false">

@@ -3,6 +3,7 @@
 // made here; the board says whether the name can be one.
 import { computed, reactive, ref } from "vue";
 
+import AppIcon from "@/components/AppIcon.vue";
 import SaveOutcome from "@/components/SaveOutcome.vue";
 import { CREATABLE, createOperation, type Kind } from "@/files";
 import { kindName } from "@/fileKinds";
@@ -30,8 +31,9 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-  <details class="fold">
+  <details class="fold fold-new">
     <summary>
+      <AppIcon name="u-plus" />
       <span>{{ t("files.new") }}</span>
     </summary>
     <form class="form form-wide" @submit.prevent="submit" @input="fresh = false">

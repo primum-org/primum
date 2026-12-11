@@ -12,6 +12,7 @@
 import { computed, reactive, ref, watch } from "vue";
 
 import type { IssueBody, KnownHardware, ProjectBody } from "@/api/types";
+import AppIcon from "@/components/AppIcon.vue";
 import DeleteAsk from "@/components/DeleteAsk.vue";
 import IssueList from "@/components/IssueList.vue";
 import SaveOutcome from "@/components/SaveOutcome.vue";
@@ -170,8 +171,9 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-  <details class="fold">
+  <details class="fold" :class="{ 'fold-new': element === null }">
     <summary>
+      <AppIcon v-if="element === null" name="u-plus" />
       <template v-if="element">
         <span class="row-name">{{ element.name }}</span>
         <span class="secondary">{{ elementTypeName(element.type) }}</span>

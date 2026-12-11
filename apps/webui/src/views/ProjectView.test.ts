@@ -864,3 +864,15 @@ test("a package asked of a project that changed meanwhile has the project read a
 
   expect(asked.map((each) => each.path)).toEqual([`/api/projects/${PROJECT_ID}`, `/api/projects/${PROJECT_ID}`]);
 });
+
+test("the row that makes a new one is told from the rows of what there is, and what deletes from what saves", async () => {
+  boardWith(json(project()));
+  const view = show("variables");
+  await flushPromises();
+
+  const made = [fold(view, "New variable"), fold(view, "New constant")];
+  expect(made.every((row) => row.classes("fold-new") && row.find("summary .icon").exists())).toBe(true);
+  expect(fold(view, "brightness").classes("fold-new")).toBe(false);
+  const remove = fold(view, "brightness").findAll("button").filter((button) => button.classes("button-danger"));
+  expect(remove.map((button) => button.text())).toEqual(["Delete"]);
+});

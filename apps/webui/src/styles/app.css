@@ -52,7 +52,7 @@ h3, h4 {
 /* The name of an option of a driver, as its manifest writes it. */
 .form-field > .option-name { font-family: var(--font-family-mono); }
 /* A section that is a file is called by its path, written as it is. */
-.file-heading { font-size: var(--font-size-sm); text-transform: none; color: var(--color-text-primary); overflow-wrap: anywhere; }
+.file-heading { text-transform: none; overflow-wrap: anywhere; }
 .secondary { color: var(--color-text-secondary); font-size: var(--font-size-sm); }
 
 :focus-visible {
@@ -128,7 +128,8 @@ main {
 .button {
   display: inline-flex;
   align-items: center;
-  min-height: var(--size-control-touch);
+  gap: var(--space-2);
+  min-height: var(--size-touch-target);
   padding: 0 var(--space-4);
   border: var(--size-rule-md) solid var(--color-text-primary);
   border-radius: var(--radius-md);
@@ -153,8 +154,20 @@ main {
 .button-primary:hover {
   background: color-mix(in srgb, var(--color-brand-primary) 85%, var(--color-text-primary));
 }
+/* What saves a form is its main action: the same solid block. */
+form .button[type="submit"] {
+  border-color: var(--color-brand-primary);
+  background: var(--color-brand-primary);
+  color: var(--color-text-inverse);
+}
+form .button[type="submit"]:hover {
+  background: color-mix(in srgb, var(--color-brand-primary) 85%, var(--color-text-primary));
+}
+/* What deletes: the danger color, with its icon and its word. */
+.button-danger { border-color: var(--color-semantic-danger); color: var(--color-semantic-danger); }
+.button > .icon { width: var(--size-icon-16); height: var(--size-icon-16); }
 /* Disabled: a dashed border, as in the brandbook. */
-.button:disabled {
+.button:disabled, form .button[type="submit"]:disabled {
   cursor: not-allowed;
   border-style: dashed;
   border-color: var(--color-border-strong);
@@ -164,7 +177,8 @@ main {
 
 .form { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
 .field {
-  min-height: var(--size-control-touch);
+  min-width: 0;
+  min-height: var(--size-touch-target);
   padding: 0 var(--space-3);
   border: var(--size-rule-md) solid var(--color-border-control);
   border-radius: var(--radius-md);
@@ -172,18 +186,28 @@ main {
   color: var(--color-text-primary);
   font: inherit;
 }
-.field-value { width: calc(var(--space-7) * 4); text-align: end; }
+.field-value { width: 100%; }
 .field:disabled { cursor: not-allowed; border-style: dashed; color: var(--color-text-secondary); }
 /* The pixel face is for large figures only: at field size its 3, 8 and 9 look alike. */
 .field-code { font-family: var(--font-family-mono); width: calc(var(--space-7) * 4); }
 .form .button { margin-top: var(--space-2); }
 
-/* A form as wide as the screen: each field under its label, the label in small. */
-.form-wide { align-items: stretch; gap: var(--space-3); padding: var(--space-3) 0; }
-.form-wide > .button { align-self: flex-start; }
+/* A form as wide as the screen: each field under its label, the label in small. Two
+   columns: a field takes both, and one that holds a number takes one, so that a minimum
+   and a maximum stand side by side. */
+.form-wide {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3) 0;
+}
+.form-wide > * { grid-column: 1 / -1; }
+.form-wide > .form-field:has(> input[type="number"]) { grid-column: auto; }
+.form-wide > .button { justify-self: start; }
 .form-field { display: flex; flex-direction: column; gap: var(--space-1); }
-.form-field > span { color: var(--color-text-secondary); font-size: var(--font-size-sm); }
-.field-long { min-height: calc(var(--size-control-touch) * 2); padding: var(--space-2) var(--space-3); resize: vertical; }
+.form-field > span { color: var(--color-text-secondary); font-size: var(--font-size-xs); }
+.field-long { min-height: calc(var(--size-touch-target) * 2); padding: var(--space-2) var(--space-3); resize: vertical; }
 .toggle-field { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .toggle-field > span { flex: 1 1 0; min-width: calc(var(--space-7) * 4); }
 
@@ -225,21 +249,53 @@ main {
 }
 .row-link .row-name { display: flex; flex-direction: column; }
 
-/* What opens when pressed: a variable and its form. */
-.folds { border-top: var(--size-rule-md) solid var(--rule); }
-.fold { border-bottom: var(--size-rule-md) solid var(--rule); }
+/* What opens when pressed: a variable and its form. Closed it is one line, its name and
+   what it is; open, it is set apart from the rows around it by the tint and the signal
+   blue above and below. */
+.fold { border-top: var(--size-rule-md) solid var(--rule); }
+.folds > .fold:first-child { border-top: 0; }
 .fold > summary {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2) var(--space-3);
-  min-height: var(--size-row-touch);
+  gap: 0 var(--space-3);
+  min-height: var(--size-touch-target);
+  position: relative;
+  padding: var(--space-1) var(--space-8) var(--space-1) var(--space-3);
+  list-style: none;
   cursor: pointer;
 }
-.fold-problems { flex-basis: 100%; padding-bottom: var(--space-2); }
+.fold > summary::-webkit-details-marker { display: none; }
+/* Which way it opens: a chevron drawn with two rules, down when closed and up when open. */
+.fold > summary::after {
+  content: "";
+  position: absolute;
+  /* At the middle of the first line, whatever the row grows to. */
+  top: calc(var(--size-touch-target) / 2 - var(--space-1));
+  right: var(--space-4);
+  width: var(--space-2);
+  height: var(--space-2);
+  border-right: var(--size-rule-strong) solid var(--color-text-secondary);
+  border-bottom: var(--size-rule-strong) solid var(--color-text-secondary);
+  transform: translateY(-25%) rotate(45deg);
+}
+.fold[open] > summary::after { transform: translateY(25%) rotate(-135deg); }
+/* The name keeps its line: what is said of it goes beside it while it fits, and under it
+   when it does not. The chevron stays at the end of the first line. */
+.fold > summary > .row-name { flex: 1 0 auto; max-width: 100%; font-family: var(--font-family-ui); font-weight: 500; }
+.fold > summary > .secondary { font-family: var(--font-family-mono); font-size: var(--font-size-xs); }
+.fold > :not(summary) { padding-left: var(--space-3); padding-right: var(--space-3); }
+.fold[open] { background: var(--color-brand-accent); box-shadow: inset 0 var(--size-rule-md) var(--color-brand-primary), inset 0 calc(-1 * var(--size-rule-md)) var(--color-brand-primary); }
+.fold[open] .fold { background: var(--color-surface-raised); }
+/* A form inside another has the room of the one around it. */
+.form-wide .form-wide { padding-left: 0; padding-right: 0; }
+/* The row that makes a new one: said with a plus, in the signal blue. */
+.fold-new > summary { color: var(--color-brand-primary); font-family: var(--font-family-mono); font-size: var(--font-size-sm); font-weight: 500; letter-spacing: 0.02em; text-transform: uppercase; }
+.fold-new > summary > .icon { width: var(--size-icon-16); height: var(--size-icon-16); margin-right: calc(-1 * var(--space-1)); }
+.fold > summary > .fold-problems { order: 1; flex-basis: 100%; padding-bottom: var(--space-1); color: var(--color-semantic-danger); }
 /* A folder of a project: what is inside it stands a level in, under its name. */
-.folder > .folds, .folder > .folder-form { margin-left: var(--space-4); border-top: 0; }
-.folder > .folder-form { border-bottom: 0; }
+.folder > .folds, .folder > .folder-form { margin-left: var(--space-4); padding: 0; border-left: var(--size-rule-md) solid var(--rule); }
+.fold.folder[open] { background: none; box-shadow: none; }
 /* Paths of files, one a line. */
 .paths { margin: 0; padding-left: var(--space-4); font-family: var(--font-family-mono); overflow-wrap: anywhere; }
 
@@ -257,25 +313,54 @@ main {
 .alert-group { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
 .alert-group > .notice { align-self: stretch; }
 
-/* Lists of elements: one row each, a rule between them. */
-.list { display: flex; flex-direction: column; gap: var(--space-2); }
+/* A section: a box ruled in ink, its name on a band of ink across the top, and what it
+   holds in rows with a rule between them. What it is split in has a band of its own, in
+   the paper's grey. Rows and bands go from side to side; the rest stands in from the rule. */
+.list {
+  display: flex;
+  flex-direction: column;
+  border: var(--size-rule-md) solid var(--color-brand-secondary);
+  background: var(--color-surface-raised);
+}
+.list > * { margin: var(--space-2) var(--space-3); }
+.list > h2, .list > h3, .list > .folds, .list > ul, .list > .fold { margin: 0; }
+.list > h2 {
+  display: flex;
+  align-items: center;
+  min-height: var(--size-control-md);
+  padding: var(--space-1) var(--space-3);
+  background: var(--color-brand-secondary);
+  color: var(--color-surface-raised);
+  letter-spacing: 0.06em;
+}
+.list > h3 {
+  display: flex;
+  align-items: center;
+  min-height: var(--size-control-sm);
+  padding: var(--space-1) var(--space-3);
+  border-top: var(--size-rule-md) solid var(--color-border-strong);
+  border-bottom: var(--size-rule-md) solid var(--color-border-strong);
+  background: var(--color-surface-sunken);
+  color: var(--color-text-primary);
+  letter-spacing: 0.06em;
+}
+.list > .folds + h3, .list > ul + h3 { border-top-color: var(--color-brand-secondary); }
 .list ul {
   margin: 0;
   padding: 0;
   list-style: none;
-  border-top: var(--size-rule-md) solid var(--rule);
   container-type: inline-size;
 }
 .row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
-  min-height: var(--size-row-touch);
-  /* Room between the buttons of one row and those of the next. */
-  padding: var(--space-2) 0;
-  border-bottom: var(--size-rule-md) solid var(--rule);
+  gap: var(--space-2) var(--space-3);
+  min-height: var(--size-touch-target);
+  padding: var(--space-1) var(--space-3);
+  border-top: var(--size-rule-md) solid var(--rule);
 }
+.list ul > .row:first-child { border-top: 0; }
 /* The controls of every row stand in one column, whatever the name or the language: a long
    name wraps in the room the controls leave, it never pushes them to a line of their own. */
 .row-name {
@@ -294,9 +379,9 @@ main {
 .row-state.active { font-weight: 600; }
 /* What a row that only shows says of its thing, under its name: each fact after the other,
    on as many lines as they take. */
-.row-facts { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); padding-bottom: var(--space-2); }
+.row-facts { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); padding-bottom: var(--space-1); }
 /* What a row says under its controls: a test under way, who commands it. */
-.row-note { flex-basis: 100%; padding-bottom: var(--space-2); }
+.row-note { flex-basis: 100%; padding-bottom: var(--space-1); }
 /* A change that stops things, asked for a second time under the row, saying so. */
 .confirm { display: flex; flex-direction: column; gap: var(--space-2); }
 .confirm-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
@@ -309,16 +394,16 @@ main {
   margin: 0;
   padding: 0;
   list-style: none;
-  border-top: var(--size-rule-md) solid var(--rule);
 }
 .trace-entry {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   column-gap: var(--space-2);
-  padding: var(--space-2) 0;
-  border-bottom: var(--size-rule-md) solid var(--rule);
+  padding: var(--space-2) var(--space-3);
+  border-top: var(--size-rule-md) solid var(--rule);
 }
+.trace > .trace-entry:first-child { border-top: 0; }
 .trace-entry > .icon { align-self: center; width: var(--size-icon-16); height: var(--size-icon-16); }
 .trace-text { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
 .trace-time { flex-basis: 100%; font-family: var(--font-family-mono); }
@@ -592,7 +677,7 @@ main {
 .transport { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
 .transport > .button { display: inline-flex; align-items: center; gap: var(--space-2); }
 .transport-time { font-family: var(--font-family-mono); }
-.list ul.preview-tracks { display: flex; flex-direction: column; gap: var(--space-3); border: 0; }
+.list ul.preview-tracks { display: flex; flex-direction: column; gap: var(--space-3); margin: var(--space-2) var(--space-3); }
 .preview-name { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
 .preview-chart {
   display: block;

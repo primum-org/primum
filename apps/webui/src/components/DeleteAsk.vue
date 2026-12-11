@@ -3,6 +3,7 @@
 // of what is deleted: the second time it says so, and which files seem to use it.
 import { computed, nextTick, ref } from "vue";
 
+import AppIcon from "@/components/AppIcon.vue";
 import SaveOutcome from "@/components/SaveOutcome.vue";
 import type { Operation } from "@/generated/formats";
 import { t } from "@/i18n";
@@ -56,7 +57,7 @@ async function remove(): Promise<void> {
       </ul>
     </template>
     <div class="confirm-actions">
-      <button ref="confirmButton" class="button" type="button" :disabled="!session.online || working || busy" @click="remove">
+      <button ref="confirmButton" class="button button-danger" type="button" :disabled="!session.online || working || busy" @click="remove">
         {{ working ? t("files.deleting") : t("files.delete_of", { name }) }}
       </button>
       <button class="button" type="button" :disabled="working" @click="callOff">
@@ -65,9 +66,10 @@ async function remove(): Promise<void> {
     </div>
   </div>
   <button
-    v-else ref="deleteButton" class="button" type="button" :disabled="!session.online || working || busy"
+    v-else ref="deleteButton" class="button button-danger" type="button" :disabled="!session.online || working || busy"
     :aria-label="t('files.delete_of', { name })" @click="ask"
   >
+    <AppIcon name="u-x" />
     {{ t("files.delete") }}
   </button>
   <SaveOutcome :saved="false" :outcome="outcome" />

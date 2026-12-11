@@ -63,10 +63,19 @@ rules of 0007 still hold).
 - **Shape:** radius 0 everywhere (`--radius-sm|md|lg`). Status dots are 7 px squares; the panic
   button keeps its octagonal chamfer. `--radius-full` is no longer used by the UI.
 - **Density:** desktop controls 28–36 px, rows 40; inside a `.touch` container nothing is below
-  44 px, transport controls are 64 px and panic 72 px. Blue focus ring: 2 px on desktop, 3 px on
+  44 px, and rows, fields and buttons are 44 px; transport controls are 64 px and panic 72 px. Blue focus ring: 2 px on desktop, 3 px on
   touch.
 - **Buttons:** primary is a solid blue block; secondary a 1 px ink rule; tertiary an underlined
   mono link with ↗; panic red with the chamfer, never disabled; disabled has a dashed border.
+  What saves a form is its primary button. What deletes has the rule and the word in
+  `danger`, with its icon. Nothing that is pressed looks like plain text.
+- **Sections and rows** (decision 0054): a section is a box ruled in ink with its name on a
+  band of ink across the top; what it is split in has a band in `surface.sunken`. What it
+  holds are rows of one line (44 px), a rule between them: the name, then what is said of it
+  in small mono. A row that opens has a chevron at its end and, open, the `brand.accent` tint
+  between two rules of signal blue. The row that makes a new one is in signal blue, in mono
+  uppercase, with a plus. In a form a field takes the width, and fields that hold a number
+  go two to a line.
 - **Panic in dark mode:** its word is `text.inverse` (navy) on the coral `semantic.danger`, not
   the white the brandbook draws: white on that coral is about 3:1, below the 4.5:1 for text;
   navy is about 6:1.

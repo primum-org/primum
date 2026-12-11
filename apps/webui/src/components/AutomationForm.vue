@@ -25,6 +25,7 @@ import {
   type EventRead,
   type ScheduleRead,
 } from "@/automations";
+import AppIcon from "@/components/AppIcon.vue";
 import ActionFields from "@/components/ActionFields.vue";
 import DeleteAsk from "@/components/DeleteAsk.vue";
 import IssueList from "@/components/IssueList.vue";
@@ -105,8 +106,9 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-  <details class="fold">
+  <details class="fold" :class="{ 'fold-new': automation === null }">
     <summary>
+      <AppIcon v-if="automation === null" name="u-plus" />
       <template v-if="automation">
         <span class="row-name">{{ automation.name || automation.path }}</span>
         <span class="secondary">
