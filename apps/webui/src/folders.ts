@@ -7,7 +7,7 @@
 import { computed, ref, watch, type ComputedRef, type Ref } from "vue";
 
 import type { ProjectBody } from "@/api/types";
-import { filesOf, folderOf, followed, foldersAbove, foldersOf, isWithin, ROOT, shownFolder, type FileRead } from "@/files";
+import { filesOf, folderOf, followed, foldersAbove, foldersOf, isWithin, namedAs, ROOT, shownFolder, type FileRead } from "@/files";
 import type { Operation } from "@/generated/formats";
 
 interface Kept {
@@ -77,9 +77,19 @@ export function useFolders(project: Ref<ProjectBody | null>, id: () => string): 
   const files = computed(() => (project.value === null ? [] : filesOf(project.value)));
   // The folders above a new one are folders too, even once their last file is elsewhere:
   // the tree draws them, so they are ones to choose.
-  const pending = computed(() => added.value.flatMap((each) => [each, ...foldersAbove(each)]).filter((each) => each !== ROOT));
-  const folders = computed(() => [...new Set([...foldersOf(files.value), ...pending.value])]);
+  // Each is named as the folders there are name what is on its way: one inside a folder
+  // the board named otherwise (a folder moved into another joins it) is inside that one.
+  const folders = computed(() => {
+    const all = foldersOf(files.value);
+    for (const each of added.value.flatMap((path) => [...foldersAbove(path).reverse(), path])) {
+      const named = namedAs(all, each);
+      if (named !== ROOT && !all.includes(named)) all.push(named);
+    }
+    return all;
+  });
   const folder = computed(() => shownFolder(folders.value, chosen.value));
+  // A folder as the tree names it: what is kept may be as it was typed.
+  const named = (path: string): string => namedAs(foldersOf(files.value), path);
 
   return {
     files,
@@ -89,17 +99,17 @@ export function useFolders(project: Ref<ProjectBody | null>, id: () => string): 
       chosen.value = path;
     },
     add(path) {
-      if (!folders.value.includes(path)) added.value = [...added.value, path];
+      if (!folders.value.includes(namedAs(folders.value, path))) added.value = [...added.value, path];
     },
     // The new folders inside it are forgotten with it: one left would keep it in the tree.
     drop(path) {
-      added.value = added.value.filter((each) => !isWithin(each, path));
+      added.value = added.value.filter((each) => !isWithin(named(each), path));
     },
     // A folder that was moved takes along whoever was looking at it, or inside it, and the
     // new folders inside it that the board knows nothing of.
     moved(from, to) {
-      chosen.value = followed(chosen.value, from, to);
-      added.value = added.value.map((each) => followed(each, from, to));
+      chosen.value = named(followed(chosen.value, from, to));
+      added.value = added.value.map((each) => named(followed(each, from, to)));
     },
     // A file taken out of the folder that is shown is followed to where it went: what was
     // moved stays in sight, in its form, and the folder above the parts says where it is.

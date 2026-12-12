@@ -39,8 +39,7 @@ def move_folder(files: Files, operation: JsonObject) -> Parsed[Files]:
         return _refused(CoreErrorCode.OPERATION_PATH_UNSAFE, path=path)
     others = {file: content for file, content in files.items() if file not in inside}
     depth = len(folder.split(SEPARATOR))
-    to = _as_named(others, tuple(path.split(SEPARATOR)))
-    moved = {PurePosixPath(*to, *file.parts[depth:]): files[file] for file in sorted(inside)}
+    moved = _landed(others, {file: files[file] for file in inside}, depth, path)
     refusal = _landing_issue(others, moved)
     if refusal is not None:
         return Parsed(None, (refusal,))
@@ -74,21 +73,28 @@ def _inside(files: Files, folder: str) -> frozenset[PurePosixPath]:
     )
 
 
-def _as_named(files: Files, parts: Parts) -> Parts:
-    """``parts`` with each folder that is already there named as it is: a folder joined is
-    one folder, not two that differ in their capitals, which only a disk would tell are
-    the same."""
+def _landed(others: Files, inside: Files, depth: int, path: str) -> Files:
+    """The files of a folder ``depth`` names down, where each goes under ``path``. Every
+    folder on the way that is already there keeps the name it has, however deep: a folder
+    joined is one folder, not two that differ in their capitals, which only a disk would
+    tell are the same. The ones that land first name the folders for the ones after."""
+    to = tuple(path.split(SEPARATOR))
+    names: dict[Parts, Parts] = {}
+    for file in sorted(others):
+        _name(names, file.parts[:-1])
+    landed: dict[PurePosixPath, bytes] = {}
+    for file in sorted(inside):
+        folders = _name(names, (*to, *file.parts[depth:-1]))
+        landed[PurePosixPath(*folders, file.name)] = inside[file]
+    return landed
+
+
+def _name(names: dict[Parts, Parts], folders: Parts) -> Parts:
+    """``folders`` as they are named in ``names``, which holds every folder seen by its
+    place, and takes the ones that are new as they come."""
     named: Parts = ()
-    for part in parts:
-        depth = len(named)
-        there = sorted(
-            file.parts[depth]
-            for file in files
-            if len(file.parts) > depth + 1
-            and file.parts[:depth] == named
-            and place(file.parts[depth]) == place(part)
-        )
-        named = (*named, there[0] if there else part)
+    for part in folders:
+        named = names.setdefault(_places((*named, part)), (*named, part))
     return named
 
 

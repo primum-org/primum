@@ -18,7 +18,7 @@ test("the folders are the ones files are in, the new ones and the ones above the
   add("shows/night");
   choose("shows/night");
 
-  expect(all.value).toEqual(["scenes", "shows/night", "shows"]);
+  expect(all.value).toEqual(["scenes", "shows", "shows/night"]);
   expect(folder.value).toBe("shows/night");
   choose("gone/away");
   expect(folder.value).toBe("");
@@ -37,6 +37,36 @@ test("a new folder forgotten takes the new ones inside it, and one moved takes t
   drop("r");
   expect(all.value).toEqual(["scenes"]);
   expect(folder.value).toBe("");
+});
+
+test("a new folder inside one that was moved into another is under the name that one has, and is no second row", () => {
+  const body = project({ files: [file("old/a.sec", { id: "a" }), file("Escenas/b.sec", { id: "b" })] });
+  const shown = ref<ProjectBody | null>(body);
+  const made = effectScope().run(() => useFolders(shown, () => "one"));
+  if (made === undefined) throw new Error("no scope to make the folders in");
+  made.add("old/nueva");
+  made.choose("old/nueva");
+
+  // The board joins the folder there is, under the name it has.
+  shown.value = project({ files: [file("Escenas/a.sec", { id: "a" }), file("Escenas/b.sec", { id: "b" })] });
+  made.moved("old", "escenas");
+
+  expect(made.folders.value).toEqual(["Escenas", "Escenas/nueva"]);
+  expect(made.folder.value).toBe("Escenas/nueva");
+
+  made.drop("Escenas/nueva");
+  expect(made.folders.value).toEqual(["Escenas"]);
+});
+
+test("a new folder named as one there is, but for its capitals, is not another", () => {
+  const { folders: all, add, drop } = folders();
+
+  add("Scenes");
+  add("SCENES/night");
+
+  expect(all.value).toEqual(["scenes", "scenes/night"]);
+  drop("scenes/night");
+  expect(all.value).toEqual(["scenes"]);
 });
 
 test("a file moved out of the folder shown is followed to its folder; any other change is not", () => {

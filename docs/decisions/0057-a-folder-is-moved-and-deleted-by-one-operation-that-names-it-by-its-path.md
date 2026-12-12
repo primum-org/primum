@@ -28,7 +28,8 @@ chooser (decision 0055):
 - **The files of a folder are every file under it**, whatever they are. None is read.
 - **A folder is told as a disk tells it**: `Scenes` names `scenes`. A folder moved to where
   one is, but for its capitals or how an accent is written, joins it under the name that
-  one has, so a project is never left with two folders, and two scopes, a disk holds as one.
+  one has, and so does every folder inside it that meets one there, however deep, so a
+  move never leaves two folders, and two scopes, where a disk holds one.
 - **Nothing of what a move means is judged**, as with a file (decision 0037): who sees
   which names is a problem `load_workspace` lists.
 
