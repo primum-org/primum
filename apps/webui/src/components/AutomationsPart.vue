@@ -9,10 +9,10 @@ import { RouterLink } from "vue-router";
 
 import type { IssueBody, KnownHardware, ProjectBody } from "@/api/types";
 import { automationsOf, eventsOf, schedulesOf } from "@/automations";
-import InfoHint from "@/components/InfoHint.vue";
 import AppIcon from "@/components/AppIcon.vue";
 import AutomationForm from "@/components/AutomationForm.vue";
 import EventForm from "@/components/EventForm.vue";
+import InfoHint from "@/components/InfoHint.vue";
 import NamedFileCreate from "@/components/NamedFileCreate.vue";
 import ScheduleForm from "@/components/ScheduleForm.vue";
 import { folderOf } from "@/files";

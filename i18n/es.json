@@ -314,6 +314,7 @@
     "folders.go_to": "{name}, en {folder}: ir a su carpeta",
     "folders.imported_from": "Importada de {folder}",
     "folders.moved": "Movido. Esta es la carpeta en la que está ahora.",
+    "info.name": "Información",
     "info.about": "Sobre {name}",
     "values.constant": "Constante",
     "sequences.none": "Esta carpeta aún no tiene secuencias.",

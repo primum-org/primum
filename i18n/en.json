@@ -314,6 +314,7 @@
     "folders.go_to": "{name}, in {folder}: go to its folder",
     "folders.imported_from": "Imported from {folder}",
     "folders.moved": "Moved. This is the folder it is in now.",
+    "info.name": "Information",
     "info.about": "About {name}",
     "values.constant": "Constant",
     "sequences.none": "This folder has no sequences yet.",

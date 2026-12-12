@@ -5,9 +5,9 @@
 // something is made in it, and is forgotten if nothing is.
 import { computed, ref } from "vue";
 
-import InfoHint from "@/components/InfoHint.vue";
 import AppIcon from "@/components/AppIcon.vue";
 import FolderForm from "@/components/FolderForm.vue";
+import InfoHint from "@/components/InfoHint.vue";
 import { filesIn, folderIn, folderNameFor, folderRows, holdsFolders, ROOT, samePlace, type FileRead, type FolderRow } from "@/files";
 import { folderLabel } from "@/folderNames";
 import { t } from "@/i18n";

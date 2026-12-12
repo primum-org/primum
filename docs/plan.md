@@ -1906,7 +1906,17 @@ control on the API there is · 5.4 the project on the board and the first edit o
     are behind an information icon after its name and show in a bubble as wide as the
     form; warnings, what is missing and what a change will do stay in sight. Tried on the
     simulated board at phone width, in Spanish.
-  - Noted in c, not done: the bubble was not looked at in the dark theme; the two help
+  - From review of c, the first with a test that failed before: on a touch screen the
+    second press did not close the bubble, since the mouse a browser makes up after a
+    touch left it "pointed at" (only a mouse points now, by `pointerType`); the texts said
+    it opens when focused, which it does not (they say Enter or Space); it was a tooltip
+    and a button that expands at once (it is the button), and its name was read twice
+    with the name of its field (its name is one word, what it is about its description);
+    every form and section was a positioned box (only the one a bubble is in, while it
+    is); a bubble under the band of a section was one shape with it (it is ruled). Looked
+    at in the dark theme, and pressed twice with a touch on the simulated board.
+  - Noted in c, not done: the icon is still inside the label or the heading, so its one
+    word is still read with their name; the two help
     lines that take turns with a warning (what starts an automation, preparing a project)
     stay as lines.
 

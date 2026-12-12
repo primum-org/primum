@@ -7,13 +7,13 @@
 // an element whose actions this screen does not know (a type with no driver here, an
 // element the sequence takes as a parameter, any while the board has not said what it
 // knows) has its times and its button.
-import InfoHint from "@/components/InfoHint.vue";
-import AppIcon from "@/components/AppIcon.vue";
 import { computed, reactive, ref, watch } from "vue";
 
 import type { IssueBody, KnownHardware, TakeableName } from "@/api/types";
+import AppIcon from "@/components/AppIcon.vue";
 import ArgumentField from "@/components/ArgumentField.vue";
 import DeleteAsk from "@/components/DeleteAsk.vue";
+import InfoHint from "@/components/InfoHint.vue";
 import IssueList from "@/components/IssueList.vue";
 import SaveOutcome from "@/components/SaveOutcome.vue";
 import { driverOf, type ElementRead } from "@/hardware";

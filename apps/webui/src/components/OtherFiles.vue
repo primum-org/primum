@@ -4,9 +4,8 @@
 // name them, so nothing is done with them here: each says why.
 import { computed } from "vue";
 
-import InfoHint from "@/components/InfoHint.vue";
-
 import type { ProjectBody } from "@/api/types";
+import InfoHint from "@/components/InfoHint.vue";
 import { kindName } from "@/fileKinds";
 import { filesOf } from "@/files";
 import { t } from "@/i18n";

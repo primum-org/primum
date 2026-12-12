@@ -8,8 +8,8 @@ import { computed } from "vue";
 
 import type { ProjectBody } from "@/api/types";
 import { namesSeenIn } from "@/automations";
-import InfoHint from "@/components/InfoHint.vue";
 import ConstantForm from "@/components/ConstantForm.vue";
+import InfoHint from "@/components/InfoHint.vue";
 import ValueCreate from "@/components/ValueCreate.vue";
 import VariableForm from "@/components/VariableForm.vue";
 import { folderOf } from "@/files";

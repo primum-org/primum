@@ -8,8 +8,8 @@ import { RouterLink } from "vue-router";
 
 import { api, ApiError, MAX_PROJECT_BYTES } from "@/api/client";
 import type { IssueBody, KeptProject, ProjectBody } from "@/api/types";
-import InfoHint from "@/components/InfoHint.vue";
 import AppIcon from "@/components/AppIcon.vue";
+import InfoHint from "@/components/InfoHint.vue";
 import IssueList from "@/components/IssueList.vue";
 import ProblemNotice from "@/components/ProblemNotice.vue";
 import { t } from "@/i18n";

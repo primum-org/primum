@@ -14,9 +14,9 @@ import {
   scheduleOperation,
   type ScheduleRead,
 } from "@/automations";
-import InfoHint from "@/components/InfoHint.vue";
 import DaysField from "@/components/DaysField.vue";
 import DeleteAsk from "@/components/DeleteAsk.vue";
+import InfoHint from "@/components/InfoHint.vue";
 import MoveTo from "@/components/MoveTo.vue";
 import IssueList from "@/components/IssueList.vue";
 import SaveOutcome from "@/components/SaveOutcome.vue";

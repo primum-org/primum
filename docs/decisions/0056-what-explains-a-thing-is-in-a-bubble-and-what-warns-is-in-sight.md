@@ -12,11 +12,17 @@ is missing, that moving to another folder changes which variables are seen.
 
 ## Decision
 - **What is always true of a thing is help**, and goes behind an information icon after
-  the name of the field or the section (`InfoHint`). Pressed, pointed at or focused, it
+  the name of the field or the section (`InfoHint`). Pressed, or pointed at with a mouse, it
   shows the text in a bubble over what is below.
-- **A press is what opens it**: a phone has no pointer to hover with. It closes with a
-  second press, a press on the bubble or elsewhere, Escape, or when focus leaves. Pointing
-  at it opens it only while the pointer is there.
+- **A press is what opens it**: a phone has no pointer to hover with, and with the
+  keyboard it is Enter or Space on the icon, which Tab reaches; reaching it opens nothing.
+  It closes with a second press, a press on the bubble or elsewhere, Escape, or when focus
+  leaves. Pointing at it opens it only while the pointer is there, and only a mouse
+  points: a finger that touches is a press, and the mouse a browser makes up after a touch
+  is not listened to, or the press that closes it would leave it open.
+- **It is a button that opens something**, to whoever does not see it: `aria-expanded` and
+  `aria-controls`, and no tooltip. Its name is one word ("Information"), since it is read
+  with the name of the field or the section it is in; what it is about is its description.
 - **The bubble is as wide as the form or the section it is in**, not anchored to the icon:
   on a narrow screen a bubble beside its icon is cut by the edge or is a column of three
   words. It is drawn in the Plano style: a block of ink, no radius, no shadow.
