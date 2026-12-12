@@ -241,6 +241,8 @@ All notable changes to this project are documented here. The format follows
 - A whole folder is moved or deleted in one step, all of it or nothing: one that cannot be
   moved (a file of it would go where another is) says why and stays as it was. Two new
   operations do it, `move_folder` and `delete_folder`.
+- The lines that explain a field or a section are behind an information icon next to its
+  name, and show in a bubble when it is pressed or pointed at. Warnings stay in sight.
 - `GET /api/hardware`: the board profiles and the driver manifests the board has.
 - A *Projects* tab in the web interface: the projects the board keeps, a `.primum` file
   given to the board or downloaded from it, and a project opened to see its problems and

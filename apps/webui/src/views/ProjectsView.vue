@@ -9,6 +9,7 @@ import { RouterLink } from "vue-router";
 import { api, ApiError, MAX_PROJECT_BYTES } from "@/api/client";
 import type { IssueBody, KeptProject, ProjectBody } from "@/api/types";
 import AppIcon from "@/components/AppIcon.vue";
+import InfoHint from "@/components/InfoHint.vue";
 import IssueList from "@/components/IssueList.vue";
 import ProblemNotice from "@/components/ProblemNotice.vue";
 import { t } from "@/i18n";
@@ -139,8 +140,7 @@ async function callOff(): Promise<void> {
   </section>
 
   <section class="panel" aria-labelledby="give-heading">
-    <h2 id="give-heading">{{ t("projects.give_heading") }}</h2>
-    <p class="secondary">{{ t("projects.give_about") }}</p>
+    <h2 id="give-heading">{{ t("projects.give_heading") }}<InfoHint :about="t('projects.give_heading')" :text="t('projects.give_about')" /></h2>
     <input
       ref="picker" type="file" hidden
       :aria-label="t('projects.give')" @change="picked"

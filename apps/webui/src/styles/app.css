@@ -322,6 +322,58 @@ form .button[type="submit"]:hover {
 .chooser-pick[aria-current] { border-left-color: var(--color-brand-primary); font-weight: 600; }
 .chooser-pick > .secondary { font-family: var(--font-family-mono); font-size: var(--font-size-xs); }
 .chooser-doing { padding: var(--space-2) var(--space-3) var(--space-3); background: var(--color-surface-raised); border-top: var(--size-rule-md) solid var(--rule); }
+/* What explains a field or a section: an icon after its name, and its text in a bubble of
+   ink over what is below, as wide as the form or the section it is in so that a phone
+   cuts none of it. The icon is small and its target is the touch size around it. */
+.info { display: inline-flex; vertical-align: middle; margin-left: var(--space-2); }
+.info-button {
+  position: relative;
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-brand-primary);
+  cursor: pointer;
+}
+.info-button::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--size-touch-target);
+  height: var(--size-touch-target);
+  transform: translate(-50%, -50%);
+}
+.info-button > .icon { width: var(--size-icon-16); height: var(--size-icon-16); }
+.list > h2 .info-button { color: inherit; }
+/* The bubble is as wide as the form or the section its icon is in, not the field: one that
+   shares its line with another would make a bubble half as wide. So that box places it,
+   and only while a bubble is there: nothing else placed inside it is moved by this. */
+:is(.argument, .list, .panel, .form):has(.info-bubble) { position: relative; }
+.info-bubble {
+  position: absolute;
+  z-index: 2;
+  left: var(--space-3);
+  right: var(--space-3);
+  margin-top: var(--space-5);
+  padding: var(--space-2) var(--space-3);
+  /* Ruled in the colour of its text: under the band of a section, which has its colour,
+     it would be one shape with it. */
+  border: var(--size-rule-md) solid var(--color-surface-raised);
+  background: var(--color-brand-secondary);
+  color: var(--color-surface-raised);
+  font-family: var(--font-family-ui);
+  font-size: var(--font-size-sm);
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.4;
+  text-transform: none;
+  text-align: left;
+  white-space: normal;
+}
+.form .info-bubble { left: 0; right: 0; }
+.fold > .form > .form-field .info-bubble, .argument .info-bubble { left: var(--space-3); right: var(--space-3); }
+
 /* A button that is only its icon: what it does is its name to a screen reader, and its
    title to a pointer. */
 .icon-button {

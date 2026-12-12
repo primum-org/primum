@@ -7,6 +7,7 @@ import { computed, ref } from "vue";
 
 import AppIcon from "@/components/AppIcon.vue";
 import FolderForm from "@/components/FolderForm.vue";
+import InfoHint from "@/components/InfoHint.vue";
 import { filesIn, folderIn, folderNameFor, folderRows, holdsFolders, ROOT, samePlace, type FileRead, type FolderRow } from "@/files";
 import { folderLabel } from "@/folderNames";
 import { t } from "@/i18n";
@@ -117,11 +118,10 @@ function removed(folder: string): void {
         </div>
         <form v-if="isDoing(row.path, 'add')" class="form form-wide chooser-doing" @submit.prevent="add(row.path)">
           <label class="form-field">
-            <span>{{ t("folders.new_name") }}</span>
+            <span>{{ t("folders.new_name") }}<InfoHint :about="t('folders.new_name')" :text="t('folders.new_hint')" /></span>
             <input
               v-model="added" class="field" type="text" autocapitalize="off" autocomplete="off" spellcheck="false"
             >
-            <span>{{ t("folders.new_hint") }}</span>
           </label>
           <button class="button" type="submit" :disabled="folderNameFor(added) === ''">{{ t("folders.add") }}</button>
         </form>

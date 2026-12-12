@@ -12,6 +12,7 @@ import { automationsOf, eventsOf, schedulesOf } from "@/automations";
 import AppIcon from "@/components/AppIcon.vue";
 import AutomationForm from "@/components/AutomationForm.vue";
 import EventForm from "@/components/EventForm.vue";
+import InfoHint from "@/components/InfoHint.vue";
 import NamedFileCreate from "@/components/NamedFileCreate.vue";
 import ScheduleForm from "@/components/ScheduleForm.vue";
 import { folderOf } from "@/files";
@@ -46,8 +47,7 @@ function keyOf(all: readonly { id: string; path: string }[], one: { id: string; 
 <template>
   <div class="part-shown">
     <section class="list" aria-labelledby="automations-part-heading">
-      <h2 id="automations-part-heading">{{ t("editor.part_automations") }}</h2>
-      <p class="secondary">{{ t("automations.about") }}</p>
+      <h2 id="automations-part-heading">{{ t("editor.part_automations") }}<InfoHint :about="t('editor.part_automations')" :text="t('automations.about')" /></h2>
       <p v-if="shownAutomations.length === 0" class="secondary">{{ t("automations.none") }}</p>
       <div class="folds">
         <AutomationForm
@@ -63,8 +63,7 @@ function keyOf(all: readonly { id: string; path: string }[], one: { id: string; 
     </section>
 
     <section class="list" aria-labelledby="events-part-heading">
-      <h2 id="events-part-heading">{{ t("events.heading") }}</h2>
-      <p class="secondary">{{ t("automations.events_about") }}</p>
+      <h2 id="events-part-heading">{{ t("events.heading") }}<InfoHint :about="t('events.heading')" :text="t('automations.events_about')" /></h2>
       <p v-if="shownEvents.length === 0" class="secondary">{{ t("automations.events_none") }}</p>
       <div class="folds">
         <EventForm
@@ -76,8 +75,7 @@ function keyOf(all: readonly { id: string; path: string }[], one: { id: string; 
     </section>
 
     <section class="list" aria-labelledby="schedules-part-heading">
-      <h2 id="schedules-part-heading">{{ t("activity.schedules") }}</h2>
-      <p class="secondary">{{ t("automations.schedules_about") }}</p>
+      <h2 id="schedules-part-heading">{{ t("activity.schedules") }}<InfoHint :about="t('activity.schedules')" :text="t('automations.schedules_about')" /></h2>
       <template v-if="noTimeZone">
         <p class="notice notice-warning" role="status">
           <AppIcon name="s-warn" />

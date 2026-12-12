@@ -12,6 +12,7 @@ import type { KnownHardware, ProjectBody } from "@/api/types";
 import AppIcon from "@/components/AppIcon.vue";
 import ClipForm from "@/components/ClipForm.vue";
 import DeleteAsk from "@/components/DeleteAsk.vue";
+import InfoHint from "@/components/InfoHint.vue";
 import IssueList from "@/components/IssueList.vue";
 import MoveTo from "@/components/MoveTo.vue";
 import SequenceForm from "@/components/SequenceForm.vue";
@@ -121,7 +122,7 @@ const parameterType = (type: string): string => (type === "element" ? t("sequenc
   </section>
 
   <section v-if="sequence.blocks.length > 0" class="list" aria-labelledby="sequence-blocks">
-    <h2 id="sequence-blocks">{{ t("sequences.blocks") }}</h2>
+    <h2 id="sequence-blocks">{{ t("sequences.blocks") }}<InfoHint :about="t('sequences.blocks')" :text="t('sequences.blocks_note')" /></h2>
     <ul>
       <li v-for="block in sequence.blocks" :key="block.id" class="row">
         <RouterLink
@@ -138,17 +139,15 @@ const parameterType = (type: string): string => (type === "element" ? t("sequenc
         <span v-else class="row-name">{{ t("sequences.block_unknown") }}</span>
       </li>
     </ul>
-    <p class="secondary">{{ t("sequences.blocks_note") }}</p>
   </section>
 
   <section v-if="sequence.parameters.length > 0" class="list" aria-labelledby="sequence-parameters">
-    <h2 id="sequence-parameters">{{ t("sequences.parameters") }}</h2>
+    <h2 id="sequence-parameters">{{ t("sequences.parameters") }}<InfoHint :about="t('sequences.parameters')" :text="t('sequences.parameters_note')" /></h2>
     <ul>
       <li v-for="parameter in sequence.parameters" :key="parameter.id" class="row">
         <span class="row-name">{{ parameter.name }}</span>
         <span class="secondary">{{ parameterType(parameter.type) }}</span>
       </li>
     </ul>
-    <p class="secondary">{{ t("sequences.parameters_note") }}</p>
   </section>
 </template>

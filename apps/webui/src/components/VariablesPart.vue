@@ -9,6 +9,7 @@ import { computed } from "vue";
 import type { ProjectBody } from "@/api/types";
 import { namesSeenIn } from "@/automations";
 import ConstantForm from "@/components/ConstantForm.vue";
+import InfoHint from "@/components/InfoHint.vue";
 import ValueCreate from "@/components/ValueCreate.vue";
 import VariableForm from "@/components/VariableForm.vue";
 import { folderOf } from "@/files";
@@ -73,8 +74,7 @@ function keyOf(all: readonly { id: string; pointer: string }[], one: { id: strin
     </section>
 
     <section v-if="inherited.length > 0" class="list inherited" aria-labelledby="inherited-heading">
-      <h2 id="inherited-heading">{{ t("folders.inherited") }}</h2>
-      <p class="secondary">{{ t("folders.inherited_about") }}</p>
+      <h2 id="inherited-heading">{{ t("folders.inherited") }}<InfoHint :about="t('folders.inherited')" :text="t('folders.inherited_about')" /></h2>
       <ul>
         <li v-for="each in inherited" :key="each.id" class="row">
           <button

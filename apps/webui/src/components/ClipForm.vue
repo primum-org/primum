@@ -7,12 +7,13 @@
 // an element whose actions this screen does not know (a type with no driver here, an
 // element the sequence takes as a parameter, any while the board has not said what it
 // knows) has its times and its button.
-import AppIcon from "@/components/AppIcon.vue";
 import { computed, reactive, ref, watch } from "vue";
 
 import type { IssueBody, KnownHardware, TakeableName } from "@/api/types";
+import AppIcon from "@/components/AppIcon.vue";
 import ArgumentField from "@/components/ArgumentField.vue";
 import DeleteAsk from "@/components/DeleteAsk.vue";
+import InfoHint from "@/components/InfoHint.vue";
 import IssueList from "@/components/IssueList.vue";
 import SaveOutcome from "@/components/SaveOutcome.vue";
 import { driverOf, type ElementRead } from "@/hardware";
@@ -162,9 +163,8 @@ async function submit(): Promise<void> {
           <input v-model="draft.start" class="field" type="number" step="any" min="0" inputmode="decimal" :disabled="!session.online">
         </label>
         <label class="form-field">
-          <span>{{ t("clips.length") }}</span>
+          <span>{{ t("clips.length") }}<InfoHint :about="t('clips.length')" :text="t('clips.length_hint')" /></span>
           <input v-model="draft.length" class="field" type="number" step="any" min="0" inputmode="decimal" :disabled="!session.online">
-          <span>{{ t("clips.length_hint") }}</span>
         </label>
 
         <template v-if="action">

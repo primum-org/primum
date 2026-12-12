@@ -4,6 +4,7 @@
 // and when it is started while it runs. Saved with one button, as one change.
 import { computed, reactive, watch } from "vue";
 
+import InfoHint from "@/components/InfoHint.vue";
 import SaveOutcome from "@/components/SaveOutcome.vue";
 import ToggleField from "@/components/ToggleField.vue";
 import { t } from "@/i18n";
@@ -45,14 +46,12 @@ async function submit(): Promise<void> {
     <ToggleField v-model="draft.holds" :label="t('sequences.holds')" :disabled="!session.online" />
     <ToggleField v-model="draft.goesOn" :label="t('sequences.goes_on')" :disabled="!session.online" />
     <label class="form-field">
-      <span>{{ t("sequences.priority") }}</span>
+      <span>{{ t("sequences.priority") }}<InfoHint :about="t('sequences.priority')" :text="t('sequences.priority_hint')" /></span>
       <input v-model="draft.priority" class="field" type="number" step="1" :disabled="!session.online">
-      <span>{{ t("sequences.priority_hint") }}</span>
     </label>
     <label class="form-field">
-      <span>{{ t("sequences.group") }}</span>
+      <span>{{ t("sequences.group") }}<InfoHint :about="t('sequences.group')" :text="t('sequences.group_hint')" /></span>
       <input v-model="draft.exclusiveGroup" class="field" type="text" autocomplete="off" :disabled="!session.online">
-      <span>{{ t("sequences.group_hint") }}</span>
     </label>
     <button class="button" type="submit" :disabled="!able">
       {{ working ? t("editor.saving") : t("editor.save") }}

@@ -7,6 +7,7 @@ import { computed } from "vue";
 import type { TakeableName } from "@/api/types";
 import { actionName } from "@/automationNames";
 import { ACTION_KINDS, usesSequence, valueTypeOf, withKind, withVariable, type ActionDraft } from "@/automations";
+import InfoHint from "@/components/InfoHint.vue";
 import ValueField from "@/components/ValueField.vue";
 import { t } from "@/i18n";
 import type { SequenceRead } from "@/sequences";
@@ -79,9 +80,8 @@ const strayVariable = computed(() => variable.value !== "" && !variables.value.s
       <span v-if="variables.length === 0">{{ t("automations.no_variables") }}</span>
     </label>
     <label v-if="adds" class="form-field">
-      <span>{{ t("automations.amount") }}</span>
+      <span>{{ t("automations.amount") }}<InfoHint :about="t('automations.amount')" :text="t('automations.amount_hint')" /></span>
       <input v-model="value" class="field" type="number" step="any" placeholder="1" :disabled="disabled">
-      <span>{{ t("automations.amount_hint") }}</span>
     </label>
     <ValueField
       v-else-if="variable !== ''" v-model="value" :type="valueTypeOf(names, action)" :label="t('values.value')"
