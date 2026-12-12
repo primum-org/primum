@@ -1831,8 +1831,76 @@ control on the API there is · 5.4 the project on the board and the first edit o
     `design/README.md`). Sections are ruled boxes with a band, rows are one line, an open
     row is tinted, and what saves, deletes or makes a new thing no longer looks like text.
     CSS on the markup there was; no new token.
-  - Noted in a, not done: `design/brandbook.es.html` is not synced; the two buttons of
-    *Files* that delete are not in the danger color (the part goes in b).
+  - Noted in a, not done: `design/brandbook.es.html` is not synced.
+  - **b, the folder: code done, not tried on a real phone** (decision 0055,
+    `docs/specs/projects-on-the-board.md`). A tree above the parts chooses the folder and
+    makes, renames, moves and deletes one; Variables, Sequences and Automations show and
+    make what is in it; the names of the folders above are listed greyed under Variables;
+    a sequence, an event, a schedule and an automation are moved from their form, and a
+    sequence is deleted from its page; *Files* is gone, and the files no part shows are in
+    Summary. Tried on the simulated board with `examples/shop-window`, in Spanish, at
+    phone width: a new folder, a variable made in it (its `.vars` file first), a sequence
+    moved into it, the folder renamed and its deletion asked.
+  - From review of b: the first variable of a folder is two changes (its file, then the
+    variable), and the section was keyed by the file's path, so the form was made anew
+    when the file appeared and lost what was typed, and why, if the variable was refused.
+    The section is keyed by its folder. The test answered the first change without the
+    file, which no board does; it now answers as the board would.
+  - From a second review of b, each with a test that failed before: the names of other
+    folders hid one a nearer folder repeats, which `core` calls a problem and does not
+    shadow, and left out what is imported (now all of the folders above, and the imports
+    the board's `seen` has); a folder moved left its new, empty folders behind in the tree,
+    and a new folder with a new one inside could not be forgotten; a bar typed in the name
+    of a folder made a path (it is a space now, as in a file's name); a thing moved to
+    another folder vanished without a word (the page follows it and its form says so).
+    The label of a folder was written in four components and is in `folderNames.ts`.
+  - From a third review of b, each with a test that failed before: a folder whose last
+    file went elsewhere while a new folder was inside it stayed in the tree but could not
+    be chosen (the folders above a new one are ones to choose now), and a folder deleted
+    left the new ones inside it, and so itself, in the tree (they are forgotten with it).
+  - From a fourth review of b, each with a test that failed before: a folder's name could
+    end in a dot, which the board takes in no path, so nothing could be made in it (the
+    dots at its end are taken off); a new folder named as one there is but for its capitals
+    was a second row for the same place (it is that one now); what was typed for a new
+    sequence, event, schedule or automation went along to another folder while a new
+    variable's did not (all start clean in another folder, decision 0055).
+  - From a fifth review of b, with a test that failed before: a folder renamed or moved to
+    the name of another but for its capitals was a second row, and a second scope, for
+    one place (it goes into that one; its own capitals can still be changed).
+  - From a sixth review of b, with tests that failed before: a folder moved into another
+    that holds a file of the same name (each its `variables.vars`) was left half moved,
+    its sequences away from their variables (the form finds what is in the way before
+    anything is asked, says which, and moves nothing).
+  - From a seventh review of b: the folders' state (chosen, new, followed) is out of the
+    project page, in `folders.ts` with tests of its own; the new folders and the folder
+    chosen are kept for the tab, so a page read again has them (it lost them); a folder as
+    deep as a file can be offers no folder inside it; the folder form has its own label;
+    a test for what is typed for a new automation, event and schedule starting clean in
+    another folder.
+  - From an eighth review of b: `move_folder` and `delete_folder` are operations of `core`
+    (decision 0057), every file of a folder or none. The web UI asks one of them and says
+    what the board answers: what it had to find beforehand (what is in the way, a folder
+    that differs in its capitals) and "it stopped part of the way" are gone, and so are
+    the files that stayed behind for having no id. What it still makes by itself (a
+    folder's name from what was typed, which two new folders are one place, how deep a
+    folder holds another) is held to `primum_core.paths` by cases both test suites read.
+  - From a ninth review of b, each with a test that failed before: `move_folder` joined a
+    folder there under its name only for the path given, not for the folders inside the
+    one moved (`A/Sub` into `B` with `B/sub` left both; every folder on the way of each
+    file is named as it is there now); and a new, empty folder inside a folder the board
+    joined to another was a second row for it (the page names its new folders as the
+    folders there are, when it shows, moves and forgets them).
+  - Noted in b, not done: two folders that each have variables cannot be made one from
+    the web UI (a variable is not moved to another file); a variable, a constant, a board
+    or an element cannot be moved to another folder (no operation for it); a `.vars` or
+    `.hw` file is not deleted by itself; the folder chosen is not in the address, so
+    another tab starts at the project's own; a new folder is kept while the tab is, so
+    one whose folder above another device renamed or emptied stays in the tree, empty,
+    until it is deleted there; `create_file` and `move_file` to a folder that differs from
+    one there only in its capitals write the path as given (only `move_folder` joins);
+    the
+    icons of the tree are the ones there are (a pencil and a folder go with the
+    brandbook).
 
 ## Phase 6 · Hardware manager
 

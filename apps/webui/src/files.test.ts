@@ -5,13 +5,19 @@ import {
   deleteOperation,
   filesIn,
   filesOf,
-  folderDeletions,
-  folderMoves,
+  folderNameFor,
+  folderRows,
+  holdsFolders,
+  foldersAbove,
   foldersOf,
+  followed,
   moveOperation,
+  namedAs,
+  newFile,
   newId,
+  samePlace,
+  shownFolder,
   stemFor,
-  treeOf,
   usersOf,
 } from "@/files";
 import { file, project } from "@/testing/project";
@@ -76,15 +82,45 @@ test("the folders there are include the ones that only hold folders", () => {
   expect(foldersOf(filesOf(shop()))).toEqual(["scenes", "scenes/night"]);
 });
 
-test("the tree: each folder with its files and the folders inside it", () => {
-  const tree = treeOf(filesOf(shop()));
+test("the tree of folders: the project's own first, each folder after the one it is in, a level deeper", () => {
+  expect(folderRows(["scenes/night", "a b", "a/b", "a"])).toEqual([
+    { path: "", name: "", depth: 0 },
+    { path: "a", name: "a", depth: 1 },
+    { path: "a/b", name: "b", depth: 2 },
+    { path: "a b", name: "a b", depth: 1 },
+    // Above one that was given, and not given itself.
+    { path: "scenes", name: "scenes", depth: 1 },
+    { path: "scenes/night", name: "night", depth: 2 },
+  ]);
+});
 
-  expect(tree.files.map((each) => each.path)).toEqual(["hardware.hw"]);
-  expect(tree.folders.map((each) => [each.name, each.path])).toEqual([["scenes", "scenes"]]);
-  const scenes = tree.folders[0];
-  expect(scenes?.files.map((each) => each.path)).toEqual(["scenes/Welcome.SEC"]);
-  expect(scenes?.folders.map((each) => [each.name, each.path])).toEqual([["night", "scenes/night"]]);
-  expect(scenes?.folders[0]?.files.map((each) => each.path)).toEqual(["scenes/night/close.sec"]);
+test("the folders above one, the nearest first", () => {
+  expect(foldersAbove("scenes/night/late")).toEqual(["scenes/night", "scenes", ""]);
+  expect(foldersAbove("")).toEqual([]);
+});
+
+test("a folder that is gone shows the nearest above it that is there", () => {
+  expect(shownFolder(["scenes", "scenes/night"], "scenes/night")).toBe("scenes/night");
+  expect(shownFolder(["scenes"], "scenes/night/late")).toBe("scenes");
+  expect(shownFolder([], "scenes/night")).toBe("");
+});
+
+test("a folder is shown as it is named where it is: one moved into another joins it under that one's name", () => {
+  expect(shownFolder(["Shows", "Shows/Late"], "shows/late")).toBe("Shows/Late");
+  expect(shownFolder(["Shows"], "shows/late")).toBe("Shows");
+});
+
+test("a folder is named as the folders on its way are, and as it is written where none is there", () => {
+  expect(namedAs(["Shows", "Shows/Late"], "shows/late/new")).toBe("Shows/Late/new");
+  expect(namedAs(["Shows"], "plays/Night")).toBe("plays/Night");
+  expect(namedAs(["Shows"], "")).toBe("");
+});
+
+test("a folder that is moved takes along what was inside it, and nothing else", () => {
+  expect(followed("scenes/night", "scenes", "shows/")).toBe("shows/night");
+  expect(followed("scenes", "scenes", "shows")).toBe("shows");
+  expect(followed("scenes-old", "scenes", "shows")).toBe("scenes-old");
+  expect(followed("", "scenes", "shows")).toBe("");
 });
 
 test("a new id is a random UUID, another each time, made without crypto.randomUUID", () => {
@@ -115,20 +151,19 @@ test("a file name made from a name is never hidden, a device, empty or longer th
   expect(new TextEncoder().encode(stemFor("event", "ñ".repeat(300)) + ".evt").length).toBeLessThanOrEqual(255);
 });
 
-test("a file with no name of its own is named as typed: the board says what it does not take", () => {
-  expect(createOperation("variables", "", "a:b")).toMatchObject({ path: "a:b.vars" });
+test("a new file of variables or of hardware is named after its kind, in its folder, and says the id it will have", () => {
+  const made = newFile("variables", "scenes/night");
+
+  expect(made.operation).toEqual({ op: "create_file", id: made.id, path: "scenes/night/variables.vars" });
+  expect(made.id).toMatch(UUID_4);
+  expect(newFile("hardware", "").operation).toMatchObject({ path: "hardware.hw" });
 });
 
-test("a hardware or a variables file is created with no name: the second has none", () => {
-  expect(createOperation("variables", "", "shop")).not.toHaveProperty("name");
-  expect(createOperation("hardware", "", "board")).not.toHaveProperty("name");
-});
-
-test("moving a file names it by its id and keeps its extension as it is written", () => {
+test("moving a file names it by its id and keeps its name as it is written", () => {
   const files = filesOf(shop());
 
-  expect(moveOperation(at(files, "scenes/Welcome.SEC"), "", "hello")).toEqual({ op: "move_file", file: "w", path: "hello.SEC" });
-  expect(moveOperation(at(files, "scenes/night/close.sec"), "scenes", "close")).toEqual({
+  expect(moveOperation(at(files, "scenes/Welcome.SEC"), "")).toEqual({ op: "move_file", file: "w", path: "Welcome.SEC" });
+  expect(moveOperation(at(files, "scenes/night/close.sec"), "scenes")).toEqual({
     op: "move_file",
     file: SCENE,
     path: "scenes/close.sec",
@@ -138,8 +173,8 @@ test("moving a file names it by its id and keeps its extension as it is written"
 test("a file left where it is, or one with no id, has no operation to move it", () => {
   const files = filesOf(shop(file("anon.sec", { tracks: [] })));
 
-  expect(moveOperation(at(files, "scenes/night/close.sec"), "scenes/night/", "close")).toBeNull();
-  expect(moveOperation(at(files, "anon.sec"), "scenes", "anon")).toBeNull();
+  expect(moveOperation(at(files, "scenes/night/close.sec"), "scenes/night/")).toBeNull();
+  expect(moveOperation(at(files, "anon.sec"), "scenes")).toBeNull();
 });
 
 test("deleting a file names it by its id", () => {
@@ -166,49 +201,12 @@ test("the files in a folder are its own and those of the folders inside it, not 
   expect(filesIn(files, "scenes/night").map((each) => each.path)).toEqual(["scenes/night/close.sec"]);
 });
 
-test("moving a folder moves each file that can be named, as deep inside as it was", () => {
-  const files = filesOf(shop(file("scenes/bell.wav", "RIFF")));
+test("a folder as deep as a file can be holds no folder", () => {
+  const deep = (levels: number): string => Array.from({ length: levels }, (_, index) => `f${index}`).join("/");
 
-  expect(folderMoves(files, "scenes", " shows/2026/ ")).toEqual([
-    { op: "move_file", file: "w", path: "shows/2026/Welcome.SEC" },
-    { op: "move_file", file: SCENE, path: "shows/2026/night/close.sec" },
-  ]);
-  expect(folderMoves(files, "scenes/night", "")).toEqual([{ op: "move_file", file: SCENE, path: "close.sec" }]);
-});
-
-test("a folder left where it is has nothing to move", () => {
-  expect(folderMoves(filesOf(shop()), "scenes", "scenes/")).toEqual([]);
-});
-
-test("deleting a folder deletes each file that can be named", () => {
-  const files = filesOf(shop(file("scenes/bell.wav", "RIFF")));
-
-  expect(folderDeletions(files, "scenes")).toEqual([
-    { op: "delete_file", file: SCENE },
-    { op: "delete_file", file: "w" },
-  ]);
-});
-
-test("a folder taken a level up moves first what is least deep, so that no file goes where one still is", () => {
-  const nested = project({
-    files: [file("a/a/x.sec", { id: "deep" }), file("a/x.sec", { id: "shallow" })],
-  });
-
-  expect(folderMoves(filesOf(nested), "a", "")).toEqual([
-    { op: "move_file", file: "shallow", path: "x.sec" },
-    { op: "move_file", file: "deep", path: "a/x.sec" },
-  ]);
-});
-
-test("a folder taken inside itself moves first what is deepest", () => {
-  const nested = project({
-    files: [file("a/a/x.sec", { id: "deep" }), file("a/x.sec", { id: "shallow" })],
-  });
-
-  expect(folderMoves(filesOf(nested), "a", "a/a")).toEqual([
-    { op: "move_file", file: "deep", path: "a/a/a/x.sec" },
-    { op: "move_file", file: "shallow", path: "a/a/x.sec" },
-  ]);
+  expect(holdsFolders("")).toBe(true);
+  expect(holdsFolders(deep(15))).toBe(true);
+  expect(holdsFolders(deep(16))).toBe(false);
 });
 
 test("an id two project files have names neither: both are left with none, and say so", () => {
@@ -227,4 +225,27 @@ test("who uses a file is told only among the files the explorer shows", () => {
 
   expect(usersOf(hidden, at(filesOf(hidden), "hardware.hw"))).toEqual(["scenes/night/close.sec"]);
   expect(usersOf(withManifest, at(filesOf(withManifest), "hardware.hw"))).toEqual([]);
+});
+
+test("the name of a folder made from what was typed is one name: no bar, nothing hidden, no device, or nothing", () => {
+  expect(folderNameFor(" scenes ")).toBe("scenes");
+  expect(folderNameFor("x/y\\z")).toBe("x y z");
+  expect(folderNameFor("/night/")).toBe("night");
+  expect(folderNameFor(".hidden")).toBe("hidden");
+  expect(folderNameFor("CON")).toBe("CON_");
+  expect(folderNameFor(" / ")).toBe("");
+});
+
+test("the name of a folder does not end in a dot or a space: the board takes no path that has one", () => {
+  expect(folderNameFor("scene.")).toBe("scene");
+  expect(folderNameFor("scene. .")).toBe("scene");
+  expect(folderNameFor("con.")).toBe("con_");
+  expect(folderNameFor("a.b")).toBe("a.b");
+  expect(folderNameFor("...")).toBe("");
+});
+
+test("a folder that differs from another only in capitals, or in how an accent is written, is the same place", () => {
+  expect(samePlace("Scenes/Night", "scenes/night")).toBe(true);
+  expect(samePlace("caf\u00e9", "cafe\u0301")).toBe(true);
+  expect(samePlace("scenes", "scenes/night")).toBe(false);
 });

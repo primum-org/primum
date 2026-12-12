@@ -20,7 +20,7 @@ _DRIVER_PARAMETER_TYPE: Final[tuple[Literal["number", "integer", "boolean", "tex
 _EVENT_SOURCE: Final[tuple[Literal["element", "ui", "api"], ...]] = ("element", "ui", "api")
 _EVENT_TRIGGER: Final[tuple[Literal["on", "off"], ...]] = ("on", "off")
 _ELEMENT_TYPE: Final[tuple[Literal["digital_output", "digital_input", "pwm_output", "i2c_device"], ...]] = ("digital_output", "digital_input", "pwm_output", "i2c_device")
-_OPERATION_OP: Final[tuple[Literal["set_project", "create_variable", "set_variable", "delete_variable", "create_constant", "set_constant", "delete_constant", "create_board", "set_board", "delete_board", "create_element", "set_element", "delete_element", "set_sequence", "create_clip", "set_clip", "delete_clip", "set_event", "set_schedule", "set_automation", "create_file", "move_file", "delete_file"], ...]] = ("set_project", "create_variable", "set_variable", "delete_variable", "create_constant", "set_constant", "delete_constant", "create_board", "set_board", "delete_board", "create_element", "set_element", "delete_element", "set_sequence", "create_clip", "set_clip", "delete_clip", "set_event", "set_schedule", "set_automation", "create_file", "move_file", "delete_file")
+_OPERATION_OP: Final[tuple[Literal["set_project", "create_variable", "set_variable", "delete_variable", "create_constant", "set_constant", "delete_constant", "create_board", "set_board", "delete_board", "create_element", "set_element", "delete_element", "set_sequence", "create_clip", "set_clip", "delete_clip", "set_event", "set_schedule", "set_automation", "create_file", "move_file", "delete_file", "move_folder", "delete_folder"], ...]] = ("set_project", "create_variable", "set_variable", "delete_variable", "create_constant", "set_constant", "delete_constant", "create_board", "set_board", "delete_board", "create_element", "set_element", "delete_element", "set_sequence", "create_clip", "set_clip", "delete_clip", "set_event", "set_schedule", "set_automation", "create_file", "move_file", "delete_file", "move_folder", "delete_folder")
 _OPERATION_TYPE: Final[tuple[Literal["number", "integer", "boolean", "text", "digital_output", "digital_input", "pwm_output", "i2c_device"], ...]] = ("number", "integer", "boolean", "text", "digital_output", "digital_input", "pwm_output", "i2c_device")
 _OPERATION_SOURCE: Final[tuple[Literal["element", "ui", "api"], ...]] = ("element", "ui", "api")
 _OPERATION_TRIGGER: Final[tuple[Literal["on", "off"], ...]] = ("on", "off")
@@ -248,7 +248,7 @@ class Element:
 class Operation:
     """One edit of a project (docs/specs/operations.md). Not a file: the web UI, the MCP server and Primum Studio send it, and core applies it. Which fields go with each op is checked by core."""
 
-    op: Literal["set_project", "create_variable", "set_variable", "delete_variable", "create_constant", "set_constant", "delete_constant", "create_board", "set_board", "delete_board", "create_element", "set_element", "delete_element", "set_sequence", "create_clip", "set_clip", "delete_clip", "set_event", "set_schedule", "set_automation", "create_file", "move_file", "delete_file"]
+    op: Literal["set_project", "create_variable", "set_variable", "delete_variable", "create_constant", "set_constant", "delete_constant", "create_board", "set_board", "delete_board", "create_element", "set_element", "delete_element", "set_sequence", "create_clip", "set_clip", "delete_clip", "set_event", "set_schedule", "set_automation", "create_file", "move_file", "delete_file", "move_folder", "delete_folder"]
     variable: UUID | None = None
     constant: UUID | None = None
     board: UUID | None = None
@@ -260,6 +260,7 @@ class Operation:
     automation: UUID | None = None
     file: UUID | None = None
     id: UUID | None = None
+    folder: str | None = None
     path: str | None = None
     name: str | None = None
     description: str | None = None
@@ -847,6 +848,7 @@ def parse_operation(data: JsonObject) -> Operation:
         automation=as_uuid(data["automation"]) if "automation" in data else None,
         file=as_uuid(data["file"]) if "file" in data else None,
         id=as_uuid(data["id"]) if "id" in data else None,
+        folder=as_str(data["folder"]) if "folder" in data else None,
         path=as_str(data["path"]) if "path" in data else None,
         name=as_str(data["name"]) if "name" in data else None,
         description=as_str(data["description"]) if "description" in data else None,

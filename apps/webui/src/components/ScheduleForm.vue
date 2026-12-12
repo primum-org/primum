@@ -16,6 +16,7 @@ import {
 } from "@/automations";
 import DaysField from "@/components/DaysField.vue";
 import DeleteAsk from "@/components/DeleteAsk.vue";
+import MoveTo from "@/components/MoveTo.vue";
 import IssueList from "@/components/IssueList.vue";
 import SaveOutcome from "@/components/SaveOutcome.vue";
 import { deleteOperation, filesOf, usersOf } from "@/files";
@@ -125,6 +126,7 @@ async function submit(): Promise<void> {
         </button>
         <SaveOutcome :saved="saved && complete && operation === null" :outcome="outcome" />
       </form>
+      <MoveTo :path="schedule.path" :name="schedule.name || schedule.path" :project="project" :change="change" />
       <DeleteAsk
         :name="schedule.name || schedule.path" :operation="deleteOperation(schedule.id)" :users="users"
         :used="t('files.delete_used')" :change="change" :busy="working"

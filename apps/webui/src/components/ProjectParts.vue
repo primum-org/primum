@@ -15,7 +15,6 @@ const itemOf = (part: Part): string => (part === "sequences" ? (props.sequence ?
 
 const NAMES: Record<Part, () => string> = {
   summary: () => t("editor.part_summary"),
-  files: () => t("editor.part_files"),
   variables: () => t("editor.part_variables"),
   hardware: () => t("editor.part_hardware"),
   sequences: () => t("editor.part_sequences"),

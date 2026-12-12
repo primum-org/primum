@@ -248,9 +248,6 @@ export const automationsOf = (project: ProjectBody): AutomationRead[] =>
     actions: listed(held.do).flatMap(actionIn),
   }));
 
-/** The folder a file is in; "" for the project's own. */
-export const folderOf = (path: string): string => path.slice(0, Math.max(0, path.lastIndexOf("/")));
-
 /** The constants and the variables a file in `folder` sees, as the board gives them with
  * the project: the ones of the nearest folder it lists, at `folder` or above it. An
  * automation names them in its condition and its actions, also one not made yet. */

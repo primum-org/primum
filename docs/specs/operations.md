@@ -37,6 +37,8 @@ the operation changed.
 | `create_file` | which files there are: a new one | nothing: it gives the new file its `id` | `id`, `path` (both needed), `name`, and for an automation `when` and `do` (both needed), `enabled`, `during`, `if` | |
 | `move_file` | where a file is | `file`, its id | `path` (needed) | |
 | `delete_file` | which files there are: one fewer | `file`, its id | | |
+| `move_folder` | where every file of a folder is | `folder`, its path | `path` (needed) | |
+| `delete_folder` | which files there are: none of a folder | `folder`, its path | | |
 
 ```json
 { "op": "set_variable", "variable": "334b5eab-ff76-40b9-aafe-c7155710ff8e",
@@ -171,7 +173,8 @@ sequence: named by the id of the file, only what is given changes (decision 0051
 ## Operations on files
 
 A project is its files, by path; it has no folders of its own: a folder is there while a
-file is inside it, so there is nothing to create, move or delete but files. A file is
+file is inside it, so there is nothing to create but files, and a folder is moved or
+deleted as all of its files at once (below). A file is
 named by its `id`, and only where it goes is a path, `/` between folders (decision 0041).
 Code: `primum_core.file_operations`.
 
@@ -211,6 +214,33 @@ What refuses them, besides not being an operation (below), each issue with no lo
 | `operation.path_unsafe` (`path`) | A name of the path is one some system cannot hold, as in a `.primum` file (`workspace.md`: empty, `.` or `..`, ending in a space or a dot, over 255 bytes, with any of `\ : * ? " < > \|` or a control character, a device name of Windows), the file would be more than 16 folders down, a name starts with a dot (hidden files and folders are no part of a project), or the path has a character nobody sees or that looks like a plain space: two names would look the same and be two files (below). A `.primum` file is still read with such a name; an operation gives none |
 | `operation.path_taken` (`path`) | Something is there: a file, a folder (a file cannot be named as one), a file where the path needs a folder, or a name a disk would not tell from it (capitals, the two ways of writing an accent). A file's own place is free to it: `Show.sec` may become `show.sec` |
 | `schema.missing_field`, `schema.unexpected_field` (`field`: `name`) | `create_file` of a kind that needs a name without one, or of a `.vars` with one |
+
+### On a folder
+
+A folder has no id: it is its path, and it is there while a file is under it. Two
+operations change every file of one at once, all of them or none (decision 0057). Code:
+`primum_core.folder_operations`.
+
+```json
+{ "op": "move_folder", "folder": "scenes/night", "path": "shows/late" }
+{ "op": "delete_folder", "folder": "scenes/night" }
+```
+
+- **`move_folder`** puts every file under `folder` under `path`, each as deep inside as it
+  was, with the same bytes. The files are every file there, whatever they are (a `.wav`, a
+  file that does not read): none is looked in. `folder` is told as a disk tells it
+  (`Scenes` names `scenes`). Where a file would go through a folder that is already there, but for
+  its capitals or how an accent is written, it goes into that one, under the name it has,
+  however deep: `path` itself, and every folder inside the one moved (`A/Sub` moved to `B`
+  where `B/sub` is ends in `B/sub`). No project is left with `Shows` and `shows`. A folder's own capitals can be changed, and a
+  folder can go inside itself. Moved to where it is, nothing changes.
+- **`delete_folder`** takes every file under `folder` away, whatever uses them.
+
+| Code | When |
+|---|---|
+| `operation.unknown_folder` (`folder`) | No file is under that path: nothing, or a file, is there |
+| `operation.path_unsafe` (`path`) | `move_folder`: `path` is one no system or no project could hold, as for a file (then `path` is the one given), or a file of the folder would be more than 16 folders down (then it is where that file would go) |
+| `operation.path_taken` (`path`) | `move_folder`: a file of the folder would go where something is, as for a file. `path` is where that file would go. Nothing is moved |
 
 What they mean for the rest of the project is not judged, as with every operation: a
 `.vars` file moved to another folder changes who sees its names (`variables-and-scopes.md`),

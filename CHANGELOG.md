@@ -233,6 +233,14 @@ All notable changes to this project are documented here. The format follows
 - The web interface is easier to read and takes less room: each section is a box with its
   name on a dark band, each thing is one line that opens to its form, the form that is open
   is tinted, and what saves, what deletes and what makes a new thing can be told from text.
+- The folder of a project is chosen above its sections, in a tree where a folder is made,
+  renamed, moved and deleted. Variables, sequences and automations show what is in the
+  folder chosen and are made there, with no file name or path to type; a sequence, an
+  event, a schedule and an automation can be moved to another folder. The *Files* section
+  is gone: the files no section shows are listed in the summary.
+- A whole folder is moved or deleted in one step, all of it or nothing: one that cannot be
+  moved (a file of it would go where another is) says why and stays as it was. Two new
+  operations do it, `move_folder` and `delete_folder`.
 - `GET /api/hardware`: the board profiles and the driver manifests the board has.
 - A *Projects* tab in the web interface: the projects the board keeps, a `.primum` file
   given to the board or downloaded from it, and a project opened to see its problems and

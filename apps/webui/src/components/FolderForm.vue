@@ -1,117 +1,97 @@
 <script setup lang="ts">
-// What can be done with a whole folder: renamed or moved (its path) and deleted. There is no
-// operation on a folder, so each of its files is moved or deleted in turn, each a change of
-// the project: one the project refuses stops the rest, and the form says how far it got.
-import { computed, nextTick, ref, watch } from "vue";
+// What is done with a whole folder: renamed (its name), moved (the folder it is inside,
+// chosen among the ones there are) or deleted. Its name is one name: a bar typed in it is
+// no folder inside another. Each is one change of the project, of every file of the folder
+// or of none: what the project refuses is said, and the folder is as it was.
+import { computed, ref } from "vue";
 
 import SaveOutcome from "@/components/SaveOutcome.vue";
-import { filesIn, folderDeletions, folderMoves, type FileRead, type Folder } from "@/files";
+import { filesIn, folderIn, folderNameFor, folderOf, folderRows, isWithin, type FileRead } from "@/files";
+import { folderLabel } from "@/folderNames";
 import { t } from "@/i18n";
-import { useSeries, type Change } from "@/saving";
+import { useSaving, type Change } from "@/saving";
 import { session } from "@/session";
 
 const props = defineProps<{
-  folder: Folder;
-  // Every file of the project: the ones inside this folder are taken from them.
+  folder: string;
+  what: "move" | "delete";
+  // Every file of the project: the ones inside this folder are counted from them.
   files: readonly FileRead[];
+  // Every folder there is: the ones this one can be put inside are taken from them.
+  folders: readonly string[];
   change: Change;
+  // Told once it is elsewhere. Not an event: by then the folder is gone, and this form
+  // with it, and what is gone emits nothing.
+  moved: (from: string, to: string) => void;
+  // Told once it is deleted, for the same reason.
+  removed: (folder: string) => void;
 }>();
+const emit = defineEmits<{ close: [] }>();
 
-const to = ref(props.folder.path);
-const series = useSeries(props.change);
-const name = computed(() => `${props.folder.name}/`);
-const inside = computed(() => filesIn(props.files, props.folder.path));
-const moves = computed(() => folderMoves(props.files, props.folder.path, to.value));
-const deletions = computed(() => folderDeletions(props.files, props.folder.path));
-const fixed = computed(() => inside.value.length - deletions.value.length);
-const able = computed(() => session.online && !series.working.value);
-const stopped = computed(() => series.outcome.value !== null);
-// Nobody knows whether the change that stopped it was made: the board did not answer.
-const unknown = computed(() => series.outcome.value?.problem === "unanswered");
-const progress = computed(() => ({ made: series.made.value, total: series.total.value }));
-
-// Deleting was asked for once, and waits for the person to say it again.
-const confirming = ref(false);
-const confirmButton = ref<HTMLButtonElement | null>(null);
-const deleteButton = ref<HTMLButtonElement | null>(null);
-
-// A folder is the same form while it has its path: one renamed is another, made anew.
-watch(
-  () => props.folder.path,
-  (path) => (to.value = path),
-);
-
-async function ask(): Promise<void> {
-  confirming.value = true;
-  await nextTick();
-  confirmButton.value?.focus();
-}
-
-async function callOff(): Promise<void> {
-  confirming.value = false;
-  await nextTick();
-  deleteButton.value?.focus();
-}
+const name = ref(props.folder.slice(props.folder.lastIndexOf("/") + 1));
+const inside = ref(folderOf(props.folder));
+const named = computed(() => folderNameFor(name.value) !== "");
+// Where it would be: no folder is put inside itself, so those are not offered.
+const offered = computed(() => folderRows(props.folders).filter((row) => !isWithin(row.path, props.folder)));
+const to = computed(() => folderIn(inside.value, folderNameFor(name.value)));
+const { working, outcome, save } = useSaving(props.change);
+const shown = computed(() => `${props.folder}/`);
+const held = computed(() => filesIn(props.files, props.folder));
+const moves = computed(() => named.value && to.value !== props.folder);
+const able = computed(() => session.online && !working.value);
 
 async function move(): Promise<void> {
-  if (moves.value.length > 0) await series.run(moves.value);
+  if (!moves.value) return;
+  const from = props.folder;
+  const target = to.value;
+  await save({ op: "move_folder", folder: from, path: target });
+  // It is elsewhere: whoever was looking at it is taken along.
+  if (outcome.value === null) props.moved(from, target);
 }
 
 async function remove(): Promise<void> {
-  await series.run(deletions.value);
-  confirming.value = false;
+  const gone = props.folder;
+  await save({ op: "delete_folder", folder: gone });
+  if (outcome.value !== null) return;
+  props.removed(gone);
+  emit("close");
 }
 </script>
 
 <template>
-  <details class="fold">
-    <summary>
-      <span class="secondary">{{ t("files.folder_change", { name }) }}</span>
-    </summary>
-    <div class="form form-wide">
-      <p v-if="fixed > 0" class="secondary">{{ t("files.folder_fixed", { count: fixed }) }}</p>
-      <form class="form form-wide" @submit.prevent="move">
-        <label class="form-field">
-          <span>{{ t("files.folder") }}</span>
-          <input
-            v-model="to" class="field" type="text" list="file-folders" autocapitalize="off"
-            autocomplete="off" spellcheck="false" :disabled="!session.online"
-          >
-          <span>{{ t("files.folder_each", { count: deletions.length }) }}</span>
-          <span v-if="moves.length > 0">{{ t("files.folder_scope") }}</span>
-        </label>
-        <button
-          class="button" type="submit" :disabled="!able || moves.length === 0"
-          :aria-label="t('editor.save_of', { name })"
+  <div class="form form-wide">
+    <form v-if="what === 'move'" class="form form-wide" @submit.prevent="move">
+      <label class="form-field">
+        <span>{{ t("folders.name") }}</span>
+        <input
+          v-model="name" class="field" type="text" autocapitalize="off" autocomplete="off" spellcheck="false"
+          :disabled="!session.online"
         >
-          {{ series.working.value ? t("editor.saving") : t("editor.save") }}
-        </button>
-      </form>
-
-      <div v-if="confirming" class="confirm">
-        <p>{{ t("files.folder_delete_confirm", { name, count: deletions.length }) }}</p>
-        <div class="confirm-actions">
-          <button ref="confirmButton" class="button" type="button" :disabled="!able" @click="remove">
-            {{ series.working.value ? t("files.deleting") : t("files.delete_of", { name }) }}
-          </button>
-          <button class="button" type="button" :disabled="series.working.value" @click="callOff">
-            {{ t("confirm.cancel") }}
-          </button>
-        </div>
-      </div>
-      <button
-        v-else ref="deleteButton" class="button" type="button" :disabled="!able || deletions.length === 0"
-        :aria-label="t('files.delete_of', { name })" @click="ask"
-      >
-        {{ t("files.delete") }}
+      </label>
+      <label class="form-field">
+        <span>{{ t("folders.inside") }}</span>
+        <select v-model="inside" class="field" :disabled="!session.online">
+          <option v-for="row in offered" :key="row.path" :value="row.path">{{ folderLabel(row.path) }}</option>
+        </select>
+        <span v-if="moves">{{ t("files.folder_scope") }}</span>
+      </label>
+      <button class="button" type="submit" :disabled="!able || !moves" :aria-label="t('editor.save_of', { name: shown })">
+        {{ working ? t("editor.saving") : t("editor.save") }}
       </button>
+    </form>
 
-      <p v-if="stopped" class="notice notice-warning" role="status">
-        <span class="notice-text">
-          {{ unknown ? t("files.folder_unknown", progress) : t("files.folder_partial", progress) }}
-        </span>
-      </p>
-      <SaveOutcome :saved="false" :outcome="series.outcome.value" />
+    <div v-else class="confirm">
+      <p>{{ t("files.folder_delete_confirm", { name: shown, count: held.length }) }}</p>
+      <div class="confirm-actions">
+        <button class="button button-danger" type="button" :disabled="!able" @click="remove">
+          {{ working ? t("files.deleting") : t("files.delete_of", { name: shown }) }}
+        </button>
+        <button class="button" type="button" :disabled="working" @click="emit('close')">
+          {{ t("confirm.cancel") }}
+        </button>
+      </div>
     </div>
-  </details>
+
+    <SaveOutcome :saved="false" :outcome="outcome" />
+  </div>
 </template>

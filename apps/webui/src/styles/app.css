@@ -293,9 +293,60 @@ form .button[type="submit"]:hover {
 .fold-new > summary { color: var(--color-brand-primary); font-family: var(--font-family-mono); font-size: var(--font-size-sm); font-weight: 500; letter-spacing: 0.02em; text-transform: uppercase; }
 .fold-new > summary > .icon { width: var(--size-icon-16); height: var(--size-icon-16); margin-right: calc(-1 * var(--space-1)); }
 .fold > summary > .fold-problems { order: 1; flex-basis: 100%; padding-bottom: var(--space-1); color: var(--color-semantic-danger); }
-/* A folder of a project: what is inside it stands a level in, under its name. */
-.folder > .folds, .folder > .folder-form { margin-left: var(--space-4); padding: 0; border-left: var(--size-rule-md) solid var(--rule); }
-.fold.folder[open] { background: none; box-shadow: none; }
+/* The folder whose things the parts show, above them: closed, a line that says which;
+   open, the folders as a tree, each a level in from the one it is inside, with what can be
+   done with it at the end of its row. */
+.chooser { border: var(--size-rule-md) solid var(--color-brand-secondary); background: var(--color-surface-raised); }
+.chooser > summary > .secondary { text-transform: uppercase; letter-spacing: 0.02em; }
+.chooser-tree { margin: 0; padding: 0; list-style: none; }
+.fold.chooser > .chooser-tree { padding: 0; }
+.chooser-tree > li { border-top: var(--size-rule-md) solid var(--rule); }
+.chooser-row { display: flex; align-items: stretch; padding-left: calc(var(--depth) * var(--space-4)); }
+.chooser-pick {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--size-touch-target);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-left: var(--size-rule-strong) solid transparent;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.chooser-pick:hover { background: var(--color-surface-sunken); }
+.chooser-pick[aria-current] { border-left-color: var(--color-brand-primary); font-weight: 600; }
+.chooser-pick > .secondary { font-family: var(--font-family-mono); font-size: var(--font-size-xs); }
+.chooser-doing { padding: var(--space-2) var(--space-3) var(--space-3); background: var(--color-surface-raised); border-top: var(--size-rule-md) solid var(--rule); }
+/* A button that is only its icon: what it does is its name to a screen reader, and its
+   title to a pointer. */
+.icon-button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-touch-target);
+  min-height: var(--size-touch-target);
+  border: 0;
+  border-left: var(--size-rule-md) solid var(--rule);
+  background: none;
+  color: var(--color-brand-primary);
+  cursor: pointer;
+}
+.icon-button:hover, .icon-button[aria-expanded="true"] { background: var(--color-surface-sunken); }
+.icon-button > .icon { width: var(--size-icon-16); height: var(--size-icon-16); }
+.icon-button-danger { color: var(--color-semantic-danger); }
+/* What a folder sees from the ones above: there to be read, and changed where it is. */
+.inherited .row { color: var(--color-text-secondary); }
+.inherited .row-link { width: 100%; padding: 0; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
+.inherited .row-link .row-name { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-3); }
+.inherited .row-link .secondary { font-family: var(--font-family-mono); font-size: var(--font-size-xs); }
+/* A row whose note goes under its name. */
+.row-stacked { flex-direction: column; align-items: flex-start; gap: var(--space-1); }
 /* Paths of files, one a line. */
 .paths { margin: 0; padding-left: var(--space-4); font-family: var(--font-family-mono); overflow-wrap: anywhere; }
 

@@ -1,8 +1,13 @@
-// The files of a project the board keeps, as the explorer shows them: a tree of folders,
-// each file with its kind and the id an operation names it by. A project has no folders of
-// its own: one is there while a file is inside it (docs/specs/operations.md). Nothing here
-// judges a path: the board does, and says why it takes none. A file made with the name a
-// person reads is given a file name made from it, so that name can be any text.
+// The files of a project the board keeps: each with its kind, the folder it is in and the
+// id an operation names it by. A project has no folders of its own: one is there while a
+// file is inside it (docs/specs/operations.md). Nothing here
+// judges a path: the board does, and says why it takes none. A file, or a folder, made
+// with the name a person reads is given a name made from it that the board takes
+// (`nameFrom`), so that name can be any text; and a folder that is only of this page,
+// with no file in it yet, is told from another as the board tells them (`samePlace`).
+// `paths.parity.test.ts` holds both to what `primum_core.paths` says.
+
+import type { ComputedRef, InjectionKey } from "vue";
 
 import type { ProjectBody, ProjectFile } from "@/api/types";
 import type { Operation } from "@/generated/formats";
@@ -19,13 +24,6 @@ const EXTENSIONS: Record<Kind, string> = {
   schedule: ".sched",
   automation: ".auto",
 };
-// A new file of these kinds is given the name a person reads; a hardware file may have
-// one and a variables file has none, so neither is given one.
-const NAMED: ReadonlySet<Kind> = new Set<Kind>(["sequence", "event", "schedule"]);
-/** The kinds a file can be created of. An automation has no empty form: it is made where
- * what starts it and what it does are chosen. */
-export const CREATABLE: readonly Kind[] = KINDS.filter((kind) => kind !== "automation");
-
 const SEPARATOR = "/";
 const HIDDEN = ".";
 
@@ -41,13 +39,6 @@ export interface FileRead {
   readonly kind: Kind | null;
   readonly id: string | null;
   readonly twin: boolean;
-}
-
-export interface Folder {
-  readonly name: string;
-  readonly path: string;
-  readonly folders: readonly Folder[];
-  readonly files: readonly FileRead[];
 }
 
 function kindOf(name: string): Kind | null {
@@ -74,7 +65,7 @@ function read(project: ProjectBody, file: ProjectFile): FileRead {
 
 const isHidden = (path: string): boolean => path.split(SEPARATOR).some((part) => part.startsWith(HIDDEN));
 
-/** The files the explorer shows, by path: not the project's own file, which the project's
+/** The files a screen shows, by path: not the project's own file, which the project's
  * form changes, nor hidden ones, which are no part of a project. */
 export function filesOf(project: ProjectBody): FileRead[] {
   const files = project.files
@@ -101,19 +92,85 @@ export function foldersOf(files: readonly FileRead[]): string[] {
   return [...found].sort((one, other) => one.localeCompare(other));
 }
 
-/** The tree `files` make: the folder at `path` ("" is the project's own). */
-export function treeOf(files: readonly FileRead[], path = ""): Folder {
-  const inside = path === "" ? "" : path + SEPARATOR;
-  const below = foldersOf(files).filter(
-    (folder) => folder.startsWith(inside) && !folder.slice(inside.length).includes(SEPARATOR),
-  );
-  return {
-    name: path.slice(path.lastIndexOf(SEPARATOR) + 1),
-    path,
-    folders: below.map((folder) => treeOf(files, folder)),
-    files: files.filter((file) => file.folder === path),
-  };
+// --- Folders ----------------------------------------------------------------------------
+
+/** A folder as its parts, the outermost first; none for the project's own. */
+export const partsOf = (folder: string): string[] => (folder === ROOT ? [] : folder.split(SEPARATOR));
+
+/** What whoever shows a project gives the forms below it: the folders there are to choose. */
+export const FOLDERS: InjectionKey<ComputedRef<readonly string[]>> = Symbol("folders");
+
+/** The project's own folder: the one every other is inside. */
+export const ROOT = "";
+
+/** The folder a file or a folder is in. */
+export const folderOf = (path: string): string => path.slice(0, Math.max(0, path.lastIndexOf(SEPARATOR)));
+
+const nameOf = (path: string): string => path.slice(path.lastIndexOf(SEPARATOR) + 1);
+
+/** The folders `folder` is inside, the nearest first; none for the project's own. */
+export function foldersAbove(folder: string): string[] {
+  const above: string[] = [];
+  for (let at = folder; at !== ROOT; ) above.push((at = folderOf(at)));
+  return above;
 }
+
+/** Whether `folder` is `above` or inside it. */
+export const isWithin = (folder: string, above: string): boolean =>
+  above === ROOT || folder === above || folder.startsWith(above + SEPARATOR);
+
+/** A folder as a tree of folders lists it: how deep it is says how far in it is drawn. */
+export interface FolderRow {
+  readonly path: string;
+  readonly name: string;
+  readonly depth: number;
+}
+
+/** The tree `folders` make, a row each and the project's own first: every folder right
+ * after the one it is in, with the ones above it that were not given. */
+export function folderRows(folders: readonly string[]): FolderRow[] {
+  const all = new Set([ROOT, ...folders, ...folders.flatMap(foldersAbove)]);
+  const inside = (path: string, depth: number): FolderRow[] => [
+    { path, name: nameOf(path), depth },
+    ...[...all]
+      .filter((each) => each !== ROOT && folderOf(each) === path)
+      .sort((one, other) => one.localeCompare(other))
+      .flatMap((each) => inside(each, depth + 1)),
+  ];
+  return inside(ROOT, 0);
+}
+
+const placeOf = (folder: string): string => folder.normalize("NFC").toLowerCase();
+
+/** Whether two folders are one place to the board, which tells paths apart neither by
+ * their capitals nor by how an accent is written (`primum_core.paths`). */
+export const samePlace = (one: string, other: string): boolean => placeOf(one) === placeOf(other);
+
+/** `folder` with each folder on the way named as it is among `folders`, whatever its
+ * capitals: a folder inside one that is there is inside that one, not next to it. */
+export function namedAs(folders: readonly string[], folder: string): string {
+  let named = ROOT;
+  for (const part of folder === ROOT ? [] : folder.split(SEPARATOR)) {
+    const next = named === ROOT ? part : named + SEPARATOR + part;
+    named = folders.find((each) => samePlace(each, next)) ?? next;
+  }
+  return named;
+}
+
+/** The folder shown when `chosen` was asked for: itself while it is one of `folders`, and
+ * the nearest above it that is once it is gone. One of `folders` is named as it is there:
+ * a folder moved into another joins it under the name that one has. */
+export function shownFolder(folders: readonly string[], chosen: string): string {
+  for (const each of [chosen, ...foldersAbove(chosen)]) {
+    const there = each === ROOT ? ROOT : folders.find((folder) => samePlace(folder, each));
+    if (there !== undefined) return there;
+  }
+  return ROOT;
+}
+
+/** Where `folder` is once the folder `from` is `to`: taken along when it is inside. */
+export const followed = (folder: string, from: string, to: string): string =>
+  from !== ROOT && isWithin(folder, from) ? tidy(to) + folder.slice(from.length) : folder;
 
 // --- Ids ---------------------------------------------------------------------------------
 
@@ -155,10 +212,15 @@ export const pathIn = (folder: string, stem: string, extension: string): string 
 const NOT_IN_A_FILE_NAME = /[\\/:*?"<>|\p{C}\p{Z}\p{Default_Ignorable_Code_Point}\u2800]+/gu;
 // A file that starts with a dot is hidden, and no part of a project.
 const DOTS_AND_SPACES_FIRST = /^[. ]+/;
+// A file's name goes on with its extension; a folder's ends here, and no part of a path
+// ends in a dot.
+const DOTS_AND_SPACES_LAST = /[. ]+$/;
 // Devices to Windows, whatever follows their first dot: CON, nul.txt, Com1.
 const DEVICE = /^(con|prn|aux|nul|conin\$|conout\$|(com|lpt)[0-9\u00b9\u00b2\u00b3])$/i;
 const NOT_A_DEVICE = "_";
 const MAX_NAME_BYTES = 255;
+// How many folders down a file can be.
+const MAX_FOLDERS = 16;
 const bytesOf = (text: string): number => new TextEncoder().encode(text).length;
 
 function cutTo(text: string, bytes: number): string {
@@ -170,32 +232,56 @@ function cutTo(text: string, bytes: number): string {
   return kept;
 }
 
-/** The name of the file of something a person named `name`, without its extension: the
- * name with a space where it has what no file name holds, and `kind` when that leaves
- * nothing. The name itself is kept as written, in the file. */
-export function stemFor(kind: Kind, name: string): string {
-  const plain = name.replace(NOT_IN_A_FILE_NAME, " ").replace(DOTS_AND_SPACES_FIRST, "");
-  const fitting = cutTo(plain, MAX_NAME_BYTES - bytesOf(EXTENSIONS[kind]) - bytesOf(NOT_A_DEVICE)).trim();
-  if (fitting === "") return kind;
+// What a person typed as one name a file system holds, in no more than `bytes`: a space
+// where it has what no name holds, nothing hidden, no device. Nothing when that leaves none.
+function nameFrom(typed: string, bytes: number): string {
+  const plain = typed.replace(NOT_IN_A_FILE_NAME, " ").replace(DOTS_AND_SPACES_FIRST, "");
+  const fitting = cutTo(plain, bytes - bytesOf(NOT_A_DEVICE)).trim();
   const first = (fitting.split(".")[0] ?? "").trimEnd();
   return DEVICE.test(first) ? first + NOT_A_DEVICE + fitting.slice(first.length) : fitting;
 }
+
+/** The name of the file of something a person named `name`, without its extension: the
+ * name with a space where it has what no file name holds, and `kind` when that leaves
+ * nothing. The name itself is kept as written, in the file. */
+export const stemFor = (kind: Kind, name: string): string =>
+  nameFrom(name, MAX_NAME_BYTES - bytesOf(EXTENSIONS[kind])) || kind;
+
+/** The name of a folder from what a person typed for it: one name, never a path, so a bar
+ * in it is a space as anything else no name holds. Nothing when that leaves none. */
+export const folderNameFor = (typed: string): string => nameFrom(typed, MAX_NAME_BYTES).replace(DOTS_AND_SPACES_LAST, "");
+
+/** Whether a folder can be made inside `folder`: a file in one deeper than the board
+ * takes could never be made. */
+export const holdsFolders = (folder: string): boolean => folder === ROOT || folder.split(SEPARATOR).length < MAX_FOLDERS;
+
+/** The path of the folder named `name` inside `inside`. */
+export const folderIn = (inside: string, name: string): string => (inside === ROOT ? "" : inside + SEPARATOR) + name;
 
 /** The path of the new file of something of `kind` a person named `name`, in `folder`. */
 export const pathFor = (kind: Kind, folder: string, name: string): string =>
   pathIn(folder, stemFor(kind, name), EXTENSIONS[kind]);
 
-/** The operation that makes a new, empty file of `kind`, with an id made here. One of a
- * kind that has a name is given `stem` as its name, and a file name made from it. */
-export function createOperation(kind: Kind, folder: string, stem: string): Operation {
-  if (!NAMED.has(kind)) return { op: "create_file", id: newId(), path: pathIn(folder, stem, EXTENSIONS[kind]) };
-  return { op: "create_file", id: newId(), path: pathFor(kind, folder, stem), name: stem.trim() };
+/** The operation that makes a new sequence, event or schedule a person named `name`, with
+ * an id made here: it is given that name, and a file name made from it. */
+export const createOperation = (kind: "sequence" | "event" | "schedule", folder: string, name: string): Operation => ({
+  op: "create_file",
+  id: newId(),
+  path: pathFor(kind, folder, name),
+  name: name.trim(),
+});
+
+/** A new file with nothing in it, for what is kept several to a file (variables, hardware):
+ * the operation that makes it and the id it will have, which what is put in it names. */
+export function newFile(kind: "variables" | "hardware", folder: string): { id: string; operation: Operation } {
+  const id = newId();
+  return { id, operation: { op: "create_file", id, path: pathIn(folder, kind, EXTENSIONS[kind]) } };
 }
 
-/** The operation that leaves a file with the name and in the folder its form says; null
- * when it is there already, or no operation can name it. */
-export function moveOperation(file: FileRead, folder: string, stem: string): Operation | null {
-  const path = pathIn(folder, stem, file.extension);
+/** The operation that leaves a file in `folder`, with the name it has; null when it is
+ * there already, or no operation can name it. */
+export function moveOperation(file: FileRead, folder: string): Operation | null {
+  const path = pathIn(folder, file.stem, file.extension);
   if (file.id === null || path === file.path) return null;
   return { op: "move_file", file: file.id, path };
 }
@@ -203,37 +289,10 @@ export function moveOperation(file: FileRead, folder: string, stem: string): Ope
 export const deleteOperation = (id: string): Operation => ({ op: "delete_file", file: id });
 
 // --- A whole folder ----------------------------------------------------------------------
-// There is no operation on a folder: it is moved or deleted file by file, each a change of
-// the project by itself. One that is refused leaves the ones before it made.
 
 /** The files in a folder and in the folders inside it. */
 export const filesIn = (files: readonly FileRead[], folder: string): FileRead[] =>
   files.filter((file) => file.folder === folder || file.folder.startsWith(folder + SEPARATOR));
-
-const named = (file: FileRead): file is FileRead & { id: string } => file.id !== null;
-
-/** The operations that leave the files of `folder` in `to`, each as deep inside as it was;
- * none when that is where they are. A file no operation can name stays. */
-export function folderMoves(files: readonly FileRead[], folder: string, to: string): Operation[] {
-  const target = tidy(to);
-  if (target === folder) return [];
-  const inside = (path: string): string => (target === "" ? "" : target + SEPARATOR) + path.slice(folder.length + 1);
-  // No file goes where one of the folder still is: taken deeper inside itself, the deepest
-  // go first and leave their place; taken anywhere else, the least deep do.
-  const deeper = target.startsWith(folder + SEPARATOR) ? -1 : 1;
-  return filesIn(files, folder)
-    .filter(named)
-    .sort((one, other) => deeper * (depth(one) - depth(other)))
-    .map((file) => ({ op: "move_file", file: file.id, path: inside(file.path) }));
-}
-
-const depth = (file: FileRead): number => file.path.split(SEPARATOR).length;
-
-/** The operations that take away the files of `folder`. A file no operation can name stays. */
-export const folderDeletions = (files: readonly FileRead[], folder: string): Operation[] =>
-  filesIn(files, folder)
-    .filter(named)
-    .map((file) => deleteOperation(file.id));
 
 // --- What a deletion would leave ---------------------------------------------------------
 
@@ -250,7 +309,7 @@ function idsIn(value: unknown): string[] {
 /** The files that name something `file` defines, by path: they would be left with a problem
  * were it taken away. Found by the ids in their text, so a file that only happens to hold
  * one is listed too: it is a warning before deleting, not what the board will say. Only
- * among the files the explorer shows: a path the person cannot find there tells nothing. */
+ * among the files a screen shows: a path of a hidden file tells the person nothing. */
 export function usersOf(project: ProjectBody, file: FileRead): string[] {
   const ids = idsIn(objectAt(project, file.path));
   if (ids.length === 0) return [];

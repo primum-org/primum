@@ -3,9 +3,19 @@
 // said before it is changed or taken away.
 
 import type { ProjectBody } from "@/api/types";
-import { filesOf, newId } from "@/files";
+import { filesOf, folderOf, foldersAbove, newId } from "@/files";
 import type { Operation, Variable } from "@/generated/formats";
-import { emptyOf, finished, isObject, isValue, objectAt, type ConstantRead, type Draft, type Value } from "@/project";
+import {
+  emptyOf,
+  finished,
+  isObject,
+  isValue,
+  objectAt,
+  type ConstantRead,
+  type Draft,
+  type Value,
+  type VarsFileRead,
+} from "@/project";
 
 export type ValueType = Variable["type"];
 export const VALUE_TYPES: readonly ValueType[] = ["number", "integer", "boolean", "text"];
@@ -101,4 +111,63 @@ export function writersOf(project: ProjectBody, path: string, name: string): str
     .filter((file) => textsIn(objectAt(project, file.path)).some((text) => holdsWord(text, name)))
     .map((file) => file.path)
     .sort((one, other) => one.localeCompare(other));
+}
+
+// --- What a folder sees that is of another ----------------------------------------------
+
+/** A variable or a constant of another folder that the folder looked at sees: one of a
+ * folder above it, or one it imports, or a folder above it does. */
+export interface SeenFromOutside {
+  readonly id: string;
+  readonly name: string;
+  readonly type: ValueType;
+  readonly constant: boolean;
+  // The folder that defines it, and whether it is seen by an import.
+  readonly folder: string;
+  readonly imported: boolean;
+}
+
+const definitionsOf = (file: VarsFileRead, imported = false): SeenFromOutside[] => {
+  const folder = folderOf(file.path);
+  return [
+    ...file.variables.map((each) => ({ id: each.id, name: each.name, type: each.type, constant: false, folder, imported })),
+    ...file.constants.map((each) => ({ id: each.id, name: each.name, type: each.type, constant: true, folder, imported })),
+  ];
+};
+
+// What a `.vars` file imports: the id of the file that defines it, and the name.
+function importsOf(project: ProjectBody, file: VarsFileRead): { from: string; name: string }[] {
+  const listed = objectAt(project, file.path)?.imports;
+  if (!Array.isArray(listed)) return [];
+  return listed.flatMap((each: unknown) =>
+    isObject(each) && typeof each.from === "string" && typeof each.name === "string" ? [{ from: each.from, name: each.name }] : [],
+  );
+}
+
+/** The variables and the constants of other folders that a file in `folder` sees
+ * (`docs/specs/variables-and-scopes.md`): every one of the folders above, the nearest
+ * first, and the ones `folder` or a folder above imports, while `seen`, what the board
+ * says the folder sees, has their name. No name hides another: two of one name in sight
+ * are a problem of the project, and both are listed so that the one in the way is found. */
+export function seenFromOutside(
+  project: ProjectBody,
+  files: readonly VarsFileRead[],
+  folder: string,
+  seen: readonly { readonly name: string }[],
+): SeenFromOutside[] {
+  const filesIn = (at: string): VarsFileRead[] => files.filter((file) => folderOf(file.path) === at);
+  const above = foldersAbove(folder).flatMap((at) => filesIn(at).flatMap((file) => definitionsOf(file)));
+  const inSight = new Set([...above, ...filesIn(folder).flatMap((file) => definitionsOf(file))].map((each) => each.id));
+  const imported = [folder, ...foldersAbove(folder)]
+    .flatMap(filesIn)
+    .flatMap((file) => importsOf(project, file))
+    .flatMap(({ from, name }) => {
+      const source = files.find((file) => file.id === from);
+      return source === undefined ? [] : definitionsOf(source, true).filter((each) => each.name === name);
+    })
+    // One already in sight is no import, and one the board does not say is seen (not
+    // exported, most likely) is not seen.
+    .filter((each, at, all) => !inSight.has(each.id) && all.findIndex((other) => other.id === each.id) === at)
+    .filter((each) => seen.some((name) => name.name === each.name));
+  return [...above, ...imported];
 }

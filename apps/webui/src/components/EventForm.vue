@@ -10,6 +10,7 @@ import type { IssueBody, KnownHardware, ProjectBody } from "@/api/types";
 import { sourceName, triggerName } from "@/automationNames";
 import { draftOfEvent, eventOperation, isEventComplete, SOURCES, TRIGGERS, type EventRead } from "@/automations";
 import DeleteAsk from "@/components/DeleteAsk.vue";
+import MoveTo from "@/components/MoveTo.vue";
 import IssueList from "@/components/IssueList.vue";
 import SaveOutcome from "@/components/SaveOutcome.vue";
 import { deleteOperation, filesOf, usersOf } from "@/files";
@@ -104,6 +105,7 @@ async function submit(): Promise<void> {
         </button>
         <SaveOutcome :saved="saved && complete && operation === null" :outcome="outcome" />
       </form>
+      <MoveTo :path="event.path" :name="event.name || event.path" :project="project" :change="change" />
       <DeleteAsk
         :name="event.name || event.path" :operation="deleteOperation(event.id)" :users="users"
         :used="t('files.delete_used')" :change="change" :busy="working"

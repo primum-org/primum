@@ -1,8 +1,9 @@
 <script setup lang="ts">
-// The automations of a project and what they are made with: the automations, the events
-// that start them and the schedules, each a list of forms that ends with the one that
-// makes a new one. Each is a file of its own, named by its id; a file whose id cannot be
-// read is left for the explorer to show.
+// The automations of the folder that is chosen and what they are made with: the
+// automations, the events that start them and the schedules, each a list of forms that
+// ends with the one that makes a new one there. Each is a file of its own, named by its id;
+// a file whose id cannot be read is listed with the project's other files. An automation
+// names events, schedules and sequences of any folder.
 import { computed } from "vue";
 import { RouterLink } from "vue-router";
 
@@ -13,18 +14,23 @@ import AutomationForm from "@/components/AutomationForm.vue";
 import EventForm from "@/components/EventForm.vue";
 import NamedFileCreate from "@/components/NamedFileCreate.vue";
 import ScheduleForm from "@/components/ScheduleForm.vue";
+import { folderOf } from "@/files";
 import { t } from "@/i18n";
 import { manifestOf } from "@/project";
 import type { Change } from "@/saving";
 import { sequencesOf } from "@/sequences";
 
-const props = defineProps<{ project: ProjectBody; known: KnownHardware | null; change: Change }>();
+const props = defineProps<{ project: ProjectBody; known: KnownHardware | null; folder: string; change: Change }>();
 
 const automations = computed(() => automationsOf(props.project));
 const events = computed(() => eventsOf(props.project));
 const schedules = computed(() => schedulesOf(props.project));
 const sequences = computed(() => sequencesOf(props.project));
 // Without a time zone the board cannot tell when a time of a schedule is.
+const here = <T extends { path: string }>(all: readonly T[]): T[] => all.filter((each) => folderOf(each.path) === props.folder);
+const shownAutomations = computed(() => here(automations.value));
+const shownEvents = computed(() => here(events.value));
+const shownSchedules = computed(() => here(schedules.value));
 const noTimeZone = computed(() => schedules.value.length > 0 && manifestOf(props.project)?.timeZone === "");
 
 const problemsIn = (path: string): IssueBody[] => props.project.problems.filter((issue) => issue.path === path);
@@ -42,15 +48,15 @@ function keyOf(all: readonly { id: string; path: string }[], one: { id: string; 
     <section class="list" aria-labelledby="automations-part-heading">
       <h2 id="automations-part-heading">{{ t("editor.part_automations") }}</h2>
       <p class="secondary">{{ t("automations.about") }}</p>
-      <p v-if="automations.length === 0" class="secondary">{{ t("automations.none") }}</p>
+      <p v-if="shownAutomations.length === 0" class="secondary">{{ t("automations.none") }}</p>
       <div class="folds">
         <AutomationForm
-          v-for="automation in automations" :key="keyOf(automations, automation)" :automation="automation"
+          v-for="automation in shownAutomations" :key="keyOf(automations, automation)" :automation="automation" :folder="folder"
           :project="project" :events="events" :schedules="schedules" :sequences="sequences"
           :problems="problemsIn(automation.path)" :change="change"
         />
         <AutomationForm
-          :automation="null" :project="project" :events="events" :schedules="schedules" :sequences="sequences"
+          :key="`new in ${folder}`" :automation="null" :folder="folder" :project="project" :events="events" :schedules="schedules" :sequences="sequences"
           :problems="[]" :change="change"
         />
       </div>
@@ -59,13 +65,13 @@ function keyOf(all: readonly { id: string; path: string }[], one: { id: string; 
     <section class="list" aria-labelledby="events-part-heading">
       <h2 id="events-part-heading">{{ t("events.heading") }}</h2>
       <p class="secondary">{{ t("automations.events_about") }}</p>
-      <p v-if="events.length === 0" class="secondary">{{ t("automations.events_none") }}</p>
+      <p v-if="shownEvents.length === 0" class="secondary">{{ t("automations.events_none") }}</p>
       <div class="folds">
         <EventForm
-          v-for="event in events" :key="keyOf(events, event)" :event="event" :project="project" :known="known"
+          v-for="event in shownEvents" :key="keyOf(events, event)" :event="event" :project="project" :known="known"
           :problems="problemsIn(event.path)" :change="change"
         />
-        <NamedFileCreate kind="event" :change="change" />
+        <NamedFileCreate :key="folder" kind="event" :folder="folder" :change="change" />
       </div>
     </section>
 
@@ -81,13 +87,13 @@ function keyOf(all: readonly { id: string; path: string }[], one: { id: string; 
           {{ t("automations.to_summary") }}
         </RouterLink>
       </template>
-      <p v-if="schedules.length === 0" class="secondary">{{ t("automations.schedules_none") }}</p>
+      <p v-if="shownSchedules.length === 0" class="secondary">{{ t("automations.schedules_none") }}</p>
       <div class="folds">
         <ScheduleForm
-          v-for="schedule in schedules" :key="keyOf(schedules, schedule)" :schedule="schedule" :project="project"
+          v-for="schedule in shownSchedules" :key="keyOf(schedules, schedule)" :schedule="schedule" :project="project"
           :problems="problemsIn(schedule.path)" :change="change"
         />
-        <NamedFileCreate kind="schedule" :change="change" />
+        <NamedFileCreate :key="folder" kind="schedule" :folder="folder" :change="change" />
       </div>
     </section>
   </div>

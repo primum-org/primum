@@ -44,7 +44,7 @@ class Taken:
 
     def add(self, path: PurePosixPath, name: str) -> Issue | None:
         """Take the place of ``path``, or say why it is taken already."""
-        *above, last = (_place(part) for part in path.parts)
+        *above, last = (place(part) for part in path.parts)
         folder = self._root
         for part in above:
             inside = folder.holds.setdefault(part, _Folder())
@@ -68,7 +68,7 @@ def _duplicate(name: str) -> Issue:
     return Issue(CoreErrorCode.ARCHIVE_DUPLICATE_PATH, {"path": name})
 
 
-def _place(part: str) -> str:
+def place(part: str) -> str:
     """How a name is told from another on a disk that tells neither capitals apart (Windows,
     macOS) nor the two ways of writing an accent (macOS): ``Señal.vars`` is one file however
     written. Capitals one by one, as those disks compare them: ``casefold`` would make
