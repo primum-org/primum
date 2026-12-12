@@ -146,6 +146,17 @@ const placeOf = (folder: string): string => folder.normalize("NFC").toLowerCase(
  * their capitals nor by how an accent is written (`primum_core.paths`). */
 export const samePlace = (one: string, other: string): boolean => placeOf(one) === placeOf(other);
 
+/** `folder` with each folder on the way named as it is among `folders`, whatever its
+ * capitals: a folder inside one that is there is inside that one, not next to it. */
+export function namedAs(folders: readonly string[], folder: string): string {
+  let named = ROOT;
+  for (const part of folder === ROOT ? [] : folder.split(SEPARATOR)) {
+    const next = named === ROOT ? part : named + SEPARATOR + part;
+    named = folders.find((each) => samePlace(each, next)) ?? next;
+  }
+  return named;
+}
+
 /** The folder shown when `chosen` was asked for: itself while it is one of `folders`, and
  * the nearest above it that is once it is gone. One of `folders` is named as it is there:
  * a folder moved into another joins it under the name that one has. */

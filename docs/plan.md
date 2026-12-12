@@ -1884,6 +1884,12 @@ control on the API there is · 5.4 the project on the board and the first edit o
     the files that stayed behind for having no id. What it still makes by itself (a
     folder's name from what was typed, which two new folders are one place, how deep a
     folder holds another) is held to `primum_core.paths` by cases both test suites read.
+  - From a ninth review of b, each with a test that failed before: `move_folder` joined a
+    folder there under its name only for the path given, not for the folders inside the
+    one moved (`A/Sub` into `B` with `B/sub` left both; every folder on the way of each
+    file is named as it is there now); and a new, empty folder inside a folder the board
+    joined to another was a second row for it (the page names its new folders as the
+    folders there are, when it shows, moves and forgets them).
   - Noted in b, not done: two folders that each have variables cannot be made one from
     the web UI (a variable is not moved to another file); a variable, a constant, a board
     or an element cannot be moved to another folder (no operation for it); a `.vars` or

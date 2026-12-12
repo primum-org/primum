@@ -12,6 +12,7 @@ import {
   foldersOf,
   followed,
   moveOperation,
+  namedAs,
   newFile,
   newId,
   samePlace,
@@ -107,6 +108,12 @@ test("a folder that is gone shows the nearest above it that is there", () => {
 test("a folder is shown as it is named where it is: one moved into another joins it under that one's name", () => {
   expect(shownFolder(["Shows", "Shows/Late"], "shows/late")).toBe("Shows/Late");
   expect(shownFolder(["Shows"], "shows/late")).toBe("Shows");
+});
+
+test("a folder is named as the folders on its way are, and as it is written where none is there", () => {
+  expect(namedAs(["Shows", "Shows/Late"], "shows/late/new")).toBe("Shows/Late/new");
+  expect(namedAs(["Shows"], "plays/Night")).toBe("plays/Night");
+  expect(namedAs(["Shows"], "")).toBe("");
 });
 
 test("a folder that is moved takes along what was inside it, and nothing else", () => {

@@ -229,9 +229,10 @@ operations change every file of one at once, all of them or none (decision 0057)
 - **`move_folder`** puts every file under `folder` under `path`, each as deep inside as it
   was, with the same bytes. The files are every file there, whatever they are (a `.wav`, a
   file that does not read): none is looked in. `folder` is told as a disk tells it
-  (`Scenes` names `scenes`). Where `path` names a folder that is already there, but for
-  its capitals or how an accent is written, the files join it under the name it has: no
-  project is left with `Shows` and `shows`. A folder's own capitals can be changed, and a
+  (`Scenes` names `scenes`). Where a file would go through a folder that is already there, but for
+  its capitals or how an accent is written, it goes into that one, under the name it has,
+  however deep: `path` itself, and every folder inside the one moved (`A/Sub` moved to `B`
+  where `B/sub` is ends in `B/sub`). No project is left with `Shows` and `shows`. A folder's own capitals can be changed, and a
   folder can go inside itself. Moved to where it is, nothing changes.
 - **`delete_folder`** takes every file under `folder` away, whatever uses them.
 

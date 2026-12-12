@@ -112,6 +112,24 @@ def test_move_folder_into_a_folder_there_is_joins_it_under_the_name_it_has(
     assert _inside(files, "shows") == set()
 
 
+def test_move_folder_joins_the_folders_inside_the_one_it_goes_to_under_the_names_they_have(
+    shop: Project, ids: Ids
+) -> None:
+    shop.add("Shows/Night/Deep/y.sec", "sequence", ids(60), name="Y", tracks=[])
+    shop.add("scenes/NIGHT/deep/z.sec", "sequence", ids(61), name="Z", tracks=[])
+    shop.add("scenes/NIGHT/New/w.sec", "sequence", ids(62), name="W", tracks=[])
+
+    files = _applied(shop, _move("scenes", "shows"))
+
+    assert _inside(files, "Shows/Night") == {
+        "Shows/Night/Deep/y.sec",
+        "Shows/Night/Deep/z.sec",
+        "Shows/Night/late.sec",
+        "Shows/Night/New/w.sec",
+    }
+    assert {path.split("/")[0] for path in _paths(files) if "/" in path} == {"Shows"}
+
+
 def test_move_folder_where_one_of_its_files_would_land_on_another_moves_nothing(
     shop: Project, ids: Ids
 ) -> None:
