@@ -1915,8 +1915,15 @@ control on the API there is · 5.4 the project on the board and the first edit o
     every form and section was a positioned box (only the one a bubble is in, while it
     is); a bubble under the band of a section was one shape with it (it is ruled). Looked
     at in the dark theme, and pressed twice with a touch on the simulated board.
-  - Noted in c, not done: the icon is still inside the label or the heading, so its one
-    word is still read with their name; the two help
+  - From a second review of c: the icon and its bubble were inside the heading or the
+    label, so a section or a field was named with the help text while the bubble was open
+    (they are beside the heading, and a field or a group is named by its text alone, with
+    a test of the names, open and closed); nothing read the text out when it opened (the
+    bubble appears in a polite live region; `aria-description`, of uneven support, is
+    gone and the button is named "About Priority"); decision 0056 said two things of the
+    name of the button (it says one).
+  - Noted in c, not done: not heard in VoiceOver or TalkBack, only read from the
+    accessibility tree of Chromium; the two help
     lines that take turns with a warning (what starts an automation, preparing a project)
     stay as lines.
 

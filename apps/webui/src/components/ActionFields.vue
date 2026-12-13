@@ -2,7 +2,7 @@
 // One thing an automation does: start or stop a sequence, or set or add to a variable.
 // The sequences are the project's, and the variables the ones the automation sees, as the
 // board gives them; what the file names and neither has is shown as it is.
-import { computed } from "vue";
+import { computed, useId } from "vue";
 
 import type { TakeableName } from "@/api/types";
 import { actionName } from "@/automationNames";
@@ -52,6 +52,10 @@ const variables = computed(() =>
 );
 const straySequence = computed(() => sequence.value !== "" && !props.sequences.some((each) => each.id === sequence.value));
 const strayVariable = computed(() => variable.value !== "" && !variables.value.some((each) => each.name === variable.value));
+
+// The name of each field that has help next to it, alone: the field is named by it, not
+// by the whole label, which holds the icon and its bubble too.
+const amountName = useId();
 </script>
 
 <template>
@@ -80,8 +84,8 @@ const strayVariable = computed(() => variable.value !== "" && !variables.value.s
       <span v-if="variables.length === 0">{{ t("automations.no_variables") }}</span>
     </label>
     <label v-if="adds" class="form-field">
-      <span>{{ t("automations.amount") }}<InfoHint :about="t('automations.amount')" :text="t('automations.amount_hint')" /></span>
-      <input v-model="value" class="field" type="number" step="any" placeholder="1" :disabled="disabled">
+      <span><span :id="amountName">{{ t("automations.amount") }}</span><InfoHint :about="t('automations.amount')" :text="t('automations.amount_hint')" /></span>
+      <input v-model="value" :aria-labelledby="amountName" class="field" type="number" step="any" placeholder="1" :disabled="disabled">
     </label>
     <ValueField
       v-else-if="variable !== ''" v-model="value" :type="valueTypeOf(names, action)" :label="t('values.value')"

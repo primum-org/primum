@@ -17,9 +17,7 @@ test("what explains a thing is out of sight until its icon is pressed, and is na
 
   expect(bubble(view).exists()).toBe(false);
   expect(view.text()).toBe("");
-  // Its name is short: it is read with the name of the field or the section it is in.
-  expect(view.get("button").attributes("aria-label")).toBe("Information");
-  expect(view.get("button").attributes("aria-description")).toBe("About Priority");
+  expect(view.get("button").attributes("aria-label")).toBe("About Priority");
   expect(view.get("button").attributes("aria-expanded")).toBe("false");
 });
 
@@ -67,8 +65,19 @@ test("reached with the keyboard it stays closed until it is pressed, and the bub
   expect(bubble(view).exists()).toBe(false);
 
   await view.get("button").trigger("click");
-  expect(view.get("button").attributes("aria-controls")).toBe(bubble(view).attributes("id"));
   expect(bubble(view).attributes("role")).toBeUndefined();
+});
+
+test("its text is read out when it opens: it is put in a place that was there, and that says what is put in it", async () => {
+  const view = show();
+  const said = view.get("[aria-live=polite]");
+
+  expect(said.text()).toBe("");
+  expect(view.get("button").attributes("aria-controls")).toBe(said.attributes("id"));
+
+  await view.get("button").trigger("click");
+  expect(said.text()).toBe("The higher number wins.");
+  expect(view.get("[aria-live=polite]").element).toBe(said.element);
 });
 
 test("pressed open, it goes with Escape, with a press on it or elsewhere, and when the keyboard leaves it", async () => {

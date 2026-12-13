@@ -7,7 +7,7 @@
 // list whole and sends it whole. The names offered for its condition and its variables
 // are the ones the board says its folder sees; the board reads the condition, and says
 // under it what it could not read.
-import { computed, reactive, ref, watch } from "vue";
+import { computed, reactive, ref, useId, watch } from "vue";
 
 import type { IssueBody, ProjectBody } from "@/api/types";
 import {
@@ -104,6 +104,11 @@ async function submit(): Promise<void> {
   if (saved.value) Object.assign(draft, emptyAutomation());
   fresh.value = saved.value;
 }
+
+// The name of each field that has help next to it, alone: the field is named by it, not
+// by the whole label, which holds the icon and its bubble too.
+const conditionName = useId();
+const duringName = useId();
 </script>
 
 <template>
@@ -147,8 +152,8 @@ async function submit(): Promise<void> {
           <p v-if="draft.when.length === 0 && starters.length > 0" class="secondary">{{ t("automations.when_needed") }}</p>
         </fieldset>
 
-        <fieldset v-if="schedules.length > 0 || strayWindows.length > 0" class="argument">
-          <legend>{{ t("automations.during") }}<InfoHint :about="t('automations.during')" :text="t('automations.during_hint')" /></legend>
+        <fieldset v-if="schedules.length > 0 || strayWindows.length > 0" :aria-labelledby="duringName" class="argument">
+          <legend><span :id="duringName">{{ t("automations.during") }}</span><InfoHint :about="t('automations.during')" :text="t('automations.during_hint')" /></legend>
           <label v-for="each in schedules" :key="each.id" class="check">
             <input v-model="draft.during" type="checkbox" :value="each.id" :disabled="!session.online">
             <span>{{ each.name || each.path }}</span>
@@ -160,9 +165,10 @@ async function submit(): Promise<void> {
         </fieldset>
 
         <label class="form-field">
-          <span>{{ t("automations.condition") }}<InfoHint :about="t('automations.condition')" :text="t('automations.condition_hint')" /></span>
+          <span><span :id="conditionName">{{ t("automations.condition") }}</span><InfoHint :about="t('automations.condition')" :text="t('automations.condition_hint')" /></span>
           <textarea
-            v-model="draft.condition" class="field field-long field-code-text" autocapitalize="off" autocomplete="off"
+            v-model="draft.condition"
+            :aria-labelledby="conditionName" class="field field-long field-code-text" autocapitalize="off" autocomplete="off"
             spellcheck="false" :disabled="!session.online"
           ></textarea>
         </label>

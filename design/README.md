@@ -80,7 +80,8 @@ rules of 0007 still hold).
   true of it, is behind the `s-info` icon after its name, and shown in a bubble of ink over
   what is below when the icon is pressed (Enter or Space with the keyboard) or a mouse
   points at it. The bubble is as wide as
-  the form or the section, never as the icon. A warning, a problem, what a change will do
+  the form or the section, never as the icon. The icon goes beside the heading or the
+  text that names a field, never inside what names it. A warning, a problem, what a change will do
   and what is missing are never in a bubble: they are said in sight.
 - **Panic in dark mode:** its word is `text.inverse` (navy) on the coral `semantic.danger`, not
   the white the brandbook draws: white on that coral is about 3:1, below the 4.5:1 for text;

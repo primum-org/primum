@@ -345,7 +345,7 @@ form .button[type="submit"]:hover {
   transform: translate(-50%, -50%);
 }
 .info-button > .icon { width: var(--size-icon-16); height: var(--size-icon-16); }
-.list > h2 .info-button { color: inherit; }
+.list > .headed .info-button { color: inherit; }
 /* The bubble is as wide as the form or the section its icon is in, not the field: one that
    shares its line with another would make a bubble half as wide. So that box places it,
    and only while a bubble is there: nothing else placed inside it is moved by this. */
@@ -426,8 +426,14 @@ form .button[type="submit"]:hover {
   background: var(--color-surface-raised);
 }
 .list > * { margin: var(--space-2) var(--space-3); }
-.list > h2, .list > h3, .list > .folds, .list > ul, .list > .fold { margin: 0; }
-.list > h2 {
+.list > h2, .list > .headed, .list > h3, .list > .folds, .list > ul, .list > .fold { margin: 0; }
+/* A heading with what explains it next to it: the two are one line, and in a section the
+   line is its band. The help is not inside the heading, which names the section. */
+.headed { display: flex; align-items: center; }
+.headed > h4 { margin-top: 0; }
+.headed:has(> h4) { margin-top: var(--space-3); }
+.list > .headed > h2 { color: inherit; letter-spacing: 0.06em; }
+.list > h2, .list > .headed {
   display: flex;
   align-items: center;
   min-height: var(--size-control-md);

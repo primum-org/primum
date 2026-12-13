@@ -140,7 +140,10 @@ async function callOff(): Promise<void> {
   </section>
 
   <section class="panel" aria-labelledby="give-heading">
-    <h2 id="give-heading">{{ t("projects.give_heading") }}<InfoHint :about="t('projects.give_heading')" :text="t('projects.give_about')" /></h2>
+    <div class="headed">
+      <h2 id="give-heading">{{ t("projects.give_heading") }}</h2>
+      <InfoHint :about="t('projects.give_heading')" :text="t('projects.give_about')" />
+    </div>
     <input
       ref="picker" type="file" hidden
       :aria-label="t('projects.give')" @change="picked"

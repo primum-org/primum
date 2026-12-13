@@ -7,7 +7,7 @@
 // an element whose actions this screen does not know (a type with no driver here, an
 // element the sequence takes as a parameter, any while the board has not said what it
 // knows) has its times and its button.
-import { computed, reactive, ref, watch } from "vue";
+import { computed, reactive, ref, useId, watch } from "vue";
 
 import type { IssueBody, KnownHardware, TakeableName } from "@/api/types";
 import AppIcon from "@/components/AppIcon.vue";
@@ -117,6 +117,10 @@ async function submit(): Promise<void> {
   }
   fresh.value = saved.value;
 }
+
+// The name of each field that has help next to it, alone: the field is named by it, not
+// by the whole label, which holds the icon and its bubble too.
+const lengthName = useId();
 </script>
 
 <template>
@@ -163,8 +167,8 @@ async function submit(): Promise<void> {
           <input v-model="draft.start" class="field" type="number" step="any" min="0" inputmode="decimal" :disabled="!session.online">
         </label>
         <label class="form-field">
-          <span>{{ t("clips.length") }}<InfoHint :about="t('clips.length')" :text="t('clips.length_hint')" /></span>
-          <input v-model="draft.length" class="field" type="number" step="any" min="0" inputmode="decimal" :disabled="!session.online">
+          <span><span :id="lengthName">{{ t("clips.length") }}</span><InfoHint :about="t('clips.length')" :text="t('clips.length_hint')" /></span>
+          <input v-model="draft.length" :aria-labelledby="lengthName" class="field" type="number" step="any" min="0" inputmode="decimal" :disabled="!session.online">
         </label>
 
         <template v-if="action">

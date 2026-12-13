@@ -17,7 +17,10 @@ const files = computed(() => filesOf(props.project).filter((file) => file.id ===
 
 <template>
   <section v-if="files.length > 0" class="list" aria-labelledby="other-files-heading">
-    <h2 id="other-files-heading">{{ t("files.other") }}<InfoHint :about="t('files.other')" :text="t('files.other_about')" /></h2>
+    <div class="headed">
+      <h2 id="other-files-heading">{{ t("files.other") }}</h2>
+      <InfoHint :about="t('files.other')" :text="t('files.other_about')" />
+    </div>
     <ul>
       <li v-for="file in files" :key="file.path" class="row row-stacked">
         <span class="row-name">

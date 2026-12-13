@@ -74,7 +74,10 @@ function keyOf(all: readonly { id: string; pointer: string }[], one: { id: strin
     </section>
 
     <section v-if="inherited.length > 0" class="list inherited" aria-labelledby="inherited-heading">
-      <h2 id="inherited-heading">{{ t("folders.inherited") }}<InfoHint :about="t('folders.inherited')" :text="t('folders.inherited_about')" /></h2>
+      <div class="headed">
+        <h2 id="inherited-heading">{{ t("folders.inherited") }}</h2>
+        <InfoHint :about="t('folders.inherited')" :text="t('folders.inherited_about')" />
+      </div>
       <ul>
         <li v-for="each in inherited" :key="each.id" class="row">
           <button

@@ -3,7 +3,7 @@
 // a tree, each with what can be done with it (a new one inside, renamed or moved, deleted).
 // A project has no folders of its own: a new one is only a place to put things until
 // something is made in it, and is forgotten if nothing is.
-import { computed, ref } from "vue";
+import { computed, ref, useId } from "vue";
 
 import AppIcon from "@/components/AppIcon.vue";
 import FolderForm from "@/components/FolderForm.vue";
@@ -67,6 +67,10 @@ function removed(folder: string): void {
   emit("drop", folder);
   doing.value = null;
 }
+
+// The name of each field that has help next to it, alone: the field is named by it, not
+// by the whole label, which holds the icon and its bubble too.
+const newName = useId();
 </script>
 
 <template>
@@ -118,9 +122,10 @@ function removed(folder: string): void {
         </div>
         <form v-if="isDoing(row.path, 'add')" class="form form-wide chooser-doing" @submit.prevent="add(row.path)">
           <label class="form-field">
-            <span>{{ t("folders.new_name") }}<InfoHint :about="t('folders.new_name')" :text="t('folders.new_hint')" /></span>
+            <span><span :id="newName">{{ t("folders.new_name") }}</span><InfoHint :about="t('folders.new_name')" :text="t('folders.new_hint')" /></span>
             <input
-              v-model="added" class="field" type="text" autocapitalize="off" autocomplete="off" spellcheck="false"
+              v-model="added"
+              :aria-labelledby="newName" class="field" type="text" autocapitalize="off" autocomplete="off" spellcheck="false"
             >
           </label>
           <button class="button" type="submit" :disabled="folderNameFor(added) === ''">{{ t("folders.add") }}</button>

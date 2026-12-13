@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // What a project says of itself: its name, what it is for, and the time zone the times of
 // its schedules are in. Saved with one button, as one change: made whole, or not at all.
-import { computed, reactive, watch } from "vue";
+import { computed, reactive, useId, watch } from "vue";
 
 import InfoHint from "@/components/InfoHint.vue";
 import SaveOutcome from "@/components/SaveOutcome.vue";
@@ -30,6 +30,10 @@ const zones = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValue
 async function submit(): Promise<void> {
   if (operation.value !== null) await save(operation.value);
 }
+
+// The name of each field that has help next to it, alone: the field is named by it, not
+// by the whole label, which holds the icon and its bubble too.
+const timeZoneName = useId();
 </script>
 
 <template>
@@ -43,9 +47,10 @@ async function submit(): Promise<void> {
       <textarea v-model="draft.description" class="field field-long" :disabled="!session.online"></textarea>
     </label>
     <label class="form-field">
-      <span>{{ t("editor.time_zone") }}<InfoHint :about="t('editor.time_zone')" :text="t('editor.time_zone_hint')" /></span>
+      <span><span :id="timeZoneName">{{ t("editor.time_zone") }}</span><InfoHint :about="t('editor.time_zone')" :text="t('editor.time_zone_hint')" /></span>
       <input
-        v-model="draft.timeZone" class="field" type="text" list="time-zones" autocapitalize="off"
+        v-model="draft.timeZone"
+        :aria-labelledby="timeZoneName" class="field" type="text" list="time-zones" autocapitalize="off"
         autocomplete="off" spellcheck="false" :placeholder="t('editor.time_zone_example')"
         :disabled="!session.online"
       >

@@ -122,7 +122,10 @@ const parameterType = (type: string): string => (type === "element" ? t("sequenc
   </section>
 
   <section v-if="sequence.blocks.length > 0" class="list" aria-labelledby="sequence-blocks">
-    <h2 id="sequence-blocks">{{ t("sequences.blocks") }}<InfoHint :about="t('sequences.blocks')" :text="t('sequences.blocks_note')" /></h2>
+    <div class="headed">
+      <h2 id="sequence-blocks">{{ t("sequences.blocks") }}</h2>
+      <InfoHint :about="t('sequences.blocks')" :text="t('sequences.blocks_note')" />
+    </div>
     <ul>
       <li v-for="block in sequence.blocks" :key="block.id" class="row">
         <RouterLink
@@ -142,7 +145,10 @@ const parameterType = (type: string): string => (type === "element" ? t("sequenc
   </section>
 
   <section v-if="sequence.parameters.length > 0" class="list" aria-labelledby="sequence-parameters">
-    <h2 id="sequence-parameters">{{ t("sequences.parameters") }}<InfoHint :about="t('sequences.parameters')" :text="t('sequences.parameters_note')" /></h2>
+    <div class="headed">
+      <h2 id="sequence-parameters">{{ t("sequences.parameters") }}</h2>
+      <InfoHint :about="t('sequences.parameters')" :text="t('sequences.parameters_note')" />
+    </div>
     <ul>
       <li v-for="parameter in sequence.parameters" :key="parameter.id" class="row">
         <span class="row-name">{{ parameter.name }}</span>
