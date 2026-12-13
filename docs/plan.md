@@ -1922,6 +1922,13 @@ control on the API there is · 5.4 the project on the board and the first edit o
     bubble appears in a polite live region; `aria-description`, of uneven support, is
     gone and the button is named "About Priority"); decision 0056 said two things of the
     name of the button (it says one).
+  - From a third review of c, with a test that failed before: inside a label and before
+    the field, the icon was what the label was of, so a press on "Priority" opened the
+    bubble and the field had no label of its own (the name is a `<label for>`, the icon
+    beside it, the field has the `id`; `aria-labelledby` and the stopped press are not
+    needed). The test that said a press on the icon does not go on to the field passed
+    for that reason and is gone. Pressed with a touch in Chromium: the name gives the
+    field the focus.
   - Noted in c, not done: not heard in VoiceOver or TalkBack, only read from the
     accessibility tree of Chromium; the two help
     lines that take turns with a warning (what starts an automation, preparing a project)

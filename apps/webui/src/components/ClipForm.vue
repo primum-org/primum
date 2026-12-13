@@ -118,9 +118,9 @@ async function submit(): Promise<void> {
   fresh.value = saved.value;
 }
 
-// The name of each field that has help next to it, alone: the field is named by it, not
-// by the whole label, which holds the icon and its bubble too.
-const lengthName = useId();
+// A field with help next to its name is tied to that name by id: the icon is beside the
+// label, not in it, or the label would be the icon's.
+const lengthField = useId();
 </script>
 
 <template>
@@ -166,10 +166,10 @@ const lengthName = useId();
           <span>{{ t("clips.start") }}</span>
           <input v-model="draft.start" class="field" type="number" step="any" min="0" inputmode="decimal" :disabled="!session.online">
         </label>
-        <label class="form-field">
-          <span><span :id="lengthName">{{ t("clips.length") }}</span><InfoHint :about="t('clips.length')" :text="t('clips.length_hint')" /></span>
-          <input v-model="draft.length" :aria-labelledby="lengthName" class="field" type="number" step="any" min="0" inputmode="decimal" :disabled="!session.online">
-        </label>
+        <div class="form-field">
+          <span><label :for="lengthField">{{ t("clips.length") }}</label><InfoHint :about="t('clips.length')" :text="t('clips.length_hint')" /></span>
+          <input :id="lengthField" v-model="draft.length" class="field" type="number" step="any" min="0" inputmode="decimal" :disabled="!session.online">
+        </div>
 
         <template v-if="action">
           <ArgumentField

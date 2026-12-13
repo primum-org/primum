@@ -53,9 +53,9 @@ const variables = computed(() =>
 const straySequence = computed(() => sequence.value !== "" && !props.sequences.some((each) => each.id === sequence.value));
 const strayVariable = computed(() => variable.value !== "" && !variables.value.some((each) => each.name === variable.value));
 
-// The name of each field that has help next to it, alone: the field is named by it, not
-// by the whole label, which holds the icon and its bubble too.
-const amountName = useId();
+// A field with help next to its name is tied to that name by id: the icon is beside the
+// label, not in it, or the label would be the icon's.
+const amountField = useId();
 </script>
 
 <template>
@@ -83,10 +83,10 @@ const amountName = useId();
       </select>
       <span v-if="variables.length === 0">{{ t("automations.no_variables") }}</span>
     </label>
-    <label v-if="adds" class="form-field">
-      <span><span :id="amountName">{{ t("automations.amount") }}</span><InfoHint :about="t('automations.amount')" :text="t('automations.amount_hint')" /></span>
-      <input v-model="value" :aria-labelledby="amountName" class="field" type="number" step="any" placeholder="1" :disabled="disabled">
-    </label>
+    <div v-if="adds" class="form-field">
+      <span><label :for="amountField">{{ t("automations.amount") }}</label><InfoHint :about="t('automations.amount')" :text="t('automations.amount_hint')" /></span>
+      <input :id="amountField" v-model="value" class="field" type="number" step="any" placeholder="1" :disabled="disabled">
+    </div>
     <ValueField
       v-else-if="variable !== ''" v-model="value" :type="valueTypeOf(names, action)" :label="t('values.value')"
       :disabled="disabled"

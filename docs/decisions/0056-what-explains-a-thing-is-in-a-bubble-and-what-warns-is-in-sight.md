@@ -24,9 +24,12 @@ is missing, that moving to another folder changes which variables are seen.
   `aria-controls`, no tooltip, and a name that says what it is about ("About Priority").
   Its target is the touch size though it is drawn small.
 - **It is beside the name, not part of it.** The icon and its bubble are outside the
-  heading that names a section, and a field or a group with one is named by the text
-  alone (`aria-labelledby`), or the help would be read as part of the name of the section
-  or the field, all of it while the bubble is open.
+  heading that names a section and outside the label of a field: the name is a
+  `<label for>`, the icon comes after it, and the field has the `id`. In a heading the
+  help would be read as part of the name of the section. In a label the label would be
+  the icon's, since a button takes a label before the field after it does: a press on the
+  name would open the bubble and not reach the field. A group is named by its text alone
+  (`aria-labelledby`).
 - **Its text is read out when it opens**: the bubble appears inside a polite live region,
   since the focus stays on the icon and "expanded" says nothing of what is shown.
 - **The bubble is as wide as the form or the section it is in**, not anchored to the icon:

@@ -104,16 +104,3 @@ test("pressed open, it goes with Escape, with a press on it or elsewhere, and wh
   await view.get("button").trigger("blur");
   expect(bubble(view).exists()).toBe(false);
 });
-
-test("a press on the icon of a field's name does not go on to the field", async () => {
-  const view = mount(
-    { components: { InfoHint }, template: '<label><span>Name<InfoHint about="Name" text="Any text." /></span><input type="checkbox"></label>' },
-    { attachTo: document.body },
-  );
-
-  view.get<HTMLButtonElement>("button").element.click();
-  await view.vm.$nextTick();
-
-  expect(view.get<HTMLInputElement>("input").element.checked).toBe(false);
-  expect(view.find(".info-bubble").exists()).toBe(true);
-});

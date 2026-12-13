@@ -105,9 +105,9 @@ async function submit(): Promise<void> {
   fresh.value = saved.value;
 }
 
-// The name of each field that has help next to it, alone: the field is named by it, not
-// by the whole label, which holds the icon and its bubble too.
-const conditionName = useId();
+// A field with help next to its name is tied to that name by id, since the icon is beside
+// the label, not in it; the group of schedules is named by its text alone.
+const conditionField = useId();
 const duringName = useId();
 </script>
 
@@ -164,14 +164,14 @@ const duringName = useId();
           </label>
         </fieldset>
 
-        <label class="form-field">
-          <span><span :id="conditionName">{{ t("automations.condition") }}</span><InfoHint :about="t('automations.condition')" :text="t('automations.condition_hint')" /></span>
+        <div class="form-field">
+          <span><label :for="conditionField">{{ t("automations.condition") }}</label><InfoHint :about="t('automations.condition')" :text="t('automations.condition_hint')" /></span>
           <textarea
-            v-model="draft.condition"
-            :aria-labelledby="conditionName" class="field field-long field-code-text" autocapitalize="off" autocomplete="off"
+            :id="conditionField"
+            v-model="draft.condition" class="field field-long field-code-text" autocapitalize="off" autocomplete="off"
             spellcheck="false" :disabled="!session.online"
           ></textarea>
-        </label>
+        </div>
         <div v-if="names.length > 0" class="chips" role="group" :aria-label="t('automations.names')">
           <span class="secondary">{{ t("automations.names") }}</span>
           <button

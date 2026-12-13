@@ -68,9 +68,9 @@ function removed(folder: string): void {
   doing.value = null;
 }
 
-// The name of each field that has help next to it, alone: the field is named by it, not
-// by the whole label, which holds the icon and its bubble too.
-const newName = useId();
+// A field with help next to its name is tied to that name by id: the icon is beside the
+// label, not in it, or the label would be the icon's.
+const newField = useId();
 </script>
 
 <template>
@@ -121,13 +121,13 @@ const newName = useId();
           </template>
         </div>
         <form v-if="isDoing(row.path, 'add')" class="form form-wide chooser-doing" @submit.prevent="add(row.path)">
-          <label class="form-field">
-            <span><span :id="newName">{{ t("folders.new_name") }}</span><InfoHint :about="t('folders.new_name')" :text="t('folders.new_hint')" /></span>
+          <div class="form-field">
+            <span><label :for="newField">{{ t("folders.new_name") }}</label><InfoHint :about="t('folders.new_name')" :text="t('folders.new_hint')" /></span>
             <input
-              v-model="added"
-              :aria-labelledby="newName" class="field" type="text" autocapitalize="off" autocomplete="off" spellcheck="false"
+              :id="newField"
+              v-model="added" class="field" type="text" autocapitalize="off" autocomplete="off" spellcheck="false"
             >
-          </label>
+          </div>
           <button class="button" type="submit" :disabled="folderNameFor(added) === ''">{{ t("folders.add") }}</button>
         </form>
         <FolderForm

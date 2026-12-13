@@ -31,9 +31,9 @@ async function submit(): Promise<void> {
   if (operation.value !== null) await save(operation.value);
 }
 
-// The name of each field that has help next to it, alone: the field is named by it, not
-// by the whole label, which holds the icon and its bubble too.
-const timeZoneName = useId();
+// A field with help next to its name is tied to that name by id: the icon is beside the
+// label, not in it, or the label would be the icon's.
+const timeZoneField = useId();
 </script>
 
 <template>
@@ -46,15 +46,15 @@ const timeZoneName = useId();
       <span>{{ t("editor.description") }}</span>
       <textarea v-model="draft.description" class="field field-long" :disabled="!session.online"></textarea>
     </label>
-    <label class="form-field">
-      <span><span :id="timeZoneName">{{ t("editor.time_zone") }}</span><InfoHint :about="t('editor.time_zone')" :text="t('editor.time_zone_hint')" /></span>
+    <div class="form-field">
+      <span><label :for="timeZoneField">{{ t("editor.time_zone") }}</label><InfoHint :about="t('editor.time_zone')" :text="t('editor.time_zone_hint')" /></span>
       <input
-        v-model="draft.timeZone"
-        :aria-labelledby="timeZoneName" class="field" type="text" list="time-zones" autocapitalize="off"
+        :id="timeZoneField"
+        v-model="draft.timeZone" class="field" type="text" list="time-zones" autocapitalize="off"
         autocomplete="off" spellcheck="false" :placeholder="t('editor.time_zone_example')"
         :disabled="!session.online"
       >
-    </label>
+    </div>
     <datalist id="time-zones">
       <option v-for="zone in zones" :key="zone" :value="zone"></option>
     </datalist>

@@ -10,9 +10,10 @@ import AppIcon from "@/components/AppIcon.vue";
 import { t } from "@/i18n";
 
 // `about` is the name of what it explains, for whoever does not see the icon. Whoever
-// uses this puts it next to that name, not inside what names a field or a section (a
-// label names its field by a part of it, a heading is by itself): the icon and its text
-// are no part of the name of anything.
+// uses this puts it next to that name, not inside what names a field or a section: in a
+// heading its text would be part of the name of the section, and in a label the label
+// would be the icon's (a button takes a label before the field after it does), so a press
+// on the name would open this and not reach the field.
 defineProps<{ text: string; about: string }>();
 
 const MOUSE = "mouse";
@@ -51,10 +52,9 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", pressedElsewhe
 
 <template>
   <span ref="root" class="info" @pointerenter="point($event, true)" @pointerleave="point($event, false)" @keydown.esc="close">
-    <!-- Inside a label, a press would go on to its field: it stops here. -->
     <button
       class="info-button" type="button" :aria-label="t('info.about', { name: about })" :aria-expanded="open" :aria-controls="id"
-      @click.stop.prevent="pressed = !pressed" @blur="close"
+      @click="pressed = !pressed" @blur="close"
     >
       <AppIcon name="s-info" />
     </button>
@@ -62,7 +62,7 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", pressedElsewhe
          does not see it, which a bubble that came with its text would not be. -->
     <span :id="id" class="info-said" aria-live="polite">
       <!-- A press on the bubble puts it away: it is over what the person may want next. -->
-      <span v-if="open" class="info-bubble" @click.stop.prevent="close">{{ text }}</span>
+      <span v-if="open" class="info-bubble" @click="close">{{ text }}</span>
     </span>
   </span>
 </template>

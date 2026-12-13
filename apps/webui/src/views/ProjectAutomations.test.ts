@@ -56,7 +56,7 @@ const fold = (view: View, name: string): Within => {
   return found;
 };
 const labelled = (form: Within, label: string): Within => {
-  const found = form.findAll("label").find((each) => each.get("span").text() === label);
+  const found = form.findAll(".form-field").find((each) => each.get("span").text() === label);
   if (found === undefined) throw new Error(`no field ${label}`);
   return found;
 };
@@ -339,8 +339,24 @@ test("what explains a section, a group or a field is no part of its name, open o
   for (const each of [events, condition, during]) expect(each.find(".info-bubble").exists()).toBe(true);
   expect(named(events.element)).toBe("Events");
   expect(events.get("h2").find("button").exists()).toBe(false);
-  expect(named(condition.get("textarea").element)).toBe("Only if");
+  expect([...condition.get<HTMLTextAreaElement>("textarea").element.labels].map((each) => each.textContent)).toEqual(["Only if"]);
   expect(named(during.element)).toBe("Only while these schedules are open");
+});
+
+test("the name of a field with help is the label of the field, not of the help", async () => {
+  boardWith(having());
+  const view = await show();
+  const form = fold(view, "New automation");
+  const name = form.findAll<HTMLLabelElement>("label").find((each) => each.text().startsWith("Only if"));
+  if (name === undefined) throw new Error("no label Only if");
+  const field = form.get<HTMLTextAreaElement>("textarea").element;
+
+  name.element.click();
+  await flushPromises();
+
+  expect(name.element.control).toBe(field);
+  expect([...field.labels]).toEqual([name.element]);
+  expect(form.find(".info-bubble").exists()).toBe(false);
 });
 
 test("a new event and a new schedule are made with their name, where they are listed, in the folder chosen", async () => {

@@ -31,10 +31,10 @@ async function submit(): Promise<void> {
   if (named.value && operation.value !== null) await save(operation.value);
 }
 
-// The name of each field that has help next to it, alone: the field is named by it, not
-// by the whole label, which holds the icon and its bubble too.
-const priorityName = useId();
-const groupName = useId();
+// A field with help next to its name is tied to that name by id: the icon is beside the
+// label, not in it, or the label would be the icon's.
+const priorityField = useId();
+const groupField = useId();
 </script>
 
 <template>
@@ -50,14 +50,14 @@ const groupName = useId();
     </label>
     <ToggleField v-model="draft.holds" :label="t('sequences.holds')" :disabled="!session.online" />
     <ToggleField v-model="draft.goesOn" :label="t('sequences.goes_on')" :disabled="!session.online" />
-    <label class="form-field">
-      <span><span :id="priorityName">{{ t("sequences.priority") }}</span><InfoHint :about="t('sequences.priority')" :text="t('sequences.priority_hint')" /></span>
-      <input v-model="draft.priority" :aria-labelledby="priorityName" class="field" type="number" step="1" :disabled="!session.online">
-    </label>
-    <label class="form-field">
-      <span><span :id="groupName">{{ t("sequences.group") }}</span><InfoHint :about="t('sequences.group')" :text="t('sequences.group_hint')" /></span>
-      <input v-model="draft.exclusiveGroup" :aria-labelledby="groupName" class="field" type="text" autocomplete="off" :disabled="!session.online">
-    </label>
+    <div class="form-field">
+      <span><label :for="priorityField">{{ t("sequences.priority") }}</label><InfoHint :about="t('sequences.priority')" :text="t('sequences.priority_hint')" /></span>
+      <input :id="priorityField" v-model="draft.priority" class="field" type="number" step="1" :disabled="!session.online">
+    </div>
+    <div class="form-field">
+      <span><label :for="groupField">{{ t("sequences.group") }}</label><InfoHint :about="t('sequences.group')" :text="t('sequences.group_hint')" /></span>
+      <input :id="groupField" v-model="draft.exclusiveGroup" class="field" type="text" autocomplete="off" :disabled="!session.online">
+    </div>
     <button class="button" type="submit" :disabled="!able">
       {{ working ? t("editor.saving") : t("editor.save") }}
     </button>
