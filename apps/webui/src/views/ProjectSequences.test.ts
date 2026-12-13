@@ -57,7 +57,7 @@ const fold = (view: View, name: string): DOMWrapper<Element> => {
   return found;
 };
 const labelled = (form: DOMWrapper<Element>, label: string): DOMWrapper<Element> => {
-  const found = form.findAll("label").find((each) => each.get("span").text() === label);
+  const found = form.findAll(".form-field").find((each) => each.get("span").text() === label);
   if (found === undefined) throw new Error(`no field ${label}`);
   return found;
 };

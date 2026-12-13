@@ -1901,6 +1901,44 @@ control on the API there is · 5.4 the project on the board and the first edit o
     the
     icons of the tree are the ones there are (a pencil and a folder go with the
     brandbook).
+  - **c, help in a bubble: code done, not tried on a real phone** (decision 0056,
+    `design/README.md`). The fixed lines that explain a field or a section (18 of them)
+    are behind an information icon after its name and show in a bubble as wide as the
+    form; warnings, what is missing and what a change will do stay in sight. Tried on the
+    simulated board at phone width, in Spanish.
+  - From review of c, the first with a test that failed before: on a touch screen the
+    second press did not close the bubble, since the mouse a browser makes up after a
+    touch left it "pointed at" (only a mouse points now, by `pointerType`); the texts said
+    it opens when focused, which it does not (they say Enter or Space); it was a tooltip
+    and a button that expands at once (it is the button), and its name was read twice
+    with the name of its field (its name is one word, what it is about its description);
+    every form and section was a positioned box (only the one a bubble is in, while it
+    is); a bubble under the band of a section was one shape with it (it is ruled). Looked
+    at in the dark theme, and pressed twice with a touch on the simulated board.
+  - From a second review of c: the icon and its bubble were inside the heading or the
+    label, so a section or a field was named with the help text while the bubble was open
+    (they are beside the heading, and a field or a group is named by its text alone, with
+    a test of the names, open and closed); nothing read the text out when it opened (the
+    bubble appears in a polite live region; `aria-description`, of uneven support, is
+    gone and the button is named "About Priority"); decision 0056 said two things of the
+    name of the button (it says one).
+  - From a third review of c, with a test that failed before: inside a label and before
+    the field, the icon was what the label was of, so a press on "Priority" opened the
+    bubble and the field had no label of its own (the name is a `<label for>`, the icon
+    beside it, the field has the `id`; `aria-labelledby` and the stopped press are not
+    needed). The test that said a press on the icon does not go on to the field passed
+    for that reason and is gone. Pressed with a touch in Chromium: the name gives the
+    field the focus.
+  - From a fourth review of c: the touch target of the icon, 44 px square around it,
+    reached 9 px into the field under its name and 14 px above, measured in Chromium on
+    the simulated board; a press there, or a mouse passing, opened the bubble over the
+    field. It is widened only for a coarse pointer, and stops where the field starts
+    (measured again: 0 px over the field; with a mouse, the icon alone). No test: jsdom
+    lays nothing out.
+  - Noted in c, not done: not heard in VoiceOver or TalkBack, only read from the
+    accessibility tree of Chromium; the two help
+    lines that take turns with a warning (what starts an automation, preparing a project)
+    stay as lines.
 
 ## Phase 6 · Hardware manager
 

@@ -176,7 +176,7 @@ test("offline, no file can be given", async () => {
   session.online = false;
   await flushPromises();
 
-  expect(view.get(".panel button").attributes("disabled")).toBeDefined();
+  expect(view.get(".panel button.button").attributes("disabled")).toBeDefined();
 });
 
 test("a state that says nothing new of the projects asks for nothing: a show says several a second", async () => {

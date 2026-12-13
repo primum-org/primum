@@ -7,7 +7,7 @@
 // list whole and sends it whole. The names offered for its condition and its variables
 // are the ones the board says its folder sees; the board reads the condition, and says
 // under it what it could not read.
-import { computed, reactive, ref, watch } from "vue";
+import { computed, reactive, ref, useId, watch } from "vue";
 
 import type { IssueBody, ProjectBody } from "@/api/types";
 import {
@@ -24,9 +24,10 @@ import {
   type EventRead,
   type ScheduleRead,
 } from "@/automations";
-import AppIcon from "@/components/AppIcon.vue";
 import ActionFields from "@/components/ActionFields.vue";
+import AppIcon from "@/components/AppIcon.vue";
 import DeleteAsk from "@/components/DeleteAsk.vue";
+import InfoHint from "@/components/InfoHint.vue";
 import MoveTo from "@/components/MoveTo.vue";
 import IssueList from "@/components/IssueList.vue";
 import SaveOutcome from "@/components/SaveOutcome.vue";
@@ -103,6 +104,11 @@ async function submit(): Promise<void> {
   if (saved.value) Object.assign(draft, emptyAutomation());
   fresh.value = saved.value;
 }
+
+// A field with help next to its name is tied to that name by id, since the icon is beside
+// the label, not in it; the group of schedules is named by its text alone.
+const conditionField = useId();
+const duringName = useId();
 </script>
 
 <template>
@@ -146,9 +152,8 @@ async function submit(): Promise<void> {
           <p v-if="draft.when.length === 0 && starters.length > 0" class="secondary">{{ t("automations.when_needed") }}</p>
         </fieldset>
 
-        <fieldset v-if="schedules.length > 0 || strayWindows.length > 0" class="argument">
-          <legend>{{ t("automations.during") }}</legend>
-          <p class="secondary">{{ t("automations.during_hint") }}</p>
+        <fieldset v-if="schedules.length > 0 || strayWindows.length > 0" :aria-labelledby="duringName" class="argument">
+          <legend><span :id="duringName">{{ t("automations.during") }}</span><InfoHint :about="t('automations.during')" :text="t('automations.during_hint')" /></legend>
           <label v-for="each in schedules" :key="each.id" class="check">
             <input v-model="draft.during" type="checkbox" :value="each.id" :disabled="!session.online">
             <span>{{ each.name || each.path }}</span>
@@ -159,14 +164,14 @@ async function submit(): Promise<void> {
           </label>
         </fieldset>
 
-        <label class="form-field">
-          <span>{{ t("automations.condition") }}</span>
+        <div class="form-field">
+          <span><label :for="conditionField">{{ t("automations.condition") }}</label><InfoHint :about="t('automations.condition')" :text="t('automations.condition_hint')" /></span>
           <textarea
+            :id="conditionField"
             v-model="draft.condition" class="field field-long field-code-text" autocapitalize="off" autocomplete="off"
             spellcheck="false" :disabled="!session.online"
           ></textarea>
-          <span>{{ t("automations.condition_hint") }}</span>
-        </label>
+        </div>
         <div v-if="names.length > 0" class="chips" role="group" :aria-label="t('automations.names')">
           <span class="secondary">{{ t("automations.names") }}</span>
           <button

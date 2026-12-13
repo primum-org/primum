@@ -56,7 +56,7 @@ const fold = (view: View, name: string): Within => {
   return found;
 };
 const labelled = (form: Within, label: string): Within => {
-  const found = form.findAll("label").find((each) => each.get("span").text() === label);
+  const found = form.findAll(".form-field").find((each) => each.get("span").text() === label);
   if (found === undefined) throw new Error(`no field ${label}`);
   return found;
 };
@@ -320,6 +320,43 @@ test("what was being typed for a new automation, event or schedule is of the fol
   for (const name of ["New automation", "New event", "New schedule"]) {
     expect(labelled(fold(view, name), "Name").get<HTMLInputElement>("input").element.value).toBe("");
   }
+});
+
+test("what explains a section, a group or a field is no part of its name, open or not", async () => {
+  boardWith(having());
+  const view = await show();
+  const named = (element: Element): string => {
+    const by = element.getAttribute("aria-labelledby");
+    return (by === null ? null : view.element.querySelector(`[id="${by}"]`))?.textContent ?? "";
+  };
+  const events = section(view, "Events");
+  const form = fold(view, "New automation");
+  const condition = labelled(form, "Only if");
+  const during = group(form, "Only while these schedules are open");
+
+  for (const each of [events, condition, during]) await each.get(".info-button").trigger("click");
+
+  for (const each of [events, condition, during]) expect(each.find(".info-bubble").exists()).toBe(true);
+  expect(named(events.element)).toBe("Events");
+  expect(events.get("h2").find("button").exists()).toBe(false);
+  expect([...condition.get<HTMLTextAreaElement>("textarea").element.labels].map((each) => each.textContent)).toEqual(["Only if"]);
+  expect(named(during.element)).toBe("Only while these schedules are open");
+});
+
+test("the name of a field with help is the label of the field, not of the help", async () => {
+  boardWith(having());
+  const view = await show();
+  const form = fold(view, "New automation");
+  const name = form.findAll<HTMLLabelElement>("label").find((each) => each.text().startsWith("Only if"));
+  if (name === undefined) throw new Error("no label Only if");
+  const field = form.get<HTMLTextAreaElement>("textarea").element;
+
+  name.element.click();
+  await flushPromises();
+
+  expect(name.element.control).toBe(field);
+  expect([...field.labels]).toEqual([name.element]);
+  expect(form.find(".info-bubble").exists()).toBe(false);
 });
 
 test("a new event and a new schedule are made with their name, where they are listed, in the folder chosen", async () => {

@@ -2,11 +2,12 @@
 // One thing an automation does: start or stop a sequence, or set or add to a variable.
 // The sequences are the project's, and the variables the ones the automation sees, as the
 // board gives them; what the file names and neither has is shown as it is.
-import { computed } from "vue";
+import { computed, useId } from "vue";
 
 import type { TakeableName } from "@/api/types";
 import { actionName } from "@/automationNames";
 import { ACTION_KINDS, usesSequence, valueTypeOf, withKind, withVariable, type ActionDraft } from "@/automations";
+import InfoHint from "@/components/InfoHint.vue";
 import ValueField from "@/components/ValueField.vue";
 import { t } from "@/i18n";
 import type { SequenceRead } from "@/sequences";
@@ -51,6 +52,10 @@ const variables = computed(() =>
 );
 const straySequence = computed(() => sequence.value !== "" && !props.sequences.some((each) => each.id === sequence.value));
 const strayVariable = computed(() => variable.value !== "" && !variables.value.some((each) => each.name === variable.value));
+
+// A field with help next to its name is tied to that name by id: the icon is beside the
+// label, not in it, or the label would be the icon's.
+const amountField = useId();
 </script>
 
 <template>
@@ -78,11 +83,10 @@ const strayVariable = computed(() => variable.value !== "" && !variables.value.s
       </select>
       <span v-if="variables.length === 0">{{ t("automations.no_variables") }}</span>
     </label>
-    <label v-if="adds" class="form-field">
-      <span>{{ t("automations.amount") }}</span>
-      <input v-model="value" class="field" type="number" step="any" placeholder="1" :disabled="disabled">
-      <span>{{ t("automations.amount_hint") }}</span>
-    </label>
+    <div v-if="adds" class="form-field">
+      <span><label :for="amountField">{{ t("automations.amount") }}</label><InfoHint :about="t('automations.amount')" :text="t('automations.amount_hint')" /></span>
+      <input :id="amountField" v-model="value" class="field" type="number" step="any" placeholder="1" :disabled="disabled">
+    </div>
     <ValueField
       v-else-if="variable !== ''" v-model="value" :type="valueTypeOf(names, action)" :label="t('values.value')"
       :disabled="disabled"

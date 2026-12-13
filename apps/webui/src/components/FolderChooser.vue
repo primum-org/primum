@@ -3,10 +3,11 @@
 // a tree, each with what can be done with it (a new one inside, renamed or moved, deleted).
 // A project has no folders of its own: a new one is only a place to put things until
 // something is made in it, and is forgotten if nothing is.
-import { computed, ref } from "vue";
+import { computed, ref, useId } from "vue";
 
 import AppIcon from "@/components/AppIcon.vue";
 import FolderForm from "@/components/FolderForm.vue";
+import InfoHint from "@/components/InfoHint.vue";
 import { filesIn, folderIn, folderNameFor, folderRows, holdsFolders, ROOT, samePlace, type FileRead, type FolderRow } from "@/files";
 import { folderLabel } from "@/folderNames";
 import { t } from "@/i18n";
@@ -66,6 +67,10 @@ function removed(folder: string): void {
   emit("drop", folder);
   doing.value = null;
 }
+
+// A field with help next to its name is tied to that name by id: the icon is beside the
+// label, not in it, or the label would be the icon's.
+const newField = useId();
 </script>
 
 <template>
@@ -116,13 +121,13 @@ function removed(folder: string): void {
           </template>
         </div>
         <form v-if="isDoing(row.path, 'add')" class="form form-wide chooser-doing" @submit.prevent="add(row.path)">
-          <label class="form-field">
-            <span>{{ t("folders.new_name") }}</span>
+          <div class="form-field">
+            <span><label :for="newField">{{ t("folders.new_name") }}</label><InfoHint :about="t('folders.new_name')" :text="t('folders.new_hint')" /></span>
             <input
+              :id="newField"
               v-model="added" class="field" type="text" autocapitalize="off" autocomplete="off" spellcheck="false"
             >
-            <span>{{ t("folders.new_hint") }}</span>
-          </label>
+          </div>
           <button class="button" type="submit" :disabled="folderNameFor(added) === ''">{{ t("folders.add") }}</button>
         </form>
         <FolderForm

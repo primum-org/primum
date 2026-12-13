@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // What a project says of itself: its name, what it is for, and the time zone the times of
 // its schedules are in. Saved with one button, as one change: made whole, or not at all.
-import { computed, reactive, watch } from "vue";
+import { computed, reactive, useId, watch } from "vue";
 
+import InfoHint from "@/components/InfoHint.vue";
 import SaveOutcome from "@/components/SaveOutcome.vue";
 import { t } from "@/i18n";
 import { manifestOperation, type ManifestRead } from "@/project";
@@ -29,6 +30,10 @@ const zones = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValue
 async function submit(): Promise<void> {
   if (operation.value !== null) await save(operation.value);
 }
+
+// A field with help next to its name is tied to that name by id: the icon is beside the
+// label, not in it, or the label would be the icon's.
+const timeZoneField = useId();
 </script>
 
 <template>
@@ -41,15 +46,15 @@ async function submit(): Promise<void> {
       <span>{{ t("editor.description") }}</span>
       <textarea v-model="draft.description" class="field field-long" :disabled="!session.online"></textarea>
     </label>
-    <label class="form-field">
-      <span>{{ t("editor.time_zone") }}</span>
+    <div class="form-field">
+      <span><label :for="timeZoneField">{{ t("editor.time_zone") }}</label><InfoHint :about="t('editor.time_zone')" :text="t('editor.time_zone_hint')" /></span>
       <input
+        :id="timeZoneField"
         v-model="draft.timeZone" class="field" type="text" list="time-zones" autocapitalize="off"
         autocomplete="off" spellcheck="false" :placeholder="t('editor.time_zone_example')"
         :disabled="!session.online"
       >
-      <span>{{ t("editor.time_zone_hint") }}</span>
-    </label>
+    </div>
     <datalist id="time-zones">
       <option v-for="zone in zones" :key="zone" :value="zone"></option>
     </datalist>

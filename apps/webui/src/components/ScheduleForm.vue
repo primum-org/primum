@@ -16,6 +16,7 @@ import {
 } from "@/automations";
 import DaysField from "@/components/DaysField.vue";
 import DeleteAsk from "@/components/DeleteAsk.vue";
+import InfoHint from "@/components/InfoHint.vue";
 import MoveTo from "@/components/MoveTo.vue";
 import IssueList from "@/components/IssueList.vue";
 import SaveOutcome from "@/components/SaveOutcome.vue";
@@ -73,8 +74,11 @@ async function submit(): Promise<void> {
           <span v-if="!named">{{ t("values.name_needed") }}</span>
         </label>
 
-        <h4>{{ t("automations.times") }}</h4>
-        <p class="secondary">{{ t("automations.times_hint") }}</p>
+        <div class="headed">
+          <h4>{{ t("automations.times") }}</h4>
+
+          <InfoHint :about="t('automations.times')" :text="t('automations.times_hint')" />
+        </div>
         <fieldset v-for="(time, index) in draft.times" :key="index" class="argument">
           <legend>{{ t("automations.time_number", { number: index + 1 }) }}</legend>
           <DaysField v-model="time.days" :disabled="!session.online" />
@@ -93,8 +97,11 @@ async function submit(): Promise<void> {
           {{ t("automations.add_time") }}
         </button>
 
-        <h4>{{ t("automations.windows") }}</h4>
-        <p class="secondary">{{ t("automations.windows_hint") }}</p>
+        <div class="headed">
+          <h4>{{ t("automations.windows") }}</h4>
+
+          <InfoHint :about="t('automations.windows')" :text="t('automations.windows_hint')" />
+        </div>
         <fieldset v-for="(window, index) in draft.windows" :key="index" class="argument">
           <legend>{{ t("automations.window_number", { number: index + 1 }) }}</legend>
           <DaysField v-model="window.days" :disabled="!session.online" />
