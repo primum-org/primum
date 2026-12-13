@@ -22,7 +22,13 @@ is missing, that moving to another folder changes which variables are seen.
   is not listened to, or the press that closes it would leave it open.
 - **It is a button that opens something**, to whoever does not see it: `aria-expanded` and
   `aria-controls`, no tooltip, and a name that says what it is about ("About Priority").
-  Its target is the touch size though it is drawn small.
+- **Its target is wider than it is drawn, for a finger only, and never over the field.**
+  With a coarse pointer it is the touch size across, and reaches up into the gap above its
+  line, but down only to the field under its name: about 32 px high, less than the touch
+  size. A target of the whole size reached into the top of that field, where a press
+  opened the bubble over it; a line as tall as the touch size for every name with help
+  would give back the room the bubble saves. With a mouse the target is the icon, or
+  passing over it on the way to the field would open the bubble.
 - **It is beside the name, not part of it.** The icon and its bubble are outside the
   heading that names a section and outside the label of a field: the name is a
   `<label for>`, the icon comes after it, and the field has the `id`. In a heading the

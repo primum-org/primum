@@ -324,7 +324,7 @@ form .button[type="submit"]:hover {
 .chooser-doing { padding: var(--space-2) var(--space-3) var(--space-3); background: var(--color-surface-raised); border-top: var(--size-rule-md) solid var(--rule); }
 /* What explains a field or a section: an icon after its name, and its text in a bubble of
    ink over what is below, as wide as the form or the section it is in so that a phone
-   cuts none of it. The icon is small and its target is the touch size around it. */
+   cuts none of it. */
 .info { display: inline-flex; vertical-align: middle; margin-left: var(--space-2); }
 .info-button {
   position: relative;
@@ -335,14 +335,21 @@ form .button[type="submit"]:hover {
   color: var(--color-brand-primary);
   cursor: pointer;
 }
-.info-button::before {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: var(--size-touch-target);
-  height: var(--size-touch-target);
-  transform: translate(-50%, -50%);
+/* For a finger the icon is small, so its target is wider than it is drawn: the touch size
+   across, and up into the gap above its line, but down only to the field under its name.
+   Any lower and a press on the top of that field would open the bubble over it. A mouse
+   needs no more than the icon, and a wider target would open the bubble on the way to
+   the field. */
+@media (pointer: coarse) {
+  .info-button::before {
+    content: "";
+    position: absolute;
+    top: calc(-1 * var(--space-3));
+    bottom: calc(-1 * var(--space-1));
+    left: 50%;
+    width: var(--size-touch-target);
+    transform: translateX(-50%);
+  }
 }
 .info-button > .icon { width: var(--size-icon-16); height: var(--size-icon-16); }
 .list > .headed .info-button { color: inherit; }

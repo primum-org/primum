@@ -1929,6 +1929,12 @@ control on the API there is · 5.4 the project on the board and the first edit o
     needed). The test that said a press on the icon does not go on to the field passed
     for that reason and is gone. Pressed with a touch in Chromium: the name gives the
     field the focus.
+  - From a fourth review of c: the touch target of the icon, 44 px square around it,
+    reached 9 px into the field under its name and 14 px above, measured in Chromium on
+    the simulated board; a press there, or a mouse passing, opened the bubble over the
+    field. It is widened only for a coarse pointer, and stops where the field starts
+    (measured again: 0 px over the field; with a mouse, the icon alone). No test: jsdom
+    lays nothing out.
   - Noted in c, not done: not heard in VoiceOver or TalkBack, only read from the
     accessibility tree of Chromium; the two help
     lines that take turns with a warning (what starts an automation, preparing a project)
