@@ -40,7 +40,7 @@ structure already in place.
 | `primum-core` (model, validation, operations, compiler, simulator) | ✓ | ✓ (sidecar) | ✓ |
 | `schemas/` and generated types | ✓ | ✓ | ✓ |
 | `apps/webui` | ✓ (local web) | ✓ (inside Tauri) | optional |
-| `primum-runtime` (engine, HAL, drivers, safety) | ✓ | — | — |
+| `primum-runtime` (engine, HAL, drivers, safety) | ✓ | ✓ (sidecar, simulated: the local board, decision 0058) | — |
 | `primum-cli` (`primum validate`: reads a folder, writes `core`'s findings; `primum build`: writes its deployment package) | ✓ | — | ✓ |
 
 The backend never runs sequences on hardware; it uses `core` to validate, apply operations,
