@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 
-import { api, ApiError, OfflineError } from "@/api/client";
+import { api, ApiError, OfflineError, serviceAt } from "@/api/client";
 
 const answer = (status: number, body: unknown): Response =>
   new Response(typeof body === "string" ? body : JSON.stringify(body), { status });
@@ -79,4 +79,40 @@ test("a project file is sent as it is, and names the revision it replaces", asyn
   expect(url.pathname + url.search).toBe("/api/projects?replace=sha256%3Akept");
   expect(init).toMatchObject({ method: "PUT", body: file });
   expect(init.headers).toBeUndefined();
+});
+
+test("a service asked for by its address is the one its requests go to, whatever serves the page", async () => {
+  const fetched = vi.fn(async () => answer(200, { projects: [] }));
+  vi.stubGlobal("fetch", fetched);
+  document.head.innerHTML = '<base href="http://board.local:8080/">';
+  const local = serviceAt("http://127.0.0.1:49152");
+  const shop = serviceAt("http://192.168.1.40:8080/primum/");
+
+  await local.api.projects();
+  await shop.api.projects();
+  await api.projects();
+
+  expect((fetched.mock.calls as unknown as [URL][]).map(([url]) => String(url))).toEqual([
+    "http://127.0.0.1:49152/api/projects",
+    "http://192.168.1.40:8080/primum/api/projects",
+    "http://board.local:8080/api/projects",
+  ]);
+  expect(shop.projectArchive("a b")).toBe("http://192.168.1.40:8080/primum/api/projects/a%20b/archive");
+});
+
+test("the WebSockets of a service open at its address", () => {
+  const opened: string[] = [];
+  class Socket {
+    constructor(url: URL) {
+      opened.push(String(url));
+    }
+    addEventListener(): void {}
+  }
+  vi.stubGlobal("WebSocket", Socket);
+  const shop = serviceAt("https://192.168.1.40:8443");
+
+  shop.openStates(() => {}, () => {});
+  shop.openTrace(7, () => {}, () => {});
+
+  expect(opened).toEqual(["wss://192.168.1.40:8443/api/ws", "wss://192.168.1.40:8443/api/trace/ws?after=7"]);
 });
