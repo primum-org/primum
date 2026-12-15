@@ -33,6 +33,32 @@ to another origin and with every WebSocket) must come from the service's own pag
 apart, not ports, so without it a page served from another port of the board could use the
 cookie of a paired browser. A program sends no `Origin`.
 
+## A page of this computer
+
+One page of another origin is let in (decision 0059): a page served by the computer its
+browser runs on. Its origin has `127.0.0.1` or another loopback address, `localhost` or a
+name under it, as its host, with any scheme and port: the window of Primum Studio, a
+development server. It is a program of that computer and pairs as one.
+
+- It gives the code to `POST /api/pairing` and takes its token from the answer. The
+  browser keeps no cookie of it.
+- It sends the token with every request, `Authorization: Bearer <token>`.
+- It opens a WebSocket offering two protocols, `primum` and `primum.bearer.<token>`: a
+  browser gives a WebSocket no headers. The service opens it with `primum`. One that
+  offers no token, or a wrong one, is not opened.
+- The cookie of a paired browser is no use to it: a request of that origin that comes
+  with the cookie alone is refused, `request.origin_refused`.
+
+The service tells the browser so, for requests under `/api/` that name such an origin: it
+answers the leave a browser asks before a request (`OPTIONS`, 204) and marks its answers,
+refusals included, with `Access-Control-Allow-Origin: <that origin>`. It allows the methods
+of the API and the headers `Authorization` and `Content-Type`, lets `Content-Disposition`
+be read, and never sends `Access-Control-Allow-Credentials` nor
+`Access-Control-Allow-Private-Network`.
+
+A page of any other origin is told nothing and refused as above, with or without a token:
+a browser does not let it read an answer, nor send a token or a JSON body.
+
 The service does not describe its API: FastAPI's `/docs`, `/redoc` and `/openapi.json` are
 off. An error never says where the board keeps its files: the path is logged, not answered.
 

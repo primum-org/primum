@@ -22,6 +22,9 @@ import type { Operation } from "@/generated/formats";
 // The status of a request from a device that is not paired with the board.
 const UNPAIRED = 401;
 const JSON_HEADERS = { "Content-Type": "application/json" };
+// What a WebSocket offers to send its token (docs/specs/pairing.md).
+const WS_PROTOCOL = "primum";
+const WS_BEARER = "primum.bearer.";
 
 /** What the board answered instead of what was asked: a code and its params, never text.
  * A project or a change of one that was refused comes with the issues that say why. */
@@ -101,16 +104,25 @@ async function send<T>(address: URL, init: RequestInit, timeoutMs: number): Prom
 export type Service = ReturnType<typeof serviceAt>;
 
 /** The service at `address`, where a board serves its page: its API is under it. With no
- * address, the service that serves this page, wherever it puts both. */
-export function serviceAt(address?: string) {
+ * address, the service that serves this page, wherever it puts both.
+ *
+ * A page is paired with the board that serves it by a cookie the browser keeps and this
+ * code never sees. With another board it pairs as a program does: `token` is what that
+ * board gave it (`pair`), sent with every request and offered to every WebSocket. */
+export function serviceAt(address?: string, token?: string) {
   // Read at each request, not once: a page says where it is served only when it is there.
   const base = (): string => (address === undefined ? document.baseURI : address.replace(/\/*$/, "/"));
   const url = (path: string): URL => new URL(`api/${path}`, base());
 
+  const paired = token === undefined ? undefined : { Authorization: `Bearer ${token}` };
+  // A browser gives a WebSocket no headers: the token goes as one of the protocols offered.
+  const protocols = token === undefined ? [] : [WS_PROTOCOL, WS_BEARER + token];
+
   function request<T>(method: string, path: string, body?: unknown, timeoutMs = COMMAND_TIMEOUT_MS): Promise<T> {
     const init: RequestInit = { method };
+    if (paired !== undefined) init.headers = paired;
     if (body !== undefined) {
-      init.headers = JSON_HEADERS;
+      init.headers = { ...JSON_HEADERS, ...paired };
       init.body = JSON.stringify(body);
     }
     return send<T>(url(path), init, timeoutMs);
@@ -153,7 +165,7 @@ export function serviceAt(address?: string) {
     /** Give the board a project file. One it already keeps is replaced only when `replace`
      * is the revision it has now: the board refuses it otherwise, saying that revision. */
     storeProject: (file: Blob, replace: string | null = null) =>
-      send<ProjectBody>(projectsUrl(replace), { method: "PUT", body: file }, UPLOAD_TIMEOUT_MS),
+      send<ProjectBody>(projectsUrl(replace), { method: "PUT", body: file, ...(paired && { headers: paired }) }, UPLOAD_TIMEOUT_MS),
     /** Change a project with an operation, made on the revision this device saw. */
     operate: (project: string, revision: string, operation: Operation) =>
       request<ProjectBody>("POST", `projects/${id(project)}/operations`, { revision, operation }),
@@ -177,7 +189,7 @@ export function serviceAt(address?: string) {
 
   /** The WebSocket of the board's state: the current one on connect, then every new one. */
   function openStates(onState: (state: StateBody) => void, onClose: () => void): WebSocket {
-    return openSocket(url("ws"), onState, onClose);
+    return openSocket(url("ws"), protocols, onState, onClose);
   }
 
   /** The WebSocket of the board's trace: what it keeps above entry `after` on connect (also
@@ -185,7 +197,7 @@ export function serviceAt(address?: string) {
   function openTrace(after: number, onBody: (body: TraceBody) => void, onClose: () => void): WebSocket {
     const address = url("trace/ws");
     address.searchParams.set("after", String(after));
-    return openSocket(address, onBody, onClose);
+    return openSocket(address, protocols, onBody, onClose);
   }
 
   return { api, projectArchive, openStates, openTrace };
@@ -194,9 +206,14 @@ export function serviceAt(address?: string) {
 /** The board that serves this page. */
 export const { api, projectArchive, openStates, openTrace } = serviceAt();
 
-function openSocket<T>(address: URL, onMessage: (body: T) => void, onClose: () => void): WebSocket {
+function openSocket<T>(
+  address: URL,
+  protocols: string[],
+  onMessage: (body: T) => void,
+  onClose: () => void,
+): WebSocket {
   address.protocol = address.protocol === "https:" ? "wss:" : "ws:";
-  const socket = new WebSocket(address);
+  const socket = new WebSocket(address, protocols);
   socket.addEventListener("message", (event: MessageEvent<string>) => {
     onMessage(JSON.parse(event.data) as T);
   });

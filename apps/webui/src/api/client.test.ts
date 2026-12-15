@@ -116,3 +116,40 @@ test("the WebSockets of a service open at its address", () => {
 
   expect(opened).toEqual(["wss://192.168.1.40:8443/api/ws", "wss://192.168.1.40:8443/api/trace/ws?after=7"]);
 });
+
+test("a service that was given a token sends it with every request, as a program does", async () => {
+  const fetched = vi.fn(async () => answer(200, {}));
+  vi.stubGlobal("fetch", fetched);
+  const shop = serviceAt("http://192.168.1.40:8080", "the-token");
+
+  await shop.api.projects();
+  await shop.api.panic();
+  await shop.api.setVariable("v", 3);
+  await shop.api.storeProject(new Blob(["x"]));
+
+  const sent = (fetched.mock.calls as unknown as [URL, RequestInit][]).map(([, init]) => init.headers);
+  expect(sent).toEqual([
+    { Authorization: "Bearer the-token" },
+    { Authorization: "Bearer the-token" },
+    { "Content-Type": "application/json", Authorization: "Bearer the-token" },
+    { Authorization: "Bearer the-token" },
+  ]);
+});
+
+test("a WebSocket has no headers: the token is offered as one of its protocols", () => {
+  const offered: (string[] | undefined)[] = [];
+  class Socket {
+    constructor(_url: URL, protocols?: string[]) {
+      offered.push(protocols);
+    }
+    addEventListener(): void {}
+  }
+  vi.stubGlobal("WebSocket", Socket);
+
+  serviceAt("http://192.168.1.40:8080", "the-token").openStates(() => {}, () => {});
+  serviceAt("http://192.168.1.40:8080", "the-token").openTrace(0, () => {}, () => {});
+  serviceAt("http://192.168.1.40:8080").openStates(() => {}, () => {});
+
+  const withToken = ["primum", "primum.bearer.the-token"];
+  expect(offered).toEqual([withToken, withToken, []]);
+});
