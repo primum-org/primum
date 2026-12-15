@@ -73,7 +73,10 @@ def write(directory: Path, project: UUID, values: Mapping[UUID, Value]) -> None:
 
 def _sync_directory(directory: Path) -> None:
     """Have the new name on the card too, not only the content: until then a power cut
-    would bring the file before back."""
+    would bring the file before back. Windows opens no directory, and keeps the names of
+    a folder in its own journal: there is nothing to ask of it."""
+    if os.name == "nt":
+        return
     descriptor = os.open(directory, os.O_RDONLY)
     try:
         os.fsync(descriptor)
