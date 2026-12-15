@@ -5,6 +5,9 @@ cookie a browser keeps or in ``Authorization: Bearer`` for a program. Nothing is
 nothing is commanded without it, panic included. A service started with ``--no-pairing``
 asks for nothing: that is for a laptop, never for a board.
 
+A service given a session token (``PRIMUM_SESSION_TOKEN``) is a part of the program that
+started it: it lets in who sends that token, the same two ways, and nobody pairs with it.
+
 The cookie is ``HttpOnly`` (the page's code never reads it) and ``SameSite=Strict`` (another
 site's page cannot make the browser send it, in a request or in a WebSocket). ``SameSite``
 tells sites apart, not ports: a page served from another port of the board is the same
@@ -12,6 +15,7 @@ site. So a request that says where it comes from (``Origin``, which a browser al
 across origins and with a WebSocket) must come from the service's own page.
 """
 
+import hmac
 from typing import Annotated
 from urllib.parse import urlsplit
 
@@ -56,13 +60,33 @@ def _device(connection: HTTPConnection) -> Device | None:
     return None if pairing is None or token is None else pairing.device(token)
 
 
+def _session(connection: HTTPConnection) -> str | None:
+    session: str | None = connection.app.state.session_token
+    return session
+
+
+def _open(connection: HTTPConnection) -> bool:
+    """Whether this service asks nothing of anyone."""
+    return _pairing(connection) is None and _session(connection) is None
+
+
+def _known(connection: HTTPConnection) -> bool:
+    """Whether whoever asks is let in: the holder of the session token of a service that
+    has one, a paired device of any other."""
+    session = _session(connection)
+    if session is None:
+        return _device(connection) is not None
+    token = _token(connection)
+    return token is not None and hmac.compare_digest(token.encode(), session.encode())
+
+
 def paired(connection: HTTPConnection) -> None:
-    """Refuse whoever is not a paired device: ``pairing.required`` (401), or a WebSocket
-    that is not opened."""
-    if _pairing(connection) is None:
+    """Refuse whoever is not a paired device, or does not hold the session token:
+    ``pairing.required`` (401), or a WebSocket that is not opened."""
+    if _open(connection):
         return
     refused = None
-    if _device(connection) is None:
+    if not _known(connection):
         refused = PrimumError(ErrorCode.PAIRING_REQUIRED)
     elif not _from_its_own_page(connection):
         refused = PrimumError(ErrorCode.REQUEST_ORIGIN_REFUSED)
@@ -76,7 +100,7 @@ def paired(connection: HTTPConnection) -> None:
 def still_paired(connection: HTTPConnection) -> bool:
     """Whether whoever opened ``connection`` would be let in now. A WebSocket is let in
     once and stays open: it asks this before it goes on sending."""
-    return _pairing(connection) is None or _device(connection) is not None
+    return _open(connection) or _known(connection)
 
 
 def unpairings(connection: HTTPConnection) -> int:
@@ -112,12 +136,14 @@ type DeviceDep = Annotated[Device | None, Depends(_device)]
 
 @router.get("")
 async def status(connection: HTTPConnection, response: Response, device: DeviceDep) -> PairingBody:
-    """Whether this service asks for pairing, and whether whoever asks is paired."""
+    """Whether this service asks for pairing, and whether whoever asks is paired. The
+    holder of a session token is asked for nothing; anyone else there is, though nobody
+    pairs with such a service."""
     token = connection.cookies.get(COOKIE)
     if device is not None and token is not None:
         _keep(response, token)
     return PairingBody(
-        required=_pairing(connection) is not None,
+        required=not _open(connection) and not (_session(connection) and _known(connection)),
         device=None if device is None else DeviceBody.of(device, device),
     )
 

@@ -1745,7 +1745,7 @@
         "summary": "Unpair"
       },
       "get": {
-        "description": "Whether this service asks for pairing, and whether whoever asks is paired.",
+        "description": "Whether this service asks for pairing, and whether whoever asks is paired. The\nholder of a session token is asked for nothing; anyone else there is, though nobody\npairs with such a service.",
         "operationId": "status_api_pairing_get",
         "responses": {
           "200": {
