@@ -1966,6 +1966,7 @@ prompts, proposals the user accepts in the UI, first evaluation set.
 
 ## After version 1
 
-Primum Studio (Tauri) · ESP32 autonomous node and conformance suite · Arduino satellite ·
-cloud (accounts, sync, licences, remote MCP) · built-in chat with the user's own key ·
-Home Assistant integration over MQTT · A/B system updates.
+Primum Studio (Tauri; decision 0058, its first step is made beside phases 6 to 8) · ESP32
+autonomous node and conformance suite · Arduino satellite · cloud (accounts, sync, licences,
+remote MCP) · built-in chat with the user's own key · Home Assistant integration over MQTT ·
+A/B system updates.
