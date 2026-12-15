@@ -90,6 +90,20 @@ main {
 
 .panel { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); }
 
+/* Primum Studio: the boards beside the screens, as a database client shows its
+   connections (decision 0060). In a browser the frame is no box at all. On a narrow window
+   the boards go above the screens. */
+.frame { display: contents; }
+.frame.workbench { flex: 1; display: flex; flex-wrap: wrap; align-items: stretch; }
+.workbench-side {
+  flex: 1 1 calc(var(--size-content) / 2);
+  padding: var(--space-4);
+  border-right: var(--size-rule-md) solid var(--rule);
+  background: var(--color-surface-raised);
+}
+.workbench > main { flex: 999 1 var(--size-content); margin: 0; }
+.board-address { display: block; font-family: var(--font-family-mono); overflow-wrap: anywhere; }
+
 /* Notices: a state color always comes with an icon and a word. */
 .notice {
   display: flex;

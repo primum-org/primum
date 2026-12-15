@@ -263,6 +263,10 @@ All notable changes to this project are documented here. The format follows
   board from another origin, paired as a program is: the token as `Authorization: Bearer`,
   and as a protocol of a WebSocket (`primum.bearer.<token>`). It is what lets Primum
   Studio show a board of the network. Every other page is refused as before.
+- In Primum Studio, the boards beside the screens: the local simulator and the boards of the
+  network it is paired with, each saying whether it still knows Studio. A board is
+  connected with its address and pairing code, and its token is kept in the system's
+  keychain by Studio.
 - `PRIMUM_SESSION_TOKEN`: a service started with it lets in only who sends that token, and
   nobody pairs with it. For a program that starts the service as a part of itself on a
   person's computer, in place of `--no-pairing`.
