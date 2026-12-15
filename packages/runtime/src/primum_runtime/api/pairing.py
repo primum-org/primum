@@ -13,11 +13,16 @@ site's page cannot make the browser send it, in a request or in a WebSocket). ``
 tells sites apart, not ports: a page served from another port of the board is the same
 site. So a request that says where it comes from (``Origin``, which a browser always sends
 across origins and with a WebSocket) must come from the service's own page.
+
+One other page is let in: a page of the computer its browser runs on
+(``primum_runtime.api.origins``), which is a program of that computer and pairs as one. It
+sends the token itself, never by the cookie: ``Authorization: Bearer`` in a request and,
+since a browser gives a WebSocket no headers, as one of the protocols it offers
+(``primum.bearer.<token>``, beside ``primum``).
 """
 
 import hmac
 from typing import Annotated
-from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, Response, WebSocketException
 from starlette.requests import HTTPConnection
@@ -29,6 +34,7 @@ from primum_runtime.api.models import (
     PairingBody,
     PairingRequest,
 )
+from primum_runtime.api.origins import is_own, of_this_computer
 from primum_runtime.errors import ErrorCode, PrimumError
 from primum_runtime.pairing import Device, Pairing
 
@@ -40,6 +46,10 @@ COOKIE_MAX_AGE_S = 400 * 24 * 60 * 60
 _BEARER = "bearer "
 # The close code of a WebSocket for a request that is refused (RFC 6455, 1008).
 WS_POLICY_VIOLATION = 1008
+# What a page offers as the protocols of a WebSocket to send its token: this one, which
+# the service takes, and its token after ``WS_BEARER``.
+WS_PROTOCOL = "primum"
+WS_BEARER = "primum.bearer."
 
 
 def _pairing(connection: HTTPConnection) -> Pairing | None:
@@ -47,11 +57,28 @@ def _pairing(connection: HTTPConnection) -> Pairing | None:
     return pairing
 
 
-def _token(connection: HTTPConnection) -> str | None:
+def _sent(connection: HTTPConnection) -> str | None:
+    """The token whoever asks sent itself, as a program does: a browser adds it to nothing
+    by its own."""
     authorization = connection.headers.get("authorization", "")
     if authorization.lower().startswith(_BEARER):
         return authorization[len(_BEARER) :].strip()
-    return connection.cookies.get(COOKIE)
+    for offered in connection.scope.get("subprotocols", ()):
+        if offered.startswith(WS_BEARER):
+            token: str = offered[len(WS_BEARER) :]
+            return token
+    return None
+
+
+def _token(connection: HTTPConnection) -> str | None:
+    sent = _sent(connection)
+    return connection.cookies.get(COOKIE) if sent is None else sent
+
+
+def protocol(connection: HTTPConnection) -> str | None:
+    """The protocol to open a WebSocket with: a browser that offered some closes one that
+    is opened with none of them."""
+    return WS_PROTOCOL if WS_PROTOCOL in connection.scope.get("subprotocols", ()) else None
 
 
 def _device(connection: HTTPConnection) -> Device | None:
@@ -88,7 +115,7 @@ def paired(connection: HTTPConnection) -> None:
     refused = None
     if not _known(connection):
         refused = PrimumError(ErrorCode.PAIRING_REQUIRED)
-    elif not _from_its_own_page(connection):
+    elif not _from_where_it_may(connection):
         refused = PrimumError(ErrorCode.REQUEST_ORIGIN_REFUSED)
     if refused is None:
         return
@@ -116,11 +143,15 @@ def _forgotten(connection: HTTPConnection) -> None:
     connection.app.state.tell_the_state()
 
 
-def _from_its_own_page(connection: HTTPConnection) -> bool:
-    """Whether a request that says where it comes from comes from this service's page. A
-    program says nothing, and has the token because it paired."""
+def _from_where_it_may(connection: HTTPConnection) -> bool:
+    """Whether a request that says where it comes from comes from this service's page, or
+    from a page of the computer its browser runs on that sent the token itself: the cookie
+    is for the service's own page only. A program says nothing, and has the token because
+    it paired."""
     origin = connection.headers.get("origin")
-    return origin is None or urlsplit(origin).netloc == connection.headers.get("host")
+    if origin is None or is_own(origin, connection.headers.get("host")):
+        return True
+    return _sent(connection) is not None and of_this_computer(origin)
 
 
 def _on(connection: HTTPConnection) -> Pairing:

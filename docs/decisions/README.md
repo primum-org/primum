@@ -66,6 +66,7 @@ A decision is never edited to say something else: write a new one that supersede
 | [0056](0056-what-explains-a-thing-is-in-a-bubble-and-what-warns-is-in-sight.md) | What is always true of a field or a section is help: behind an information icon after its name, shown in a bubble as wide as the form when pressed, pointed at or focused; what warns, what is missing and what a change will do stay in sight | Accepted |
 | [0057](0057-a-folder-is-moved-and-deleted-by-one-operation-that-names-it-by-its-path.md) | `move_folder` and `delete_folder` change every file under a folder, or none; a folder is named by its path, told as a disk tells it, and one moved where another is joins it under that one's name; the web UI no longer changes a folder file by file | Accepted |
 | [0058](0058-primum-studio-is-a-tauri-window-around-the-simulated-service-free-with-a-licence-notice.md) | Primum Studio is a Tauri window around the service of this repository, simulated, and its web UI; a board is a connection; the shell lives in its own repository; Studio is whole and free, shows a notice without a licence, and a licence is a signed file checked with no network | Accepted |
+| [0059](0059-a-page-of-the-computer-its-browser-runs-on-uses-a-board-as-a-program-does.md) | A page served from the computer its browser runs on (`127.0.0.1`, `localhost`) may use a board from another origin, paired as a program: its token as `Authorization: Bearer`, and as a protocol of a WebSocket; the cookie never crosses origins and every other page is refused as before | Accepted |
 
 ## Template
 

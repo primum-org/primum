@@ -25,7 +25,13 @@ from primum_runtime.api.models import (
     TraceBody,
     VariableValue,
 )
-from primum_runtime.api.pairing import WS_POLICY_VIOLATION, paired, still_paired, unpairings
+from primum_runtime.api.pairing import (
+    WS_POLICY_VIOLATION,
+    paired,
+    protocol,
+    still_paired,
+    unpairings,
+)
 from primum_runtime.api.projects import ProjectStore
 from primum_runtime.api.uploads import read_body
 from primum_runtime.control import Controller, State
@@ -176,7 +182,7 @@ async def trace_updates(websocket: WebSocket, after: int = 0) -> None:
     if after < 0:  # refused, as GET /api/trace refuses it: never taken as something else
         await websocket.close(code=WS_POLICY_VIOLATION)
         return
-    await websocket.accept()
+    await websocket.accept(subprotocol=protocol(websocket))
     news = asyncio.Event()
     news.set()  # what is there already
     unsubscribe = kept.subscribe(news.set)
@@ -268,7 +274,7 @@ async def state_updates(websocket: WebSocket) -> None:
     or out of reach closes nothing, and whoever listens can only tell by its silence."""
     deployment: Deployment = websocket.app.state.deployment
     broadcaster: StateBroadcaster = websocket.app.state.broadcaster
-    await websocket.accept()
+    await websocket.accept(subprotocol=protocol(websocket))
     # Subscribed before the current state is read, so no change falls in between.
     subscription = broadcaster.subscribe()
     tasks = {

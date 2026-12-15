@@ -259,6 +259,10 @@ All notable changes to this project are documented here. The format follows
 - `primum-runtime --stop-with-stdin`: the service stops, with every output safe, when its
   standard input is closed. For a program that starts the service as a part of itself and
   must not leave it running when it ends, however it ends.
+- A page served by the computer its browser runs on (`127.0.0.1`, `localhost`) may use a
+  board from another origin, paired as a program is: the token as `Authorization: Bearer`,
+  and as a protocol of a WebSocket (`primum.bearer.<token>`). It is what lets Primum
+  Studio show a board of the network. Every other page is refused as before.
 - `PRIMUM_SESSION_TOKEN`: a service started with it lets in only who sends that token, and
   nobody pairs with it. For a program that starts the service as a part of itself on a
   person's computer, in place of `--no-pairing`.

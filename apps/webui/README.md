@@ -29,8 +29,9 @@ uv run just ui-build     # build it into the runtime's package, which serves it 
   field by field (a project is kept with its problems, so a file may be anything) and
   builds the operation that makes a project what a form says; the board applies it.
 - **One place talks to the board**: `src/api/client.ts`. What it exports talks to the board
-  that serves the page; `serviceAt(address)` gives the same for a board at another address,
-  for a program that shows several (Primum Studio, decision 0058). `src/session.ts` keeps what this
+  that serves the page; `serviceAt(address, token)` gives the same for a board at another address,
+  with the token that board gave it when it paired, for a program that shows several
+  (Primum Studio, decisions 0058 and 0059). `src/session.ts` keeps what this
   device knows of it (paired, online, the last state) and comes back by itself when the
   connection is lost.
 - **Texts**: `t("key")` with the key written literally, so that the catalog test finds it.

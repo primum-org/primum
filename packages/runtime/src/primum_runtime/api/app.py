@@ -28,6 +28,7 @@ from primum_runtime.api.errors import install_error_handlers
 from primum_runtime.api.hardware import router as hardware_router
 from primum_runtime.api.limits import BodyLimit
 from primum_runtime.api.models import KnownHardwareBody
+from primum_runtime.api.origins import OtherOrigins
 from primum_runtime.api.pairing import router as pairing_router
 from primum_runtime.api.projects import ProjectStore
 from primum_runtime.api.projects import router as projects_router
@@ -153,6 +154,8 @@ def create_app(
     elif not config.pairing:
         log.warning("pairing is off: whoever reaches this service commands it")
     app.add_middleware(BodyLimit, uploads=UPLOADS)
+    # Added last, so around all: what is refused inside is marked as what is answered.
+    app.add_middleware(OtherOrigins)
     app.include_router(pairing_router)
     app.include_router(router)
     app.include_router(projects_router)
