@@ -21,7 +21,9 @@ import pytest
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals and pipes")
 
 TIMEOUT_S = 10
-STARTED = "Application startup complete"
+# What uvicorn says once it listens. "Application startup complete" comes before that: a
+# request made on reading it was refused, when nothing else delayed it.
+STARTED = "Uvicorn running on"
 READ_BYTES = 65536
 
 
