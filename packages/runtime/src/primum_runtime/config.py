@@ -69,6 +69,9 @@ class RuntimeConfig:
     # The API asks for a paired device (``primum_runtime.pairing``). Off for a laptop and
     # for tests, never on a board: whoever reaches the port commands it.
     pairing: bool = True
+    # Stop when standard input is closed: for a program that starts the service and must
+    # not leave it behind when it ends, however it ends (Primum Studio).
+    stop_with_stdin: bool = False
 
 
 def parse_config(argv: Sequence[str], env: Mapping[str, str]) -> RuntimeConfig:
@@ -135,6 +138,7 @@ def parse_config(argv: Sequence[str], env: Mapping[str, str]) -> RuntimeConfig:
         port=port,
         trust_clock=args.trust_clock,
         pairing=not args.no_pairing,
+        stop_with_stdin=args.stop_with_stdin,
     )
 
 
@@ -156,6 +160,7 @@ def _deployed(
         port=args.port,
         trust_clock=args.trust_clock,
         pairing=not args.no_pairing,
+        stop_with_stdin=args.stop_with_stdin,
         deployed=True,
     )
 
@@ -208,6 +213,7 @@ def _from_package(
         package=loaded.package,
         trust_clock=args.trust_clock,
         pairing=not args.no_pairing,
+        stop_with_stdin=args.stop_with_stdin,
     )
 
 
@@ -301,6 +307,14 @@ def _parser(env: Mapping[str, str]) -> argparse.ArgumentParser:
         default=_flag(env, "PRIMUM_NO_PAIRING"),
         help="let anyone who reaches the service use it, without the pairing code: for a "
         "laptop, never for a board (PRIMUM_NO_PAIRING=1)",
+    )
+    parser.add_argument(
+        "--stop-with-stdin",
+        action="store_true",
+        default=_flag(env, "PRIMUM_STOP_WITH_STDIN"),
+        help="stop when standard input is closed: for a program that starts the service, "
+        "keeps a pipe to it and must not leave it behind; never under systemd, which gives "
+        "it none (PRIMUM_STOP_WITH_STDIN=1)",
     )
     parser.add_argument(
         "--data-dir",

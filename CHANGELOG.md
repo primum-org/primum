@@ -256,6 +256,9 @@ All notable changes to this project are documented here. The format follows
 - The simulated service runs on Windows too (`primum-runtime --simulate --no-pairing
   --data-dir <folder>`): it keeps projects, builds and activates their packages and runs
   them, as on a Raspberry Pi. Pairing and real hardware remain for Linux.
+- `primum-runtime --stop-with-stdin`: the service stops, with every output safe, when its
+  standard input is closed. For a program that starts the service as a part of itself and
+  must not leave it running when it ends, however it ends.
 
 ### Changed
 
