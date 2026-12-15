@@ -19,6 +19,10 @@ log = logging.getLogger(__name__)
 
 # Exit status when the service could not start, or stopped without the safe state.
 EXIT_FAILED = 1
+# The inputs are listened to by watching a descriptor (``add_reader``), which the event loop
+# uvicorn takes on Windows cannot do: there the service runs on the one that can. Elsewhere
+# uvicorn chooses, as before.
+_LOOP = "asyncio:SelectorEventLoop" if sys.platform == "win32" else "auto"
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -30,7 +34,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return EXIT_FAILED
     app = create_app(config)
     server = uvicorn.Server(
-        uvicorn.Config(app, host=config.host, port=config.port, log_config=None)
+        uvicorn.Config(app, host=config.host, port=config.port, log_config=None, loop=_LOOP)
     )
     # On SIGINT or SIGTERM, uvicorn shuts the app down and then re-raises the signal, so the
     # process ends by it (what systemd expects) and never returns here; the lifespan has

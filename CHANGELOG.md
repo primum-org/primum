@@ -253,6 +253,9 @@ All notable changes to this project are documented here. The format follows
 - On the *Control* screen a setting is called by its label and moves by its step; the
   *Board* tab says when each package was stored, and its section is now called "What the
   board runs".
+- The simulated service runs on Windows too (`primum-runtime --simulate --no-pairing
+  --data-dir <folder>`): it keeps projects, builds and activates their packages and runs
+  them, as on a Raspberry Pi. Pairing and real hardware remain for Linux.
 
 ### Changed
 
