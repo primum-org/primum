@@ -608,3 +608,94 @@ def test_a_page_of_another_origin_cannot_use_the_cookie_of_a_paired_browser(
     assert (panic.status_code == 200, opened) == (taken, taken)
     if not taken:
         assert panic.json()["code"] == "request.origin_refused"
+
+
+SESSION = "a-secret-made-at-random-for-one-run-only"
+
+
+@contextmanager
+def _session_service(data_dir: Path, *options: str) -> Generator[TestClient]:
+    arguments = ["--simulate", "--pin", str(PIN), "--data-dir", str(data_dir), *options]
+    env = {"PRIMUM_SESSION_TOKEN": SESSION}
+    with TestClient(create_app(parse_config(arguments, env))) as client:
+        yield client
+
+
+@pytest.mark.parametrize("option", [(), ("--no-pairing",)])
+def test_a_service_with_a_session_token_lets_in_only_who_sends_it(
+    tmp_path: Path, option: tuple[str, ...]
+) -> None:
+    """With or without ``--no-pairing``: the token is what counts."""
+    with _session_service(tmp_path, *option) as client:
+        nobody = client.get("/api/status")
+        wrong = client.get("/api/status", headers={"Authorization": f"Bearer {SESSION}x"})
+        program = client.get("/api/status", headers={"Authorization": f"Bearer {SESSION}"})
+        client.cookies.set(COOKIE, SESSION)
+        browser = client.post("/api/panic")
+
+    assert (nobody.status_code, nobody.json()["code"]) == (401, "pairing.required")
+    assert (wrong.status_code, wrong.json()["code"]) == (401, "pairing.required")
+    assert (program.status_code, browser.status_code) == (200, 200)
+
+
+def test_a_websocket_is_opened_only_for_who_sends_the_session_token(tmp_path: Path) -> None:
+    with _session_service(tmp_path) as client:
+        with pytest.raises(WebSocketDisconnect), client.websocket_connect("/api/ws") as ws:
+            ws.receive_json()
+        client.cookies.set(COOKIE, SESSION)
+        with client.websocket_connect("/api/ws") as ws:
+            state = ws.receive_json()
+
+    assert "outputs" in state
+
+
+def test_nobody_pairs_with_a_service_that_has_a_session_token(tmp_path: Path) -> None:
+    """Its holder is asked for nothing, as with a service without pairing; anyone else is
+    told to pair, and cannot: there is no code."""
+    holder = {"Authorization": f"Bearer {SESSION}"}
+    with _session_service(tmp_path) as client:
+        stranger = client.get("/api/pairing")
+        asked = client.get("/api/pairing", headers=holder)
+        pair = client.post("/api/pairing", json={"code": "123456"})
+        devices = client.get("/api/pairing/devices", headers=holder)
+
+    assert stranger.json() == {"required": True, "device": None}
+    assert asked.json() == {"required": False, "device": None}
+    assert (pair.status_code, pair.json()["code"]) == (409, "pairing.off")
+    assert (devices.status_code, devices.json()["code"]) == (409, "pairing.off")
+    assert not (tmp_path / NAME).exists()
+
+
+def test_a_page_of_another_origin_cannot_use_the_session_token_of_a_browser(
+    tmp_path: Path,
+) -> None:
+    with _session_service(tmp_path) as client:
+        client.cookies.set(COOKIE, SESSION)
+        own = client.post("/api/panic", headers={"Origin": "http://testserver"})
+        other = client.post("/api/panic", headers={"Origin": "http://testserver:5173"})
+
+    assert own.status_code == 200
+    assert (other.status_code, other.json()["code"]) == (403, "request.origin_refused")
+
+
+def test_the_session_token_is_told_in_the_environment_only_and_is_never_shown() -> None:
+    config = parse_config(["--simulate", "--pin", "17"], {"PRIMUM_SESSION_TOKEN": SESSION})
+
+    assert config.session_token == SESSION
+    assert SESSION not in repr(config)
+    assert parse_config(["--simulate", "--pin", "17"], {}).session_token is None
+    assert (
+        parse_config(["--simulate", "--pin", "17"], {"PRIMUM_SESSION_TOKEN": ""}).session_token
+        is None
+    )
+    with pytest.raises(SystemExit):
+        parse_config(["--simulate", "--pin", "17", "--session-token", SESSION], {})
+
+
+def test_a_session_token_too_short_to_be_a_secret_is_refused(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    with pytest.raises(SystemExit):
+        parse_config(["--simulate", "--pin", "17"], {"PRIMUM_SESSION_TOKEN": "1234"})
+
+    assert "PRIMUM_SESSION_TOKEN is too short" in capsys.readouterr().err

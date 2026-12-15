@@ -259,6 +259,9 @@ All notable changes to this project are documented here. The format follows
 - `primum-runtime --stop-with-stdin`: the service stops, with every output safe, when its
   standard input is closed. For a program that starts the service as a part of itself and
   must not leave it running when it ends, however it ends.
+- `PRIMUM_SESSION_TOKEN`: a service started with it lets in only who sends that token, and
+  nobody pairs with it. For a program that starts the service as a part of itself on a
+  person's computer, in place of `--no-pairing`.
 
 ### Changed
 

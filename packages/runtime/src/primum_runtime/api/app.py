@@ -144,8 +144,13 @@ def create_app(
     app.state.projects = ProjectStore(projects, tell_the_state, trusted)
     # Read once: they ship with this version and are the same until another is installed.
     app.state.hardware = KnownHardwareBody.of(read_shipped())
-    app.state.pairing = Pairing(config.data_dir, time.monotonic) if config.pairing else None
-    if not config.pairing:
+    app.state.session_token = config.session_token
+    # A session token takes the place of pairing: there is no code, and no device to keep.
+    code = config.pairing and config.session_token is None
+    app.state.pairing = Pairing(config.data_dir, time.monotonic) if code else None
+    if config.session_token is not None:
+        log.info("only the holder of this run's session token is let in: nobody pairs")
+    elif not config.pairing:
         log.warning("pairing is off: whoever reaches this service commands it")
     app.add_middleware(BodyLimit, uploads=UPLOADS)
     app.include_router(pairing_router)

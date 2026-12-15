@@ -23,7 +23,7 @@ A simulated service has no real outputs and declares nothing.
 
 import argparse
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from primum_core.generated.model import Package
@@ -46,6 +46,9 @@ PULLS = tuple(pull.value for pull in Pull)
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8080
 DEFAULT_DATA_DIR = "/data"
+SESSION_ENV = "PRIMUM_SESSION_TOKEN"
+# What 16 random bytes are when written out: fewer could be guessed by trying.
+MIN_SESSION_TOKEN = 32
 _TRUE = frozenset({"1", "true", "yes", "on"})
 _FALSE = frozenset({"0", "false", "no", "off", ""})
 
@@ -72,6 +75,10 @@ class RuntimeConfig:
     # Stop when standard input is closed: for a program that starts the service and must
     # not leave it behind when it ends, however it ends (Primum Studio).
     stop_with_stdin: bool = False
+    # A secret of the program that started the service, for this run: only who sends it is
+    # let in, and nobody pairs. Instead of pairing, for a service that is a part of an app
+    # on a person's computer (Primum Studio).
+    session_token: str | None = field(default=None, repr=False)
 
 
 def parse_config(argv: Sequence[str], env: Mapping[str, str]) -> RuntimeConfig:
@@ -81,6 +88,13 @@ def parse_config(argv: Sequence[str], env: Mapping[str, str]) -> RuntimeConfig:
     """
     parser = _parser(env)
     args = parser.parse_args(argv)
+    # Never an option: what is on a command line is read by every user of the computer.
+    args.session_token = env.get(SESSION_ENV) or None
+    if args.session_token is not None and len(args.session_token) < MIN_SESSION_TOKEN:
+        parser.error(
+            f"{SESSION_ENV} is too short to be a secret: at least "
+            f"{MIN_SESSION_TOKEN} characters, made at random"
+        )
     package_path: Path | None = args.package
     if package_path is not None:
         return _from_package(package_path, args, parser)
@@ -139,6 +153,7 @@ def parse_config(argv: Sequence[str], env: Mapping[str, str]) -> RuntimeConfig:
         trust_clock=args.trust_clock,
         pairing=not args.no_pairing,
         stop_with_stdin=args.stop_with_stdin,
+        session_token=args.session_token,
     )
 
 
@@ -161,6 +176,7 @@ def _deployed(
         trust_clock=args.trust_clock,
         pairing=not args.no_pairing,
         stop_with_stdin=args.stop_with_stdin,
+        session_token=args.session_token,
         deployed=True,
     )
 
@@ -214,6 +230,7 @@ def _from_package(
         trust_clock=args.trust_clock,
         pairing=not args.no_pairing,
         stop_with_stdin=args.stop_with_stdin,
+        session_token=args.session_token,
     )
 
 

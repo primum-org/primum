@@ -95,6 +95,22 @@ with a simulated HAL, and for tests. It says so when it starts, `GET /api/pairin
 `required: false`, and pairing with it is refused (`pairing.off`, 409). A board is never
 run like that: `provision.sh` does not write it.
 
+## With a session token
+
+A service started with `PRIMUM_SESSION_TOKEN` in its environment is a part of the program
+that started it, on a person's computer: Primum Studio and its local board. It has no code
+and keeps no devices. It lets in whoever sends that token, as a paired device sends its
+own (the `primum_session` cookie, or `Authorization: Bearer`), and nobody else; a request
+that says where it comes from must still come from the service's own page.
+
+- The token is made at random by the program for each run, at least 32 characters; a
+  shorter one is refused when the service starts. It is told in the environment and has no
+  option: a command line is read by every user of the computer.
+- `GET /api/pairing` answers `required: false` to its holder and `required: true` to anyone
+  else, who cannot pair: `pairing.off` (409), as are the routes of devices.
+- It takes the place of pairing, with or without `--no-pairing`, and `pairing.json` is
+  neither read nor written.
+
 ## Not yet
 
 - The traffic is plain HTTP on the local network: whoever listens to it reads the code as it
