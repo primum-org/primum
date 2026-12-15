@@ -1,5 +1,6 @@
-// The one place that talks to the board: requests, and the WebSockets of its state and its
-// trace.
+// The one place that talks to a board: requests, and the WebSockets of its state and its
+// trace. A page served by a board talks to that board (`api` and the rest, below); a program
+// that shows several, as Primum Studio does, asks for each by its address (`serviceAt`).
 
 import type {
   DeviceBody,
@@ -64,20 +65,8 @@ export const UPLOAD_TIMEOUT_MS = 60000;
 // would know is that its request was lost.
 export const MAX_PROJECT_BYTES = 8 * 1024 * 1024;
 
-// The API is served next to the app, wherever the service puts both.
-const url = (path: string): URL => new URL(`api/${path}`, document.baseURI);
-
 type Arguments = Readonly<Record<string, number | boolean | string>>;
 const id = encodeURIComponent;
-
-function request<T>(method: string, path: string, body?: unknown, timeoutMs = COMMAND_TIMEOUT_MS): Promise<T> {
-  const init: RequestInit = { method };
-  if (body !== undefined) {
-    init.headers = JSON_HEADERS;
-    init.body = JSON.stringify(body);
-  }
-  return send<T>(url(path), init, timeoutMs);
-}
 
 async function send<T>(address: URL, init: RequestInit, timeoutMs: number): Promise<T> {
   const waiting = new AbortController();
@@ -108,77 +97,102 @@ async function send<T>(address: URL, init: RequestInit, timeoutMs: number): Prom
   );
 }
 
-function projectsUrl(replace: string | null): URL {
-  const address = url("projects");
-  if (replace !== null) address.searchParams.set("replace", replace);
-  return address;
+/** What a board is asked through. */
+export type Service = ReturnType<typeof serviceAt>;
+
+/** The service at `address`, where a board serves its page: its API is under it. With no
+ * address, the service that serves this page, wherever it puts both. */
+export function serviceAt(address?: string) {
+  // Read at each request, not once: a page says where it is served only when it is there.
+  const base = (): string => (address === undefined ? document.baseURI : address.replace(/\/*$/, "/"));
+  const url = (path: string): URL => new URL(`api/${path}`, base());
+
+  function request<T>(method: string, path: string, body?: unknown, timeoutMs = COMMAND_TIMEOUT_MS): Promise<T> {
+    const init: RequestInit = { method };
+    if (body !== undefined) {
+      init.headers = JSON_HEADERS;
+      init.body = JSON.stringify(body);
+    }
+    return send<T>(url(path), init, timeoutMs);
+  }
+
+  function projectsUrl(replace: string | null): URL {
+    const address = url("projects");
+    if (replace !== null) address.searchParams.set("replace", replace);
+    return address;
+  }
+
+  const api = {
+    pairing: () => request<PairingBody>("GET", "pairing"),
+    pair: (code: string, name: string) => request<PairedBody>("POST", "pairing", { code, name }),
+    unpair: () => request<PairingBody>("DELETE", "pairing"),
+    packages: () => request<PackagesBody>("GET", "package"),
+    /** Run a package the board keeps, by its hash: the staged one, or the previous one to go
+     * back to it. Everything stops first. */
+    activatePackage: (hash: string) =>
+      request<PackagesBody>("POST", "package/activate", { hash }, ACTIVATION_TIMEOUT_MS),
+    devices: () => request<DeviceBody[]>("GET", "pairing/devices"),
+    /** Forget a paired device: its token is worth nothing from now on. Answers with those left. */
+    forgetDevice: (device: string) => request<DeviceBody[]>("DELETE", `pairing/devices/${id(device)}`),
+    // Every command answers with the board's whole state after it.
+    /** Ask an output for one of the actions of its driver, with the arguments it takes by
+     * name. With a duration it is a test: the output goes to rest on its own after it. */
+    ask: (output: string, action: string, args: Arguments = {}, durationMs: number | null = null) =>
+      request<StateBody>("PUT", `outputs/${id(output)}`, { action, arguments: args, durationMs }),
+    /** Give an output a person holds back to the sequences. */
+    release: (output: string) => request<StateBody>("DELETE", `outputs/${id(output)}`),
+    startSequence: (sequence: string) => request<StateBody>("POST", `sequences/${id(sequence)}/start`),
+    stopSequence: (sequence: string) => request<StateBody>("POST", `sequences/${id(sequence)}/stop`),
+    /** Give a variable a value, of its type and within its limits: the board checks both. */
+    setVariable: (variable: string, value: number | boolean | string) =>
+      request<StateBody>("PUT", `variables/${id(variable)}`, { value }),
+    /** Make an event happen by hand: its automations act. */
+    fireEvent: (event: string) => request<StateBody>("POST", `events/${id(event)}/fire`),
+    projects: () => request<ProjectsBody>("GET", "projects"),
+    project: (project: string) => request<ProjectBody>("GET", `projects/${id(project)}`),
+    /** Give the board a project file. One it already keeps is replaced only when `replace`
+     * is the revision it has now: the board refuses it otherwise, saying that revision. */
+    storeProject: (file: Blob, replace: string | null = null) =>
+      send<ProjectBody>(projectsUrl(replace), { method: "PUT", body: file }, UPLOAD_TIMEOUT_MS),
+    /** Change a project with an operation, made on the revision this device saw. */
+    operate: (project: string, revision: string, operation: Operation) =>
+      request<ProjectBody>("POST", `projects/${id(project)}/operations`, { revision, operation }),
+    /** Build the package of a project as this device saw it, and leave it on the board to
+     * be activated. Nothing that runs changes. */
+    buildPackage: (project: string, revision: string) =>
+      request<PackagesBody>("POST", `projects/${id(project)}/package`, { revision }, BUILD_TIMEOUT_MS),
+    /** What a sequence of a project does started on its own, worked out by the board and
+     * moving nothing (docs/specs/preview.md). */
+    preview: (project: string, sequence: string) =>
+      request<PreviewBody>("GET", `projects/${id(project)}/sequences/${id(sequence)}/preview`),
+    /** The board profiles and the driver manifests of the version of Primum the board has. */
+    hardware: () => request<KnownHardware>("GET", "hardware"),
+    panic: () => request<StateBody>("POST", "panic"),
+    releasePanic: () => request<StateBody>("DELETE", "panic"),
+  };
+
+  /** Where the board gives a project as its `.primum` file: the address of a link, which the
+   * browser downloads by itself. */
+  const projectArchive = (project: string): string => url(`projects/${id(project)}/archive`).href;
+
+  /** The WebSocket of the board's state: the current one on connect, then every new one. */
+  function openStates(onState: (state: StateBody) => void, onClose: () => void): WebSocket {
+    return openSocket(url("ws"), onState, onClose);
+  }
+
+  /** The WebSocket of the board's trace: what it keeps above entry `after` on connect (also
+   * when that is nothing), then each new entry or entries as they are noted. */
+  function openTrace(after: number, onBody: (body: TraceBody) => void, onClose: () => void): WebSocket {
+    const address = url("trace/ws");
+    address.searchParams.set("after", String(after));
+    return openSocket(address, onBody, onClose);
+  }
+
+  return { api, projectArchive, openStates, openTrace };
 }
 
-export const api = {
-  pairing: () => request<PairingBody>("GET", "pairing"),
-  pair: (code: string, name: string) => request<PairedBody>("POST", "pairing", { code, name }),
-  unpair: () => request<PairingBody>("DELETE", "pairing"),
-  packages: () => request<PackagesBody>("GET", "package"),
-  /** Run a package the board keeps, by its hash: the staged one, or the previous one to go
-   * back to it. Everything stops first. */
-  activatePackage: (hash: string) =>
-    request<PackagesBody>("POST", "package/activate", { hash }, ACTIVATION_TIMEOUT_MS),
-  devices: () => request<DeviceBody[]>("GET", "pairing/devices"),
-  /** Forget a paired device: its token is worth nothing from now on. Answers with those left. */
-  forgetDevice: (device: string) => request<DeviceBody[]>("DELETE", `pairing/devices/${id(device)}`),
-  // Every command answers with the board's whole state after it.
-  /** Ask an output for one of the actions of its driver, with the arguments it takes by
-   * name. With a duration it is a test: the output goes to rest on its own after it. */
-  ask: (output: string, action: string, args: Arguments = {}, durationMs: number | null = null) =>
-    request<StateBody>("PUT", `outputs/${id(output)}`, { action, arguments: args, durationMs }),
-  /** Give an output a person holds back to the sequences. */
-  release: (output: string) => request<StateBody>("DELETE", `outputs/${id(output)}`),
-  startSequence: (sequence: string) => request<StateBody>("POST", `sequences/${id(sequence)}/start`),
-  stopSequence: (sequence: string) => request<StateBody>("POST", `sequences/${id(sequence)}/stop`),
-  /** Give a variable a value, of its type and within its limits: the board checks both. */
-  setVariable: (variable: string, value: number | boolean | string) =>
-    request<StateBody>("PUT", `variables/${id(variable)}`, { value }),
-  /** Make an event happen by hand: its automations act. */
-  fireEvent: (event: string) => request<StateBody>("POST", `events/${id(event)}/fire`),
-  projects: () => request<ProjectsBody>("GET", "projects"),
-  project: (project: string) => request<ProjectBody>("GET", `projects/${id(project)}`),
-  /** Give the board a project file. One it already keeps is replaced only when `replace`
-   * is the revision it has now: the board refuses it otherwise, saying that revision. */
-  storeProject: (file: Blob, replace: string | null = null) =>
-    send<ProjectBody>(projectsUrl(replace), { method: "PUT", body: file }, UPLOAD_TIMEOUT_MS),
-  /** Change a project with an operation, made on the revision this device saw. */
-  operate: (project: string, revision: string, operation: Operation) =>
-    request<ProjectBody>("POST", `projects/${id(project)}/operations`, { revision, operation }),
-  /** Build the package of a project as this device saw it, and leave it on the board to
-   * be activated. Nothing that runs changes. */
-  buildPackage: (project: string, revision: string) =>
-    request<PackagesBody>("POST", `projects/${id(project)}/package`, { revision }, BUILD_TIMEOUT_MS),
-  /** What a sequence of a project does started on its own, worked out by the board and
-   * moving nothing (docs/specs/preview.md). */
-  preview: (project: string, sequence: string) =>
-    request<PreviewBody>("GET", `projects/${id(project)}/sequences/${id(sequence)}/preview`),
-  /** The board profiles and the driver manifests of the version of Primum the board has. */
-  hardware: () => request<KnownHardware>("GET", "hardware"),
-  panic: () => request<StateBody>("POST", "panic"),
-  releasePanic: () => request<StateBody>("DELETE", "panic"),
-};
-
-/** Where the board gives a project as its `.primum` file: the address of a link, which the
- * browser downloads by itself. */
-export const projectArchive = (project: string): string => url(`projects/${id(project)}/archive`).href;
-
-/** The WebSocket of the board's state: the current one on connect, then every new one. */
-export function openStates(onState: (state: StateBody) => void, onClose: () => void): WebSocket {
-  return openSocket(url("ws"), onState, onClose);
-}
-
-/** The WebSocket of the board's trace: what it keeps above entry `after` on connect (also
- * when that is nothing), then each new entry or entries as they are noted. */
-export function openTrace(after: number, onBody: (body: TraceBody) => void, onClose: () => void): WebSocket {
-  const address = url("trace/ws");
-  address.searchParams.set("after", String(after));
-  return openSocket(address, onBody, onClose);
-}
+/** The board that serves this page. */
+export const { api, projectArchive, openStates, openTrace } = serviceAt();
 
 function openSocket<T>(address: URL, onMessage: (body: T) => void, onClose: () => void): WebSocket {
   address.protocol = address.protocol === "https:" ? "wss:" : "ws:";
