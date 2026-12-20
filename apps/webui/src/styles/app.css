@@ -102,6 +102,8 @@ main {
   background: var(--color-surface-raised);
 }
 .workbench > main { flex: 999 1 var(--size-content); margin: 0; }
+.board-open { padding: 0 var(--space-2); font-weight: 600; }
+.bar-board { margin-left: auto; text-align: right; font-weight: 600; }
 .board-address { display: block; font-family: var(--font-family-mono); overflow-wrap: anywhere; }
 
 /* Notices: a state color always comes with an icon and a word. */

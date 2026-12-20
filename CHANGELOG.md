@@ -267,6 +267,8 @@ All notable changes to this project are documented here. The format follows
   network it is paired with, each saying whether it still knows Studio. A board is
   connected with its address and pairing code, and its token is kept in the system's
   keychain by Studio.
+- In Primum Studio, a board of the network is opened from the list of boards: the screens
+  become that board's, and the bar above them says which board they are of.
 - `PRIMUM_SESSION_TOKEN`: a service started with it lets in only who sends that token, and
   nobody pairs with it. For a program that starts the service as a part of itself on a
   person's computer, in place of `--no-pairing`.
