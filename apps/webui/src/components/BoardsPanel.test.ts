@@ -2,6 +2,7 @@ import en from "@i18n/en.json";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import { forgetOpened, open, openChosen } from "@/board";
 import BoardsPanel from "@/components/BoardsPanel.vue";
 import { Catalog, useCatalog } from "@/i18n";
 import { ShellRefusal, type Connection, type Shell } from "@/studio";
@@ -12,7 +13,10 @@ const NATIVITY: Connection = { id: "c2", name: "Nativity", address: "http://192.
 
 enableAutoUnmount(afterEach);
 beforeEach(() => useCatalog(new Catalog("en", en)));
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  forgetOpened();
+});
 
 interface Asked {
   readonly url: string;
@@ -185,7 +189,7 @@ test("forgetting a board asks first, saying the board still knows Studio, then t
   const view = mount(BoardsPanel, { props: { shell } });
   await flushPromises();
 
-  await view.findAll("li")[1]?.get(".row-controls button").trigger("click");
+  await view.get('[aria-label="Forget Shop window"]').trigger("click");
   expect(shell.forget).not.toHaveBeenCalled();
   expect(view.get(".confirm").text()).toContain("The board keeps this computer in its paired devices");
 
@@ -210,4 +214,33 @@ test("a list the shell cannot read is said, and the local simulator is still the
 
   expect(view.get("[role=alert]").text()).toContain("could not read or write its list of boards");
   expect(view.findAll("li")).toHaveLength(1);
+});
+
+test("a board that knows Studio is opened from its row; one that does not, or is out of reach, is not", async () => {
+  network((url) => (url.host === "primum.local:8080" ? knows() : new TypeError("unreachable")));
+  const view = mount(BoardsPanel, { props: { shell: shellWith([SHOP, NATIVITY], { c1: "t1", c2: "t2" }) } });
+  await flushPromises();
+
+  const rows = view.findAll("li");
+  // The screens are of the local board: it says so and has nothing to open.
+  expect(rows[0]?.attributes("aria-current")).toBe("true");
+  expect(rows[0]?.find("button").exists()).toBe(false);
+  expect(view.get('[aria-label="Open Nativity"]').attributes("disabled")).toBeDefined();
+  expect(view.get('[aria-label="Open Shop window"]').attributes("disabled")).toBeUndefined();
+  // Opening starts the page over, which a test cannot: what it would do is in board.test.ts.
+});
+
+test("with a board of the network in the screens, its row says so and the local one is opened from its own", async () => {
+  network(() => knows());
+  const shell = shellWith([SHOP, NATIVITY], { c1: "t1", c2: "t2" });
+  open("c1", () => {});
+  await openChosen(shell);
+  const view = mount(BoardsPanel, { props: { shell } });
+  await flushPromises();
+
+  const rows = view.findAll("li");
+  expect(rows.map((row) => row.attributes("aria-current"))).toEqual([undefined, "true", undefined]);
+  expect(rows[1]?.text()).toContain("In the screens");
+  expect(view.find('[aria-label="Open Shop window"]').exists()).toBe(false);
+  expect(view.find('[aria-label="Open Local simulator"]').exists()).toBe(true);
 });

@@ -3,10 +3,12 @@
 // the local simulator, which is the board serving this page, and the boards of the network
 // Studio is paired with. A board is added by pairing with it here, as a program does
 // (decision 0059): its code once, and the token it gives kept by the shell in the system's
-// keychain. Opening a board's projects is the next step of the layout, not this panel's.
+// keychain. A board that knows Studio is opened from here: the screens become its own, and
+// the page starts over for it (decision 0061).
 import { nextTick, onMounted, ref } from "vue";
 
 import { ApiError, serviceAt } from "@/api/client";
+import { open as show, opened } from "@/board";
 import ProblemNotice from "@/components/ProblemNotice.vue";
 import { t } from "@/i18n";
 import { problemOfAsking, type Problem } from "@/problem";
@@ -35,6 +37,8 @@ const addressInvalid = ref(false);
 const formRefusal = ref<ShellRefusal | null>(null);
 
 const confirming = ref<string | null>(null);
+// The board the screens are of: it does not change while the page lives.
+const shown = opened();
 const heading = ref<HTMLElement | null>(null);
 
 async function load(): Promise<void> {
@@ -135,6 +139,8 @@ async function forget(connection: Connection): Promise<void> {
   try {
     connections.value = await props.shell.forget(connection.id);
     refusal.value = null;
+    // The screens were of the board forgotten: back to the local one.
+    if (shown?.id === connection.id) show(null);
   } catch (failure) {
     refusal.value = shellRefusal(failure);
   } finally {
@@ -190,17 +196,38 @@ onMounted(load);
       </div>
     </section>
     <ul>
-      <li class="row">
+      <li class="row" :aria-current="shown === null ? 'true' : undefined">
         <span class="row-name">{{ t("boards.local") }}</span>
         <span class="row-state secondary">{{ t("boards.local_state") }}</span>
+        <span v-if="shown === null" class="board-open">{{ t("boards.opened") }}</span>
+        <div v-else class="row-controls">
+          <button
+            class="button" type="button" :disabled="busy"
+            :aria-label="t('boards.open_of', { name: t('boards.local') })" @click="show(null)"
+          >
+            {{ t("boards.open") }}
+          </button>
+        </div>
       </li>
-      <li v-for="connection in connections ?? []" :key="connection.id" class="row" :data-reach="reach[connection.id]">
+      <li
+        v-for="connection in connections ?? []" :key="connection.id" class="row" :data-reach="reach[connection.id]"
+        :aria-current="shown?.id === connection.id ? 'true' : undefined"
+      >
         <span class="row-name">
           {{ connection.name }}
           <span class="secondary board-address">{{ connection.address }}</span>
         </span>
         <span class="row-state secondary" role="status">{{ reachText(connection.id) }}</span>
+        <span v-if="shown?.id === connection.id" class="board-open">{{ t("boards.opened") }}</span>
         <div class="row-controls">
+          <!-- Only a board that has just said it knows Studio: another has nothing to show. -->
+          <button
+            v-if="shown?.id !== connection.id" class="button" type="button"
+            :disabled="busy || reach[connection.id] !== 'paired'"
+            :aria-label="t('boards.open_of', { name: connection.name })" @click="show(connection.id)"
+          >
+            {{ t("boards.open") }}
+          </button>
           <button
             class="button" type="button" :disabled="busy || confirming !== null"
             :aria-label="t('boards.forget_of', { name: connection.name })" @click="confirming = connection.id"

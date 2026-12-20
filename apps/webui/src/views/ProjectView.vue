@@ -9,7 +9,7 @@
 import { computed, provide, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
 
-import { api, ApiError, projectArchive } from "@/api/client";
+import { api, ApiError, archiveByLink, projectArchive, projectFile } from "@/api/client";
 import type { ProjectBody } from "@/api/types";
 import AppIcon from "@/components/AppIcon.vue";
 import AutomationsPart from "@/components/AutomationsPart.vue";
@@ -86,6 +86,27 @@ async function load(): Promise<void> {
     // when the board is back.
     const asking = problemOfAsking(failure);
     problem.value = asking === "offline" ? null : asking;
+  }
+}
+
+// A board this page is paired with by a token gives the file to a request, not to a link:
+// it is asked for and handed to the browser as a download.
+const downloading = ref(false);
+async function download(): Promise<void> {
+  downloading.value = true;
+  try {
+    const file = await projectFile(props.id);
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(file);
+    link.download = file.name;
+    link.click();
+    URL.revokeObjectURL(link.href);
+    problem.value = null;
+  } catch (failure) {
+    if (failure instanceof ApiError && failure.unpaired) await forgotten(false);
+    else problem.value = problemOfAsking(failure);
+  } finally {
+    downloading.value = false;
   }
 }
 
@@ -190,9 +211,12 @@ const name = computed(() => project.value?.name ?? t("projects.unnamed"));
           <span class="notice-text">{{ t("editor.invalid", { count: errors }) }}</span>
         </p>
         <p class="secondary">{{ t("editor.not_running") }}</p>
-        <a class="button" :href="projectArchive(project.id)" download>
+        <a v-if="archiveByLink" class="button" :href="projectArchive(project.id)" download>
           {{ t("editor.download") }}
         </a>
+        <button v-else class="button" type="button" :disabled="downloading" @click="download">
+          {{ t("editor.download") }}
+        </button>
       </div>
 
       <!-- Not kept out of sight as the parts are: it holds nothing typed, and it asks the

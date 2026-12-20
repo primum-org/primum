@@ -1,6 +1,7 @@
 // The one place that talks to a board: requests, and the WebSockets of its state and its
-// trace. A page served by a board talks to that board (`api` and the rest, below); a program
-// that shows several, as Primum Studio does, asks for each by its address (`serviceAt`).
+// trace. A page talks to one board (`api` and the rest, below): the one that serves it,
+// unless it is told another before it starts (`talkTo`), as Primum Studio does with a board
+// of the network. Any other is asked by its address (`serviceAt`).
 
 import type {
   DeviceBody,
@@ -71,7 +72,7 @@ export const MAX_PROJECT_BYTES = 8 * 1024 * 1024;
 type Arguments = Readonly<Record<string, number | boolean | string>>;
 const id = encodeURIComponent;
 
-async function send<T>(address: URL, init: RequestInit, timeoutMs: number): Promise<T> {
+async function reach(address: URL, init: RequestInit, timeoutMs: number): Promise<Response> {
   const waiting = new AbortController();
   let late = false;
   const timer = setTimeout(() => {
@@ -79,20 +80,27 @@ async function send<T>(address: URL, init: RequestInit, timeoutMs: number): Prom
     waiting.abort();
   }, timeoutMs);
   init.signal = waiting.signal;
-  let response: Response;
   try {
-    response = await fetch(address, init);
+    return await fetch(address, init);
   } catch (cause) {
     if (late) throw new UnansweredError("the board did not answer in time", { cause });
     throw new OfflineError("the board did not answer", { cause });
   } finally {
     clearTimeout(timer);
   }
+}
+
+async function send<T>(address: URL, init: RequestInit, timeoutMs: number): Promise<T> {
+  const response = await reach(address, init, timeoutMs);
   // An unexpected failure may not be JSON: its HTTP status stands in for the code.
   const payload: unknown = await response.json().catch(() => null);
   if (response.ok) return payload as T;
+  throw refusal(response, payload);
+}
+
+function refusal(response: Response, payload: unknown): ApiError {
   const error = payload as Partial<RefusalBody> | null;
-  throw new ApiError(
+  return new ApiError(
     response.status,
     error?.code ?? `http.${response.status}`,
     error?.params ?? {},
@@ -184,8 +192,20 @@ export function serviceAt(address?: string, token?: string) {
   };
 
   /** Where the board gives a project as its `.primum` file: the address of a link, which the
-   * browser downloads by itself. */
+   * browser downloads by itself. Only of a service with no token (`archiveByLink`): a link
+   * sends none. */
   const projectArchive = (project: string): string => url(`projects/${id(project)}/archive`).href;
+  const archiveByLink = token === undefined;
+
+  /** A project as its `.primum` file, asked for as everything else is: what a page paired
+   * by a token downloads, since a link would be answered that it is not paired. */
+  async function projectFile(project: string): Promise<File> {
+    const init: RequestInit = { method: "GET", ...(paired && { headers: paired }) };
+    const response = await reach(url(`projects/${id(project)}/archive`), init, UPLOAD_TIMEOUT_MS);
+    if (!response.ok) throw refusal(response, await response.json().catch(() => null));
+    const named = /filename="([^"]+)"/.exec(response.headers.get("Content-Disposition") ?? "");
+    return new File([await response.blob()], named?.[1] ?? `${project}.primum`);
+  }
 
   /** The WebSocket of the board's state: the current one on connect, then every new one. */
   function openStates(onState: (state: StateBody) => void, onClose: () => void): WebSocket {
@@ -200,11 +220,18 @@ export function serviceAt(address?: string, token?: string) {
     return openSocket(address, protocols, onBody, onClose);
   }
 
-  return { api, projectArchive, openStates, openTrace };
+  return { api, projectArchive, archiveByLink, projectFile, openStates, openTrace };
 }
 
-/** The board that serves this page. */
-export const { api, projectArchive, openStates, openTrace } = serviceAt();
+/** The board this page talks to: the one that serves it, until `talkTo` says another. */
+export let { api, projectArchive, archiveByLink, projectFile, openStates, openTrace } = serviceAt();
+
+/** Talk to the board at `address` from now on, paired with it by `token`. Called before the
+ * app starts and never after: what a screen holds of a board must not be shown, or sent,
+ * as another's. To change boards the page starts over (`board.ts`). */
+export function talkTo(address: string, token: string): void {
+  ({ api, projectArchive, archiveByLink, projectFile, openStates, openTrace } = serviceAt(address, token));
+}
 
 function openSocket<T>(
   address: URL,

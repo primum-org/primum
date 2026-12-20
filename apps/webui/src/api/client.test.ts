@@ -153,3 +153,30 @@ test("a WebSocket has no headers: the token is offered as one of its protocols",
   const withToken = ["primum", "primum.bearer.the-token"];
   expect(offered).toEqual([withToken, withToken, []]);
 });
+
+test("a board paired by a token gives a project file to a request, named as the board names it", async () => {
+  const fetched = vi.fn(
+    async () => new Response("zip", { headers: { "Content-Disposition": 'attachment; filename="p1.primum"' } }),
+  );
+  vi.stubGlobal("fetch", fetched);
+  const shop = serviceAt("http://192.168.1.40:8080", "the-token");
+
+  const file = await shop.projectFile("p1");
+
+  expect(shop.archiveByLink).toBe(false);
+  expect(serviceAt().archiveByLink).toBe(true);
+  expect(file.name).toBe("p1.primum");
+  expect(await file.text()).toBe("zip");
+  const [url, init] = fetched.mock.calls[0] as unknown as [URL, RequestInit];
+  expect(String(url)).toBe("http://192.168.1.40:8080/api/projects/p1/archive");
+  expect(init.headers).toEqual({ Authorization: "Bearer the-token" });
+});
+
+test("a project file the board refuses is the refusal, not a file of it", async () => {
+  vi.stubGlobal("fetch", async () => answer(404, { code: "project.unknown", params: {} }));
+
+  const refused = await serviceAt("http://192.168.1.40:8080", "t").projectFile("p1").catch((error: unknown) => error);
+
+  expect(refused).toBeInstanceOf(ApiError);
+  expect(refused).toMatchObject({ status: 404, code: "project.unknown" });
+});

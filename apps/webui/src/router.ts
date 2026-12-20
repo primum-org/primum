@@ -3,6 +3,7 @@
 
 import { createRouter, createWebHashHistory, type Router } from "vue-router";
 
+import { leave } from "@/board";
 import { itemOf, partOf } from "@/parts";
 import { mustPair, refreshPairing, session } from "@/session";
 import ActivityView from "@/views/ActivityView.vue";
@@ -35,6 +36,8 @@ export function createAppRouter(): Router {
     // A board that cannot say is not a reason to stop here: every screen says why above
     // its content, and that it is being asked again.
     if (session.pairing === null && session.problem === null) await refreshPairing();
+    // A board of the network is not paired from the pairing screen: the page starts over.
+    if (mustPair() && leave()) return false;
     if (mustPair()) return to.name === "pair" ? true : { name: "pair" };
     return to.name === "pair" ? { name: "control" } : true;
   });
