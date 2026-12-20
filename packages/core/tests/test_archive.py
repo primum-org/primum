@@ -26,7 +26,7 @@ def _zip(entries: dict[str, bytes]) -> bytes:
     with zipfile.ZipFile(content, "w") as packed:
         for name, data in entries.items():
             entry = zipfile.ZipInfo(name)
-            # As another program may have written it: on Windows `ZipInfo` turns a `\\` into a `/`.
+            # As another program may have written it: on Windows `ZipInfo` turns a `\` into a `/`.
             entry.filename = name
             packed.writestr(entry, data)
     return content.getvalue()
@@ -140,6 +140,9 @@ def test_a_mistake_of_ours_while_reading_is_not_taken_for_a_damaged_archive(
         "./a.sec",
         "C:/a.sec",
         "scenes\\a.sec",
+        "scenes\\",
+        # The zip library drops what follows the zero: taken by the rest, it would be another file.
+        "a.vars\x00../outside.vars",
         "a.sec ",
         "a.sec.",
         "a\n.sec",
