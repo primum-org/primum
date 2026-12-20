@@ -43,3 +43,23 @@ jobs:
       # The same command contributors run: lint, types, architecture, generated files, tests.
       - name: just check
         run: uv run just check
+
+  # The simulated service is what Primum Studio runs on a person's computer (decision 0058):
+  # the tests run where it does. What is of Linux alone (systemd, sysfs, the Pi's scripts)
+  # skips itself, each saying why.
+  windows:
+    name: Python tests on Windows
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install
+        run: uv sync --locked
+
+      - name: Tests
+        run: uv run pytest

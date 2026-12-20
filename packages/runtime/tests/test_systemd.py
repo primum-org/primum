@@ -2,11 +2,16 @@
 
 import asyncio
 import socket
+import sys
 from pathlib import Path
 
 import pytest
 
 from primum_runtime import systemd
+
+unix_sockets = pytest.mark.skipif(
+    sys.platform == "win32", reason="systemd and its datagram sockets are Linux's"
+)
 
 
 def _listener(path: Path) -> socket.socket:
@@ -16,6 +21,7 @@ def _listener(path: Path) -> socket.socket:
     return listener
 
 
+@unix_sockets
 def test_a_state_reaches_the_socket_systemd_gave(tmp_path: Path) -> None:
     address = tmp_path / "notify"
     with _listener(address) as listener:
@@ -29,6 +35,7 @@ def test_outside_systemd_nothing_is_sent_and_nothing_fails() -> None:
     assert not systemd.notifier({})(systemd.READY)
 
 
+@unix_sockets
 def test_a_socket_that_is_gone_is_not_a_reason_to_die(tmp_path: Path) -> None:
     notify = systemd.notifier({"NOTIFY_SOCKET": str(tmp_path / "gone")})
 

@@ -255,7 +255,8 @@ All notable changes to this project are documented here. The format follows
   board runs".
 - The simulated service runs on Windows too (`primum-runtime --simulate --no-pairing
   --data-dir <folder>`): it keeps projects, builds and activates their packages and runs
-  them, as on a Raspberry Pi. Pairing and real hardware remain for Linux.
+  them, as on a Raspberry Pi, and pairs with its pairing code. Real hardware remains for
+  Linux.
 - `primum-runtime --stop-with-stdin`: the service stops, with every output safe, when its
   standard input is closed. For a program that starts the service as a part of itself and
   must not leave it running when it ends, however it ends.
@@ -267,6 +268,8 @@ All notable changes to this project are documented here. The format follows
   network it is paired with, each saying whether it still knows Studio. A board is
   connected with its address and pairing code, and its token is kept in the system's
   keychain by Studio.
+- A project file is refused when the name of one of its files has a character of value
+  zero in it; what came after it was dropped, and the file taken by the rest of its name.
 - In Primum Studio, a board of the network is opened from the list of boards: the screens
   become that board's, and the bar above them says which board they are of.
 - `PRIMUM_SESSION_TOKEN`: a service started with it lets in only who sends that token, and

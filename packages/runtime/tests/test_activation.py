@@ -820,6 +820,10 @@ def test_a_service_whose_active_package_no_longer_reads_starts_empty_and_says_wh
     assert str(tmp_path) not in json.dumps(packages)
 
 
+# More beats than an activation lasts, at one every 10 ms.
+MANY_BEATS = 1000
+
+
 def test_the_state_said_again_after_an_activation_is_of_what_runs_now(tmp_path: Path) -> None:
     """What runs changes under an open WebSocket: the state it goes on saying is never
     that of a controller that is gone."""
@@ -829,9 +833,13 @@ def test_the_state_said_again_after_an_activation_is_of_what_runs_now(tmp_path: 
     ):
         assert ws.receive_json()["outputs"] == []
         _give(client, FIRST)
-        seen = [ws.receive_json() for _ in range(6)]  # the change, then beats
+        # Beats said while the package was being activated, of the board with nothing on
+        # it, may still be on their way: however many, on a slow machine.
+        waited = (ws.receive_json() for _ in range(MANY_BEATS))
+        changed = next(state for state in waited if state["outputs"])
+        seen = [changed, *(ws.receive_json() for _ in range(5))]  # the change, then beats
 
-    assert [output["name"] for output in seen[-1]["outputs"]] == ["LED"]
+    assert [[output["name"] for output in state["outputs"]] for state in seen] == [["LED"]] * 6
     assert len({state["revision"] for state in seen}) == 6
 
 

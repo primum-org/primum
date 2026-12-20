@@ -2,6 +2,7 @@
 nothing from anyone else."""
 
 import stat
+import sys
 import threading
 import time
 from collections.abc import Generator, Iterator, Sequence
@@ -24,6 +25,10 @@ from primum_runtime.errors import ErrorCode, PrimumError
 from primum_runtime.pairing import LOCK_S, MAX_ATTEMPTS, MAX_LOCK_S, NAME, Pairing
 
 PIN = 17
+
+posix_only = pytest.mark.skipif(
+    sys.platform == "win32", reason="owners, modes and root are POSIX's"
+)
 
 
 class _Clock:
@@ -58,6 +63,7 @@ def test_a_board_makes_its_code_once_and_keeps_it(tmp_path: Path, clock: _Clock)
     assert Pairing(tmp_path, clock).code() == code
 
 
+@posix_only
 def test_only_its_owner_reads_what_is_kept(pairing: Pairing, tmp_path: Path) -> None:
     pairing.pair(pairing.code(), "phone")
 
@@ -215,6 +221,7 @@ def test_a_code_that_cannot_be_kept_is_an_error_with_a_code(tmp_path: Path, cloc
     assert error.value.code is ErrorCode.PAIRING_UNWRITABLE
 
 
+@posix_only
 def test_a_file_written_by_another_user_is_handed_to_the_owner_of_the_data(
     pairing: Pairing, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -561,6 +568,7 @@ def test_an_error_never_tells_a_client_where_the_board_keeps_its_files(tmp_path:
     assert str(tmp_path) not in failed.text
 
 
+@posix_only
 def test_the_command_says_to_run_it_as_root_and_shows_no_traceback(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, clock: _Clock
 ) -> None:

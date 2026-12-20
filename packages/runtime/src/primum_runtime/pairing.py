@@ -203,7 +203,11 @@ class Pairing:
 
 def _give_to_the_owner_of(directory: Path, file: Path) -> None:
     """The file is the service's to read: written by another user (root running
-    ``primum-pairing``), it is handed to whoever owns the data directory."""
+    ``primum-pairing``), it is handed to whoever owns the data directory. Windows has no
+    such owners: there the file is whose the folder it is written in is, by its permissions
+    (a person's own data folder, for the local board of Primum Studio)."""
+    if os.name == "nt":
+        return
     owner = directory.stat()
     if owner.st_uid != os.geteuid():
         os.chown(file, owner.st_uid, owner.st_gid)

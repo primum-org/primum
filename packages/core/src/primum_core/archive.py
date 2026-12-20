@@ -137,14 +137,16 @@ def _unpacking() -> Generator[None]:
 def _files(content: bytes, max_bytes: int) -> Iterator[tuple[PurePosixPath, bytes]]:
     with _unpacking():
         archive = zipfile.ZipFile(BytesIO(content))
-        entries = [entry for entry in archive.infolist() if not entry.is_dir()]
+        # By the name as the archive has it, as every other check: on Windows `is_dir`
+        # takes a name that ends in `\` for a folder too.
+        entries = [entry for entry in archive.infolist() if not entry.orig_filename.endswith("/")]
     if len(entries) > MAX_FILES:
         raise _RefusedError(Issue(CoreErrorCode.ARCHIVE_TOO_MANY_FILES, {"max": MAX_FILES}))
     taken = Taken()
     left = max_bytes
     for entry in entries:
         path = _safe_path(entry)
-        if issue := taken.add(path, entry.filename):
+        if issue := taken.add(path, entry.orig_filename):
             raise _RefusedError(issue)
         with _unpacking():
             data = _read(archive, entry, left, max_bytes)
@@ -155,7 +157,9 @@ def _files(content: bytes, max_bytes: int) -> Iterator[tuple[PurePosixPath, byte
 def _safe_path(entry: zipfile.ZipInfo) -> PurePosixPath:
     """The path of an entry inside the project's folder, on any system: relative, with no
     ``..``, no name a Windows folder cannot hold, and a plain file, not a link."""
-    name = entry.filename
+    # As the archive has it: on Windows `zipfile` turns every `\` of `filename` into a `/`,
+    # and a name refused everywhere else would be taken there.
+    name = entry.orig_filename
     # No type at all is what a program that knows nothing of Unix writes: a plain file.
     plain = stat.S_IFMT(entry.external_attr >> 16) in {stat.S_IFREG, 0}
     if not plain or entry.flag_bits & ENCRYPTED or not is_safe_name(name):

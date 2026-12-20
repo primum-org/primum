@@ -3,6 +3,7 @@
 import errno
 import os
 import stat
+import sys
 from collections.abc import Callable
 from pathlib import Path
 
@@ -11,6 +12,8 @@ import pytest
 from primum_runtime.errors import PrimumError
 from primum_runtime.hal import pwm_sysfs
 from primum_runtime.hal.pwm_sysfs import SysfsPwmChannel, find_pwm_chip
+
+pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="sysfs is Linux's")
 
 DEVICE = "fe20c000.pwm"
 
@@ -75,7 +78,9 @@ def _write_and_act_as_the_kernel(
     monkeypatch.setattr(pwm_sysfs, "_write", write_and_act)
 
 
-not_as_root = pytest.mark.skipif(os.geteuid() == 0, reason="root may write anything")
+# Asked only where there is such a thing as root: the module is skipped on Windows.
+_ROOT = sys.platform != "win32" and os.geteuid() == 0
+not_as_root = pytest.mark.skipif(_ROOT, reason="root may write anything")
 
 
 @pytest.fixture
