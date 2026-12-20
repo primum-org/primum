@@ -114,6 +114,10 @@ let anyone, with any wrong code, forget every device and change the code.
 
 Run without the right to read the data, `primum-pairing` says so and to run it as root.
 
+On Windows, where the simulated service runs on a person's computer, there are no such
+owners and no root: the file is read by whoever may read the folder it is in, and nothing
+is handed to anyone. A data directory there is to be a folder of the person's own.
+
 ## Without pairing
 
 `--no-pairing` (`PRIMUM_NO_PAIRING=1`) starts a service that asks for nothing: for a laptop

@@ -103,7 +103,11 @@ def test_check_gpio_users_passes_when_nothing_drives_gpio(tmp_path: Path) -> Non
     assert result.returncode == 0, result.stderr
 
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="checks what happens without root")
+# Asked only where there is such a thing as root: the module is skipped on Windows.
+_ROOT = sys.platform != "win32" and os.geteuid() == 0
+
+
+@pytest.mark.skipif(_ROOT, reason="checks what happens without root")
 def test_check_gpio_users_refuses_to_run_without_root() -> None:
     env = {key: value for key, value in os.environ.items() if key != "PROC"}
     result = subprocess.run(  # noqa: S603

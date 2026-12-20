@@ -1,6 +1,7 @@
 """The HTTP API and the WebSocket, through FastAPI's test client and the simulated HAL."""
 
 import socket
+import sys
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
@@ -85,6 +86,10 @@ ON = {
     "projects": 0,
     "revision": ANY,  # which state is the later one: not what a state holds
 }
+
+unix_sockets = pytest.mark.skipif(
+    sys.platform == "win32", reason="systemd and its datagram sockets are Linux's"
+)
 
 
 @pytest.fixture
@@ -385,6 +390,7 @@ def test_a_simulated_service_declares_nothing(hal: SimulatedHal, tmp_path: Path)
         assert list(tmp_path.iterdir()) == []
 
 
+@unix_sockets
 def test_systemd_is_told_when_the_service_is_ready_and_when_it_stops(
     hal: SimulatedHal, tmp_path: Path
 ) -> None:

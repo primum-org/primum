@@ -25,7 +25,10 @@ def _zip(entries: dict[str, bytes]) -> bytes:
     content = BytesIO()
     with zipfile.ZipFile(content, "w") as packed:
         for name, data in entries.items():
-            packed.writestr(zipfile.ZipInfo(name), data)
+            entry = zipfile.ZipInfo(name)
+            # As another program may have written it: on Windows `ZipInfo` turns a `\\` into a `/`.
+            entry.filename = name
+            packed.writestr(entry, data)
     return content.getvalue()
 
 

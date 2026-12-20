@@ -267,6 +267,10 @@ All notable changes to this project are documented here. The format follows
   network it is paired with, each saying whether it still knows Studio. A board is
   connected with its address and pairing code, and its token is kept in the system's
   keychain by Studio.
+- The simulated service pairs on Windows: its pairing code and devices are kept there too,
+  and `primum-pairing` shows the code.
+- A project file with a `\` in the name of one of its files is refused on Windows as it is
+  everywhere else; there it was taken as a folder.
 - In Primum Studio, a board of the network is opened from the list of boards: the screens
   become that board's, and the bar above them says which board they are of.
 - `PRIMUM_SESSION_TOKEN`: a service started with it lets in only who sends that token, and

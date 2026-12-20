@@ -55,11 +55,13 @@ def differences(files: dict[Path, bytes], target: Path) -> list[str]:
     """What is missing, stale or extra in ``target``, as paths relative to it."""
     present = {path.resolve() for path in target.rglob("*") if path.is_file()}
     problems = [
-        f"missing or stale: {path.relative_to(target.resolve())}"
+        f"missing or stale: {path.relative_to(target.resolve()).as_posix()}"
         for path, content in files.items()
         if path not in present or path.read_bytes() != content
     ]
-    problems += [f"extra: {path.relative_to(target.resolve())}" for path in present - set(files)]
+    problems += [
+        f"extra: {path.relative_to(target.resolve()).as_posix()}" for path in present - set(files)
+    ]
     return sorted(problems)
 
 
