@@ -90,13 +90,16 @@ main {
 
 .panel { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); }
 
-/* Primum Studio: the boards beside the screens, as a database client shows its
-   connections (decision 0060). In a browser the frame is no box at all. On a narrow window
-   the boards go above the screens. */
+/* Primum Studio (decisions 0060 and 0062). In a browser the frame is no box at all. In
+   Studio the boards, and the projects of the one shown, are beside the screens; on a
+   window too narrow for both they go above them. */
 .frame { display: contents; }
 .frame.workbench { flex: 1; display: flex; flex-wrap: wrap; align-items: stretch; }
 .workbench-side {
   flex: 1 1 calc(var(--size-content) / 2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
   padding: var(--space-4);
   border-right: var(--size-rule-md) solid var(--rule);
   background: var(--color-surface-raised);
@@ -105,6 +108,57 @@ main {
 .board-open { padding: 0 var(--space-2); font-weight: 600; }
 .bar-board { margin-left: auto; text-align: right; font-weight: 600; }
 .board-address { display: block; font-family: var(--font-family-mono); overflow-wrap: anywhere; }
+/* The projects of the board shown, each a line that opens it; the one open is said as
+   the screen shown is, by the signal blue and a rule on its side. */
+.tree-link {
+  display: flex;
+  align-items: center;
+  min-height: var(--size-row-md);
+  padding: 0 var(--space-3);
+  border-left: var(--size-rule-strong) solid transparent;
+  color: var(--color-text-primary);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.tree-link:hover { background: var(--color-surface-sunken); }
+.tree-link[aria-current="page"] { border-left-color: var(--color-brand-primary); color: var(--color-brand-primary); font-weight: 600; }
+/* The bar of Studio holds what a phone has at its bottom: the screens by name, in a line,
+   and the panic button, in sight on every screen. A bar too narrow for all wraps. */
+.studio .bar { flex-wrap: wrap; }
+.bar > .tabs { position: static; flex: 1 1 auto; height: auto; border-top: 0; background: none; }
+.bar .tab {
+  flex: none;
+  flex-direction: row;
+  gap: var(--space-2);
+  min-height: var(--size-touch-target);
+  padding: 0 var(--space-3);
+  border-top: 0;
+  border-bottom: var(--size-rule-strong) solid transparent;
+}
+.bar .tab[aria-current="page"] { border-bottom-color: var(--color-brand-primary); }
+.bar .bar-panic {
+  --panic-chamfer: var(--size-panic-chamfer-md);
+  width: auto;
+  min-height: var(--size-transport-md);
+  padding: 0 var(--space-5);
+  font-size: var(--font-size-sm);
+}
+/* The one in the bar is the panic button of every screen: Control shows no second one. */
+.studio .panic-area { display: none; }
+/* A window as wide as a desk (a media query takes no custom property: 60rem is the side
+   plus a screen of the width a phone gives it): the bar and the side stay in place and the
+   screen scrolls under them, twice as wide as on a phone at most, so that a form is still
+   read as one. */
+@media (min-width: 60rem) {
+  .studio #app { height: 100dvh; }
+  .studio .frame.workbench { flex-wrap: nowrap; min-height: 0; }
+  .studio .workbench-side { flex: none; width: calc(var(--size-content) * 0.6); overflow-y: auto; }
+  /* The side is narrower than a phone: the name of a board takes a line, and what is said
+     of it and its buttons go under it. */
+  .studio .workbench-side .row-name { flex-basis: 100%; }
+  .studio .workbench > main { flex: 1; min-width: 0; max-width: none; padding: var(--space-6); overflow-y: auto; }
+  .studio .workbench > main > * { width: 100%; max-width: calc(var(--size-content) * 2); }
+}
 
 /* Notices: a state color always comes with an icon and a word. */
 .notice {
