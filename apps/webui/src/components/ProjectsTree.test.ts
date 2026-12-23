@@ -1,8 +1,11 @@
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { afterEach, expect, test, vi } from "vitest";
 
+import en from "@i18n/en.json";
+
 import type { KeptProject } from "@/api/types";
 import ProjectsTree from "@/components/ProjectsTree.vue";
+import { Catalog, useCatalog } from "@/i18n";
 import { createAppRouter } from "@/router";
 import { session } from "@/session";
 import { board, json, state } from "@/testing/board";
@@ -103,4 +106,17 @@ test("a board that has forgotten this device is said so", async () => {
   await flushPromises();
 
   expect(session.refused).toBe("unpaired");
+});
+
+test("a board that answers with an error is not said to be asked still", async () => {
+  useCatalog(new Catalog("en", en));
+  Object.assign(session, { online: true, state: state() });
+  vi.stubGlobal("fetch", async () => json({ code: "internal.error", params: {} }, 500));
+  const router = createAppRouter();
+  await router.push("/");
+  const view = mount(ProjectsTree, { global: { plugins: [router] } });
+  await flushPromises();
+
+  expect(view.text()).not.toContain("Asking the board for its projects");
+  expect(view.find("[role=alert]").exists()).toBe(true);
 });

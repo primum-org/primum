@@ -123,10 +123,13 @@ main {
 .tree-link:hover { background: var(--color-surface-sunken); }
 .tree-link[aria-current="page"] { border-left-color: var(--color-brand-primary); color: var(--color-brand-primary); font-weight: 600; }
 /* The bar of Studio holds what a phone has at its bottom: the screens by name, in a line,
-   and the panic button. It stays at the top of the window at every width, above anything
-   a screen places over itself: the only panic button is never scrolled away. A bar too
-   narrow for all wraps, and so do the names in it. */
-.studio .bar { position: sticky; top: 0; z-index: 3; flex-wrap: wrap; }
+   and the panic button. A bar too narrow for all wraps, and so do the names in it. */
+.studio .bar { flex-wrap: wrap; }
+/* The bar is no part of what scrolls, at any width: the page of Studio is as tall as its
+   window and what is under the bar scrolls by itself. So the only panic button is never
+   scrolled away, and what takes the focus is never brought under the bar. */
+.studio #app { height: 100dvh; }
+.studio .frame.workbench { min-height: 0; overflow-y: auto; }
 .bar > .tabs { position: static; flex: 1 1 auto; flex-wrap: wrap; height: auto; border-top: 0; background: none; }
 .bar .tab {
   flex: none;
@@ -156,13 +159,15 @@ main {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+/* The screen scrolls as a whole: nothing in it gives its height up to what is beside it
+   (a strip that scrolls sideways would otherwise shrink to nothing under a long part). */
+.studio .workbench > main > * { flex-shrink: 0; }
 /* A window as wide as a desk (a media query takes no custom property: 60rem is
-   --size-side plus --size-content, and the room around them): the bar and the side stay in place and the
-   screen scrolls under them, twice as wide as on a phone at most, so that a form is still
-   read as one. */
+   --size-side plus --size-content, and the room around them): the side stays in place too,
+   and the screen scrolls beside it, twice as wide as on a phone at most, so that a form
+   is still read as one. */
 @media (min-width: 60rem) {
-  .studio #app { height: 100dvh; }
-  .studio .frame.workbench { flex-wrap: nowrap; min-height: 0; }
+  .studio .frame.workbench { flex-wrap: nowrap; overflow-y: hidden; }
   .studio .workbench-side { flex: none; width: var(--size-side); overflow-y: auto; }
   /* The side is narrower than a phone: the name of a board takes a line, and what is said
      of it and its buttons go under it. */

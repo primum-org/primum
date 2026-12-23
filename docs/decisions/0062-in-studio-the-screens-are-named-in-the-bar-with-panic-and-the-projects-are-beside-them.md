@@ -21,8 +21,8 @@ left. Open: what of the page changes in Studio, and what stays the phone's.
 - **The side holds the boards and, under them, the projects of the board the screens are
   of**, each a link to it, the one open marked. Giving a project file, and what is said of
   each project, stay in the Projects screen.
-- **The bar stays at the top of the window at every width**: the only panic button is
-  never scrolled away.
+- **The bar stays at the top of the window at every width**, as no part of what scrolls:
+  the only panic button is never scrolled away, and what takes the focus is never under it.
 - **On a window as wide as a desk the side stays in place too, and the screen scrolls
   under the bar and beside it.** A screen is at most twice as wide as on a phone, so that a form is
   still read as one. On a narrower window the side goes above the screens, as it did.
