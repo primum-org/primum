@@ -33,7 +33,9 @@ rules of 0007 still hold).
 - Sizes (`size.*`) follow the brandbook's density table: `--size-touch-target` (44 px),
   `--size-control-{sm,md,touch}`, `--size-row-{md,touch}`, `--size-transport-{md,touch}`,
   `--size-panic-touch` and its chamfer, `--size-icon-{16,20,24,32}`, `--size-focus-ring-{md,touch}`,
-  `--size-rule-{md,strong}` and `--size-content` (the width of a single-column page).
+  `--size-rule-{md,strong}`, `--size-content` (the width of a single-column page) and, for
+  Primum Studio, `--size-content-wide` (the most a screen takes on a desk) and `--size-side`
+  (the boards and projects beside it).
 - Property names follow the token path: `color.semantic.danger` → `--color-semantic-danger`,
   `font.size.md` → `--font-size-md`, `radius.md` → `--radius-md`, `space.3` → `--space-3`.
 - **Never hard-code a HEX value, font or size** in the UI: use the properties.

@@ -37,12 +37,14 @@ const panic = () => command(api.panic());
       <span v-if="board" class="secondary board-address">{{ board.address }}</span>
     </p>
     <button
-      v-if="shell !== null && paired" class="panic bar-panic" type="button" :title="t('panic.description')"
-      @click="panic"
+      v-if="shell !== null && paired" class="panic bar-panic" type="button"
+      aria-describedby="bar-panic-description" :title="t('panic.description')" @click="panic"
     >
       <AppIcon name="i-panic" />
       <span>{{ t("panic.button") }}</span>
     </button>
+    <!-- What the button does, for who does not see the bubble a pointer brings. -->
+    <p v-if="shell !== null && paired" id="bar-panic-description" class="unseen">{{ t("panic.description") }}</p>
   </header>
   <div class="frame" :class="{ workbench: shell !== null }">
     <aside v-if="shell !== null && paired" class="workbench-side">

@@ -40,6 +40,9 @@ test("in Studio the bar holds the screens and the panic button, and the side the
   expect(view.find(".workbench-side #tree-heading").exists()).toBe(true);
   expect(document.documentElement.classList.contains("studio")).toBe(true);
 
+  const described = view.get(".bar-panic").attributes("aria-describedby");
+  expect(view.get(`#${described}`).text()).toBe("Turns every output off and stops accepting commands.");
+
   await view.get(".bar-panic").trigger("click");
   await flushPromises();
   expect(asked).toContainEqual({ method: "POST", path: "/api/panic", body: undefined });

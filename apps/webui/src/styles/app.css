@@ -113,7 +113,7 @@ main {
 .tree-link {
   display: flex;
   align-items: center;
-  min-height: var(--size-row-md);
+  min-height: var(--size-touch-target);
   padding: 0 var(--space-3);
   border-left: var(--size-rule-strong) solid transparent;
   color: var(--color-text-primary);
@@ -123,9 +123,11 @@ main {
 .tree-link:hover { background: var(--color-surface-sunken); }
 .tree-link[aria-current="page"] { border-left-color: var(--color-brand-primary); color: var(--color-brand-primary); font-weight: 600; }
 /* The bar of Studio holds what a phone has at its bottom: the screens by name, in a line,
-   and the panic button, in sight on every screen. A bar too narrow for all wraps. */
-.studio .bar { flex-wrap: wrap; }
-.bar > .tabs { position: static; flex: 1 1 auto; height: auto; border-top: 0; background: none; }
+   and the panic button. It stays at the top of the window at every width, above anything
+   a screen places over itself: the only panic button is never scrolled away. A bar too
+   narrow for all wraps, and so do the names in it. */
+.studio .bar { position: sticky; top: 0; z-index: 3; flex-wrap: wrap; }
+.bar > .tabs { position: static; flex: 1 1 auto; flex-wrap: wrap; height: auto; border-top: 0; background: none; }
 .bar .tab {
   flex: none;
   flex-direction: row;
@@ -145,19 +147,28 @@ main {
 }
 /* The one in the bar is the panic button of every screen: Control shows no second one. */
 .studio .panic-area { display: none; }
-/* A window as wide as a desk (a media query takes no custom property: 60rem is the side
-   plus a screen of the width a phone gives it): the bar and the side stay in place and the
+/* Said to who listens to the page, shown to nobody. */
+.unseen {
+  position: absolute;
+  width: var(--size-rule-md);
+  height: var(--size-rule-md);
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* A window as wide as a desk (a media query takes no custom property: 60rem is
+   --size-side plus --size-content, and the room around them): the bar and the side stay in place and the
    screen scrolls under them, twice as wide as on a phone at most, so that a form is still
    read as one. */
 @media (min-width: 60rem) {
   .studio #app { height: 100dvh; }
   .studio .frame.workbench { flex-wrap: nowrap; min-height: 0; }
-  .studio .workbench-side { flex: none; width: calc(var(--size-content) * 0.6); overflow-y: auto; }
+  .studio .workbench-side { flex: none; width: var(--size-side); overflow-y: auto; }
   /* The side is narrower than a phone: the name of a board takes a line, and what is said
      of it and its buttons go under it. */
   .studio .workbench-side .row-name { flex-basis: 100%; }
   .studio .workbench > main { flex: 1; min-width: 0; max-width: none; padding: var(--space-6); overflow-y: auto; }
-  .studio .workbench > main > * { width: 100%; max-width: calc(var(--size-content) * 2); }
+  .studio .workbench > main > * { width: 100%; max-width: var(--size-content-wide); }
 }
 
 /* Notices: a state color always comes with an icon and a word. */

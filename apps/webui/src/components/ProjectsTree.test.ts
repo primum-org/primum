@@ -68,3 +68,39 @@ test("a board that does not answer leaves the list as it was", async () => {
   await flushPromises();
   expect(view.findAll("a")).toHaveLength(1);
 });
+
+test("an answer that comes after a later one is dropped", async () => {
+  const { view } = await treeAt("/", SHOP);
+  const answers: ((kept: KeptProject[]) => void)[] = [];
+  vi.stubGlobal(
+    "fetch",
+    () => new Promise<Response>((answer) => answers.push((kept) => answer(json({ projects: kept })))),
+  );
+
+  session.state = state({ projects: 2 });
+  await flushPromises();
+  session.state = state({ projects: 3 });
+  await flushPromises();
+  const [earlier, later] = answers;
+  later?.([SHOP, NAMELESS]);
+  await flushPromises();
+  earlier?.([SHOP]);
+  await flushPromises();
+
+  expect(answers).toHaveLength(2);
+  expect(view.findAll("a")).toHaveLength(2);
+});
+
+test("a board that has forgotten this device is said so", async () => {
+  await treeAt("/", SHOP);
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL) =>
+    String(input).endsWith("/api/pairing")
+      ? json({ required: true, device: null })
+      : json({ code: "pairing.required", params: {} }, 401),
+  );
+
+  session.state = state({ projects: 4 });
+  await flushPromises();
+
+  expect(session.refused).toBe("unpaired");
+});
