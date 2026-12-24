@@ -156,3 +156,15 @@ test("an entry whose cause is no longer held starts a chain of its own", () => {
 
   expect(lines).toEqual([{ entry: entry(7, { cause: 3 }), depth: 0 }]);
 });
+
+test("shown in two places, the trace is followed once, until the last one goes", () => {
+  followTrace();
+  followTrace();
+  expect(FakeSocket.opened).toHaveLength(1);
+
+  unfollowTrace();
+  expect(last().closed).toBe(false);
+
+  unfollowTrace();
+  expect(last().closed).toBe(true);
+});

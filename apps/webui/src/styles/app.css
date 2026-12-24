@@ -104,7 +104,11 @@ main {
   border-right: var(--size-rule-md) solid var(--rule);
   background: var(--color-surface-raised);
 }
-.workbench > main { flex: 999 1 var(--size-content); margin: 0; }
+/* What is beside the boards: the open projects, the screen, and the panel under it. In a
+   browser it is no box at all, as the frame. */
+.work { display: contents; }
+.workbench > .work { flex: 999 1 var(--size-content); min-width: 0; display: flex; flex-direction: column; }
+.workbench main { margin: 0; }
 .board-open { padding: 0 var(--space-2); font-weight: 600; }
 .bar-board { margin-left: auto; text-align: right; font-weight: 600; }
 .board-address { display: block; font-family: var(--font-family-mono); overflow-wrap: anywhere; }
@@ -159,9 +163,75 @@ main {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+/* The projects that are open (decision 0063), each a tab as wide as its name with a
+   button to close it; the one in sight is said as the screen shown is. More than fit are
+   reached by scrolling the strip sideways. */
+.open-tabs {
+  flex: none;
+  display: flex;
+  overflow-x: auto;
+  border-bottom: var(--size-rule-md) solid var(--rule);
+  background: var(--color-surface-raised);
+}
+.open-tab {
+  flex: none;
+  display: flex;
+  align-items: stretch;
+  border-right: var(--size-rule-md) solid var(--rule);
+  border-bottom: var(--size-rule-strong) solid transparent;
+}
+.open-tab.shown { border-bottom-color: var(--color-brand-primary); background: var(--color-surface-base); }
+.open-link {
+  display: flex;
+  align-items: center;
+  min-height: var(--size-touch-target);
+  padding: 0 var(--space-2) 0 var(--space-4);
+  color: var(--color-text-primary);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.open-link[aria-current="page"] { color: var(--color-brand-primary); font-weight: 600; }
+.open-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--size-touch-target);
+  min-height: var(--size-touch-target);
+  border: 0;
+  background: none;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+.open-close:hover { color: var(--color-text-primary); background: var(--color-surface-sunken); }
+.open-close > .icon { width: var(--size-icon-16); height: var(--size-icon-16); }
+/* Under the screens (decision 0063): the problems of the project in sight and what the
+   board did. Its bar is always there; what it shows takes a part of the window at most
+   and scrolls by itself. */
+.work-panel { flex: none; border-top: var(--size-rule-md) solid var(--rule); background: var(--color-surface-raised); }
+.work-panel-bar { display: flex; }
+.work-panel-tab {
+  min-height: var(--size-touch-target);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-top: var(--size-rule-strong) solid transparent;
+  background: none;
+  color: var(--color-text-primary);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.work-panel-tab[aria-expanded="true"] { border-top-color: var(--color-brand-primary); color: var(--color-brand-primary); }
+.work-panel-body {
+  max-height: var(--size-panel);
+  overflow-y: auto;
+  padding: var(--space-3) var(--space-4);
+  border-top: var(--size-rule-md) solid var(--rule);
+  background: var(--color-surface-base);
+}
 /* The screen scrolls as a whole: nothing in it gives its height up to what is beside it
    (a strip that scrolls sideways would otherwise shrink to nothing under a long part). */
-.studio .workbench > main > * { flex-shrink: 0; }
+.studio .workbench main > * { flex-shrink: 0; }
 /* A window as wide as a desk (a media query takes no custom property: 60rem is
    --size-side plus --size-content, and the room around them): the side stays in place too,
    and the screen scrolls beside it, twice as wide as on a phone at most, so that a form
@@ -172,8 +242,9 @@ main {
   /* The side is narrower than a phone: the name of a board takes a line, and what is said
      of it and its buttons go under it. */
   .studio .workbench-side .row-name { flex-basis: 100%; }
-  .studio .workbench > main { flex: 1; min-width: 0; max-width: none; padding: var(--space-6); overflow-y: auto; }
-  .studio .workbench > main > * { width: 100%; max-width: var(--size-content-wide); }
+  .studio .workbench > .work { flex: 1; min-height: 0; }
+  .studio .workbench main { flex: 1; min-height: 0; max-width: none; padding: var(--space-6); overflow-y: auto; }
+  .studio .workbench main > * { width: 100%; max-width: var(--size-content-wide); }
 }
 
 /* Notices: a state color always comes with an icon and a word. */
