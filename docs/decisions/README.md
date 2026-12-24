@@ -70,6 +70,7 @@ A decision is never edited to say something else: write a new one that supersede
 | [0060](0060-studio-keeps-its-boards-in-the-shell-and-their-tokens-in-the-keychain.md) | Primum Studio keeps its boards in the shell, their tokens in the system's keychain; the page pairs and the shell keeps; only the page of its local board, at the exact origin of this run, may ask for them; the boards are beside the screens | Accepted |
 | [0061](0061-the-screens-are-of-one-board-chosen-before-the-page-starts.md) | In Primum Studio the screens are of one board, chosen before the page starts: opening another starts the page over; the window keeps which board and never its token; a board that forgets Studio is left for the local one; a project of a board paired by token is downloaded by a request | Accepted |
 | [0062](0062-in-studio-the-screens-are-named-in-the-bar-with-panic-and-the-projects-are-beside-them.md) | In Primum Studio, and only there, the page is laid out for a desk: the screens by name and the panic button in the bar, the boards and the projects of the board shown beside the screens, which scroll under them at up to twice a phone's width | Accepted |
+| [0063](0063-in-studio-a-project-stays-open-in-a-tab-and-a-panel-under-the-screens-says-its-problems-and-the-trace.md) | In Primum Studio a project looked at stays open in a tab, kept as it was left until the tab is closed, and a panel under the screens shows the problems of the project in sight or what the board did | Accepted |
 
 ## Template
 

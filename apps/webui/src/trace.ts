@@ -24,6 +24,9 @@ export const trace = reactive({
 let socket: WebSocket | null = null;
 let retry: ReturnType<typeof setTimeout> | null = null;
 let stopWatching: WatchStopHandle | null = null;
+// How many show the trace now (a screen, and in Primum Studio the panel under them): it
+// is followed once for all, and let go when the last one goes.
+let followers = 0;
 
 /** The number of the newest entry this device has; 0 for none. */
 const lastHeld = (): number => trace.entries.at(-1)?.number ?? 0;
@@ -49,7 +52,8 @@ export function takeTrace(body: TraceBody): boolean {
 /** Follow the trace for as long as a screen shows it: from what is new since the last
  * entry held, and again whenever the board is back after it was out of reach. */
 export function followTrace(): void {
-  stopWatching?.();
+  followers += 1;
+  if (followers > 1) return;
   // The trace says nothing while the board does nothing: whether the board is there is the
   // state's to tell, by its beat. Gone, the trace is let go; back, it is asked for again.
   stopWatching = watch(
@@ -61,6 +65,8 @@ export function followTrace(): void {
 
 /** Stop following the trace. What was sent stays, for the next time it is followed. */
 export function unfollowTrace(): void {
+  followers = Math.max(0, followers - 1);
+  if (followers > 0) return;
   stopWatching?.();
   stopWatching = null;
   close();

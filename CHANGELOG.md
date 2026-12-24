@@ -275,6 +275,9 @@ All notable changes to this project are documented here. The format follows
 - In Primum Studio the page is laid out for a desk: the screens by name and the panic
   button in the bar, on every screen, and the projects of the board shown under the boards,
   each a step away.
+- In Primum Studio a project stays open in a tab, with what was typed in it, while another
+  screen or project is looked at; a panel under the screens shows the problems of the
+  project in sight and what the board did.
 - `PRIMUM_SESSION_TOKEN`: a service started with it lets in only who sends that token, and
   nobody pairs with it. For a program that starts the service as a part of itself on a
   person's computer, in place of `--no-pairing`.

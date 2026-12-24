@@ -6,7 +6,7 @@
 // next to the form it came from; one made on a project that changed meanwhile is not made,
 // and the project is read again. No change of the project changes what the board runs:
 // that is asked for apart, in two steps (DeployPanel).
-import { computed, provide, ref, watch } from "vue";
+import { computed, onActivated, onDeactivated, onUnmounted, provide, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
 
 import { api, ApiError, archiveByLink, projectArchive, projectFile } from "@/api/client";
@@ -28,6 +28,7 @@ import { useFolders } from "@/folders";
 import type { Operation } from "@/generated/formats";
 import { t } from "@/i18n";
 import { askKnown, known } from "@/known";
+import { named, shownProject } from "@/openProjects";
 import type { Part } from "@/parts";
 import { problemOfAsking, problemOfOrder, type Problem } from "@/problem";
 import { errorsOf, manifestOf } from "@/project";
@@ -174,6 +175,31 @@ async function apply(operation: Operation): Promise<Outcome> {
   }
 }
 
+// In Primum Studio a project stays open in its tab while another screen is looked at
+// (decision 0063): it is kept as it is, out of sight. What only the one in sight does
+// (asking how it stands on the board, saying its problems under the screens) stops then.
+const inSight = ref(true);
+onActivated(() => (inSight.value = true));
+onDeactivated(() => (inSight.value = false));
+
+// The id this screen said was in sight, to take back only what it said itself.
+let said: string | null = null;
+function unsay(): void {
+  if (said !== null && shownProject.value?.id === said) shownProject.value = null;
+  said = null;
+}
+watch(
+  [inSight, project],
+  ([seen, now]) => {
+    if (now !== null) named(now.id, now.name);
+    if (!seen || now === null) return unsay();
+    shownProject.value = { id: now.id, problems: now.problems };
+    said = now.id;
+  },
+  { immediate: true },
+);
+onUnmounted(unsay);
+
 const manifest = computed(() => (project.value === null ? null : manifestOf(project.value)));
 const errors = computed(() => (project.value === null ? 0 : errorsOf(project.value)));
 const name = computed(() => project.value?.name ?? t("projects.unnamed"));
@@ -219,9 +245,9 @@ const name = computed(() => project.value?.name ?? t("projects.unnamed"));
         </button>
       </div>
 
-      <!-- Not kept out of sight as the parts are: it holds nothing typed, and it asks the
-           board for its packages while it is there. -->
-      <DeployPanel v-if="part === 'summary'" :project="project" @stale="load" />
+      <!-- Not kept out of sight as the parts are, nor with a project left open in its tab:
+           it holds nothing typed, and it asks the board for its packages while it is there. -->
+      <DeployPanel v-if="part === 'summary' && inSight" :project="project" @stale="load" />
 
       <section class="list" aria-labelledby="project-heading">
         <h2 id="project-heading">{{ t("editor.project") }}</h2>
