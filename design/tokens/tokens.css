@@ -46,6 +46,8 @@
   --size-focus-ring-md: 2px;
   --size-focus-ring-touch: 3px;
   --size-content: 560px;
+  --size-content-wide: 1120px;
+  --size-side: 336px;
   --size-rule-md: 1px;
   --size-rule-strong: 2px;
   --motion-fast: 100ms;

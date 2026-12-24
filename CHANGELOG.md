@@ -272,6 +272,9 @@ All notable changes to this project are documented here. The format follows
   zero in it; what came after it was dropped, and the file taken by the rest of its name.
 - In Primum Studio, a board of the network is opened from the list of boards: the screens
   become that board's, and the bar above them says which board they are of.
+- In Primum Studio the page is laid out for a desk: the screens by name and the panic
+  button in the bar, on every screen, and the projects of the board shown under the boards,
+  each a step away.
 - `PRIMUM_SESSION_TOKEN`: a service started with it lets in only who sends that token, and
   nobody pairs with it. For a program that starts the service as a part of itself on a
   person's computer, in place of `--no-pairing`.

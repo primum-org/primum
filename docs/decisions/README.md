@@ -69,6 +69,7 @@ A decision is never edited to say something else: write a new one that supersede
 | [0059](0059-a-page-of-the-computer-its-browser-runs-on-uses-a-board-as-a-program-does.md) | A page served from the computer its browser runs on (`127.0.0.1`, `localhost`) may use a board from another origin, paired as a program: its token as `Authorization: Bearer`, and as a protocol of a WebSocket; the cookie never crosses origins and every other page is refused as before | Accepted |
 | [0060](0060-studio-keeps-its-boards-in-the-shell-and-their-tokens-in-the-keychain.md) | Primum Studio keeps its boards in the shell, their tokens in the system's keychain; the page pairs and the shell keeps; only the page of its local board, at the exact origin of this run, may ask for them; the boards are beside the screens | Accepted |
 | [0061](0061-the-screens-are-of-one-board-chosen-before-the-page-starts.md) | In Primum Studio the screens are of one board, chosen before the page starts: opening another starts the page over; the window keeps which board and never its token; a board that forgets Studio is left for the local one; a project of a board paired by token is downloaded by a request | Accepted |
+| [0062](0062-in-studio-the-screens-are-named-in-the-bar-with-panic-and-the-projects-are-beside-them.md) | In Primum Studio, and only there, the page is laid out for a desk: the screens by name and the panic button in the bar, the boards and the projects of the board shown beside the screens, which scroll under them at up to twice a phone's width | Accepted |
 
 ## Template
 
